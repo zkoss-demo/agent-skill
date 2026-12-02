@@ -35,7 +35,8 @@ OPTIONS worth knowing, and when to reach for one
   --classpath CP   os-path-separated jars/dirs, taken verbatim; no build tool is run
   --project DIR    where to start looking for pom.xml / build.gradle
   --zk-version V   stock-ZK version for a .zul in no project (a -jakarta suffix selects
-                   the jakarta servlet variant, e.g. 10.1.0-jakarta)
+                   the jakarta servlet variant, e.g. 10.1.0-jakarta; Eval and Beta builds
+                   such as 11.0.0-Beta-Eval come from the ZK Evaluation repository)
   --java PATH      the JVM to render with, if the auto-detected one is wrong
   --refresh        ignore the cached classpath and resolve it again
   --run-controllers
@@ -262,6 +263,8 @@ LAUNCHER_URL = (
 # classpath source was used.
 DEFAULT_ZK_VERSION = "10.2.1"
 ZK_CE_REPO = "https://mavensync.zkoss.org/maven2"
+# Freshly and Beta builds (e.g. 11.0.0-Beta-Eval) are published only here.
+ZK_EVAL_REPO = "https://mavensync.zkoss.org/eval"
 
 MIN_JDK = 17
 CACHE_SCHEMA = 2              # bump to invalidate every cached classpath; 2 added "output_roots"
@@ -917,6 +920,11 @@ PROBE_POM = """<?xml version="1.0" encoding="UTF-8"?>
       <name>ZK CE Repository</name>
       <url>{repo}</url>
     </repository>
+    <repository>
+      <id>ZK Evaluation</id>
+      <name>ZK Evaluation Repository</name>
+      <url>{eval_repo}</url>
+    </repository>
   </repositories>
 </project>
 """
@@ -928,9 +936,10 @@ def resolve_probe(zk_version: str):
     mvn = shutil.which("mvn")
     if not mvn:
         return None, "no mvn on PATH to fetch stock ZK"
-    jakarta = zk_version.endswith("-jakarta")
+    # Anywhere in the name: Eval builds put it before the suffix (11.0.0-Beta-jakarta-Eval).
+    jakarta = "-jakarta" in zk_version
     pom_text = PROBE_POM.format(
-        zk=zk_version, repo=ZK_CE_REPO,
+        zk=zk_version, repo=ZK_CE_REPO, eval_repo=ZK_EVAL_REPO,
         servlet_group="jakarta.servlet" if jakarta else "javax.servlet",
         servlet_artifact="jakarta.servlet-api" if jakarta else "javax.servlet-api",
         servlet_version="5.0.0" if jakarta else "4.0.1",
