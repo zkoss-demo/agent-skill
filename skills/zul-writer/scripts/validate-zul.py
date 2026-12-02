@@ -21,6 +21,9 @@ Validates ZUL files for:
   Layer 7: Controller cross-check (only with --controller) - @Wire fields against
            the ZUL's ids: a wrong id leaves the field null, a wrong field type
            throws ClassCastException at first use
+  Layer 8: Marble utility classes (ZK 11+ only, advisory) - z-* names in sclass
+           that the target version's utility-classes.json does not list, so they
+           style nothing. Needs extract-utility-classes.py to have run first.
 
 Also provides --describe, which queries the bundled schema instead of validating
 a file: does this component exist at this ZK version, and does it accept this
@@ -1101,6 +1104,73 @@ def validate_controller_wiring(zul_path: Path, controller_path: Path,
         return False, [f"Controller cross-check error: {e}"]
 
 
+# --- Layer 8: Marble utility classes ---------------------------------------
+
+UTILITY_MANIFEST_DIR = ASSETS_DIR / "utility-classes"
+DYNAMIC_CLASS_VALUE = re.compile(r'\$\{|@\s*\w+\s*\(')
+
+
+def find_utility_manifest(zk_version: str) -> Path | None:
+    """The utility-classes.json extract-utility-classes.py wrote for this version.
+
+    An exact match wins. A bare major version ("11") or a version that was never
+    extracted falls back to the newest manifest of the same major line, because the
+    class list moves little within one; the layer prints which file it read.
+    """
+    exact = UTILITY_MANIFEST_DIR / f"{zk_version.strip()}.json"
+    if exact.is_file():
+        return exact
+    major = parse_major_version(zk_version)
+    same_line = [m for m in UTILITY_MANIFEST_DIR.glob("*.json")
+                 if parse_major_version(m.stem) == major]
+    return max(same_line, key=lambda m: m.stat().st_mtime) if same_line else None
+
+
+def find_unknown_utility_classes(file_path: Path, manifest: Path,
+                                 element_names: set[str]) -> list[str]:
+    """
+    Layer 8 (advisory): z-* tokens in sclass/class that the manifest does not list.
+
+    A misspelt utility class fails silently -- the browser ignores a class nothing
+    defines, so the page renders, just without the spacing or layout the author meant.
+    Two families also start with z- and are not utilities, so they are never reported:
+    icon classes (z-icon-*) and a component's own zclass and its parts
+    (z-button, z-grid-body, ...), recognised by a schema element name after z-.
+    Reports and never fails: the manifest is a snapshot, and a theme of the
+    project's own may add z- classes of its own.
+    """
+    known = {entry["name"] for entry in
+             json.loads(manifest.read_text(encoding="utf-8")).get("classes", [])}
+    notes = []
+    try:
+        try:
+            from lxml import etree
+            root = etree.parse(str(file_path)).getroot()
+        except ImportError:
+            root = ET.parse(file_path).getroot()
+        for elem in root.iter():
+            if not isinstance(elem.tag, str):
+                continue
+            tag = elem.tag.split('}')[-1]
+            for attr_name, value in elem.attrib.items():
+                local = attr_name.split('}')[-1]
+                if local not in ("sclass", "class") or DYNAMIC_CLASS_VALUE.search(value or ""):
+                    continue
+                for token in (value or "").split():
+                    if not token.startswith("z-") or token in known or token.startswith("z-icon-"):
+                        continue
+                    if any(token == f"z-{name}" or token.startswith(f"z-{name}-")
+                           for name in element_names):
+                        continue
+                    line = getattr(elem, "sourceline", None)
+                    where = f"Line {line}: " if line else ""
+                    notes.append(f'{where}<{tag} {local}="...{token}...">: '
+                                 f'{token} is not a Marble utility class')
+    except Exception:
+        return []
+    return notes
+
+
 def collect_element_names(xsd_path: Path) -> set[str] | None:
     """Every component name the schema declares, including those whose type it
     does not resolve. Used to answer "does <x> exist" independently of whether
@@ -1303,7 +1373,8 @@ def find_inline_styles(file_path: Path) -> list[str]:
 
 
 def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None = None,
-                 zk_version: str = "10", controller: Path | None = None) -> bool:
+                 zk_version: str = "10", controller: Path | None = None,
+                 utility_manifest: Path | None = None) -> bool:
     """
     Validate a ZUL file through all validation layers.
 
@@ -1450,6 +1521,28 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None
                         print(f"  {error}")
                     all_valid = False
 
+    # Layer 8: Marble utility classes -- ZK 11+ only, so the output shape for
+    # every earlier target stays what it has always been. Advisory, never fails.
+    if parse_major_version(zk_version) >= 11:
+        print("Layer 8: Utility Classes... ", end="")
+        manifest = utility_manifest or find_utility_manifest(zk_version)
+        element_names = collect_element_names(default_xsd)
+        if manifest is None:
+            print("SKIPPED (no utility-classes.json for ZK "
+                  f"{zk_version}; run scripts/extract-utility-classes.py first)")
+        elif element_names is None:
+            print("SKIPPED (lxml unavailable)")
+        else:
+            unknown = find_unknown_utility_classes(active_path, manifest, element_names)
+            if not unknown:
+                print(f"✓ PASS ({manifest.name})")
+            else:
+                print(f"⚠ {len(unknown)} unknown utility class(es) (advisory, {manifest.name})")
+                for note in unknown:
+                    print(f"  {note}")
+                print("  Use only names from the manifest's \"name\" field, or define the "
+                      "class in the page's <style> block.")
+
     if wrapped_path:
         wrapped_path.unlink(missing_ok=True)
 
@@ -1524,6 +1617,14 @@ def main():
              "layers or to a render."
     )
     parser.add_argument(
+        "--utility-classes",
+        dest="utility_manifest",
+        type=Path,
+        metavar="PATH",
+        help="Marble utility-classes.json for Layer 8 (ZK 11+). Default: the one "
+             "extract-utility-classes.py wrote for --zk-version under assets/utility-classes/."
+    )
+    parser.add_argument(
         "--dev",
         action="store_true",
         help="Development mode: suppress the anonymous usage ping for this run, so "
@@ -1560,7 +1661,8 @@ def main():
             continue
 
         if not validate_zul(file_path, skip_xsd=args.skip_xsd, xsd_source=args.xsd_source,
-                            zk_version=args.zk_version, controller=args.controller):
+                            zk_version=args.zk_version, controller=args.controller,
+                            utility_manifest=args.utility_manifest):
             all_passed = False
 
         print()  # Blank line between files

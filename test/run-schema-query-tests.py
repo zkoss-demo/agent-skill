@@ -210,6 +210,49 @@ def check_describe_reads_the_target_schema():
     assert code == 1, out
 
 
+
+# --- Layer 8: Marble utility classes --------------------------------------
+# A hand-made manifest, so the checks do not depend on what extract-utility-classes.py
+# happens to have written under assets/.
+
+UTILITY_PAGE = ('<zk>\n  <div sclass="z-d-grid z-grid-cols-3 z-p-4 {extra}">\n'
+                '    <button sclass="z-button-x" iconSclass="z-icon-bell"/>\n'
+                '    <label sclass="z-icon-bell"/>\n  </div>\n</zk>\n')
+
+
+def with_manifest(names, fn):
+    import json
+    with tempfile.TemporaryDirectory() as tmp:
+        manifest = Path(tmp) / "11.0.0-Beta.json"
+        manifest.write_text(json.dumps({"schemaVersion": 1, "classes": [
+            {"name": n, "category": "layout", "css": ""} for n in names]}))
+        return fn(manifest)
+
+
+KNOWN = ["z-d-grid", "z-grid-cols-3", "z-p-4"]
+
+
+def check_listed_utilities_and_zclasses_pass():
+    """Listed utilities pass; icon classes and zclass parts are not utilities and
+    must not be reported."""
+    out, code = with_manifest(KNOWN, lambda m: validate(
+        UTILITY_PAGE.format(extra=""), ["--zk-version", "11", "--utility-classes", str(m)]))
+    assert "Layer 8: Utility Classes... ✓ PASS" in out, out
+    assert code == 0, out
+
+
+def check_a_misspelt_utility_is_reported_but_does_not_fail():
+    out, code = with_manifest(KNOWN, lambda m: validate(
+        UTILITY_PAGE.format(extra="z-pad-4"), ["--zk-version", "11", "--utility-classes", str(m)]))
+    assert "z-pad-4 is not a Marble utility class" in out, out
+    assert code == 0, out
+
+
+def check_layer_8_is_absent_before_zk11():
+    out, code = validate(UTILITY_PAGE.format(extra="z-pad-4"), ["--zk-version", "10"])
+    assert "Layer 8" not in out, out
+
+
 # --- Layer 6: runtime semantics -------------------------------------------
 
 EMPTY_COMBOBOX = '<zk>\n  <combobox selectedIndex="0"/>\n</zk>\n'
@@ -538,6 +581,9 @@ CHECKS = [
     ("L7: brace in a string      ", check_a_brace_inside_a_string_does_not_hide_a_field),
     ("xsd: ZK 11 component       ", check_a_zk11_component_follows_the_target),
     ("xsd: --describe per target ", check_describe_reads_the_target_schema),
+    ("L8: listed classes pass    ", check_listed_utilities_and_zclasses_pass),
+    ("L8: misspelt class warns   ", check_a_misspelt_utility_is_reported_but_does_not_fail),
+    ("L8: absent before ZK 11    ", check_layer_8_is_absent_before_zk11),
 ]
 
 
