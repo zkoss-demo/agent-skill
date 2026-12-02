@@ -215,6 +215,12 @@ Today it is patched reactively, one bug at a time: git history shows one-off com
 `anyGroup`, `toolbarType` children, `groupfoot` in `rowsType` — and a single afternoon's review found two
 more *classes* of false positive.
 
+**Since 2026-12-02 there are two schemas**, picked by `--zk-version`: `assets/zul-10.xsd` (the patched
+10.3 schema above, also used for ZK 9) and `assets/zul-11.xsd`, copied unmodified from
+`zul-11.0.0-Beta.jar` (`metainfo/xml/zul.xsd`, version `11.0.0.202611241000`, identical to the one on
+zkoss.org apart from line endings). All three local patches above already exist upstream in the 11
+schema, so it carries no local edits. The 10.x patching history stays with `zul-10.xsd`.
+
 `test/known-failures.txt` quarantines **five files** for exactly this reason — three `test/valid/*` files
 and two of the skill's own bundled assets (`kanban-board.zul`, `example-data-management-mvvm.zul`). CI is
 green because it fails on *drift* (a new regression, or a quarantined file that now passes and must leave

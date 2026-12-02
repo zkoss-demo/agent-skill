@@ -16,7 +16,7 @@ reading it would find nothing on every real install. It is held in step by
 import re
 from pathlib import Path
 
-# Same relative idiom the scripts already use for ../assets/zul.xsd. resolve() first,
+# Same relative idiom the scripts already use for ../assets/zul-10.xsd. resolve() first,
 # so this still finds SKILL.md when a single script is reached through a symlink and
 # not only when the whole directory is.
 SKILL_MD = Path(__file__).resolve().parent.parent / "SKILL.md"

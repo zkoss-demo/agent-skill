@@ -185,6 +185,31 @@ def check_no_arguments_is_still_a_usage_error():
     assert "required" in (result.stdout + result.stderr).lower(), result.stderr
 
 
+
+# --- Per-major schema selection -------------------------------------------
+# One bundled schema per ZK major line. <badge> is new in ZK 11, so it must
+# pass for an 11 target and fail for a 10 target.
+
+BADGE_PAGE = '<zk>\n  <badge/>\n</zk>\n'
+XSD_PASS = "Layer 2: XSD Schema Validation... ✓ PASS"
+
+
+def check_a_zk11_component_follows_the_target():
+    """A ZK 11 component must pass for an 11 target and fail for a 10 target,
+    or the validator is reading one schema for both."""
+    out, code = validate(BADGE_PAGE, ["--zk-version", "11"])
+    assert XSD_PASS in out, out
+    out, code = validate(BADGE_PAGE, ["--zk-version", "10"])
+    assert XSD_PASS not in out and code == 1, out
+
+
+def check_describe_reads_the_target_schema():
+    out, code = describe("badge", "--zk-version", "11")
+    assert code == 0, out
+    out, code = describe("badge", "--zk-version", "10")
+    assert code == 1, out
+
+
 # --- Layer 6: runtime semantics -------------------------------------------
 
 EMPTY_COMBOBOX = '<zk>\n  <combobox selectedIndex="0"/>\n</zk>\n'
@@ -511,6 +536,8 @@ CHECKS = [
     ("L7: .class selector declined", check_a_class_selector_is_declined),
     ("L7: nested class skipped   ", check_a_nested_class_field_is_skipped),
     ("L7: brace in a string      ", check_a_brace_inside_a_string_does_not_hide_a_field),
+    ("xsd: ZK 11 component       ", check_a_zk11_component_follows_the_target),
+    ("xsd: --describe per target ", check_describe_reads_the_target_schema),
 ]
 
 

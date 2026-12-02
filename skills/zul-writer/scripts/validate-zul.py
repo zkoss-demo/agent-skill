@@ -32,8 +32,9 @@ inline metadata above and provides `lxml` in an ephemeral environment, so no
 manual dependency setup is needed. When run with a plain interpreter,
 ensure_lxml() self-installs lxml as a fallback.
 
-Note: ZK's official XSD may have issues. This script defaults to using the
-revised local schema in ../assets/zul.xsd. Use --xsd to override it.
+Note: ZK's official XSD may have issues. This script defaults to the revised
+local schema for the target major version: ../assets/zul-11.xsd for ZK 11+,
+../assets/zul-10.xsd otherwise. Use --xsd to override it.
 """
 
 import sys
@@ -166,8 +167,20 @@ def ensure_lxml() -> bool:
 _LXML_AVAILABLE = ensure_lxml()
 
 
-# Default to the revised local schema file
-DEFAULT_XSD_PATH = Path(__file__).parent.parent / "assets" / "zul.xsd"
+ASSETS_DIR = Path(__file__).parent.parent / "assets"
+
+
+def xsd_for_major(major: int) -> Path:
+    """The bundled schema for a ZK major version.
+
+    One schema per major line, because ZK 11 dropped attributes ZK 10 still
+    accepts (cropper maxWidths, rating symbol, ...), so neither schema can
+    validate the other's pages. ZK 9 has no schema of its own: it uses the
+    ZK 10 one, and Layer 4 flags the ZK-10-only API on top.
+    """
+    return ASSETS_DIR / ("zul-11.xsd" if major >= 11 else "zul-10.xsd")
+
+
 ZK_XSD_URL = "http://www.zkoss.org/2005/zul/zul.xsd"
 ZK_NS = "http://www.zkoss.org/2005/zul"
 
@@ -318,7 +331,7 @@ def validate_xml_wellformedness(file_path: Path) -> tuple[bool, str | None]:
         return False, f"Error reading file: {e}"
 
 
-def validate_xsd_schema(file_path: Path, xsd_source: str = str(DEFAULT_XSD_PATH)) -> tuple[bool, list[str]]:
+def validate_xsd_schema(file_path: Path, xsd_source: str) -> tuple[bool, list[str]]:
     """
     Layer 2: Validate the ZUL file against an XSD schema.
     Requires lxml library.
@@ -1289,14 +1302,19 @@ def find_inline_styles(file_path: Path) -> list[str]:
         return []
 
 
-def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str = str(DEFAULT_XSD_PATH),
+def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None = None,
                  zk_version: str = "10", controller: Path | None = None) -> bool:
     """
     Validate a ZUL file through all validation layers.
 
+    xsd_source defaults to the bundled schema for zk_version's major version.
+
     Returns:
         True if all validations pass, False otherwise
     """
+    default_xsd = xsd_for_major(parse_major_version(zk_version))
+    if xsd_source is None:
+        xsd_source = str(default_xsd)
     print(f"Validating: {file_path}")
     print("-" * 50)
 
@@ -1349,7 +1367,7 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str = str(
 
         # Layer 3: Attribute Placement Check
         if not skip_xsd:
-            xsd_path = Path(xsd_source) if not xsd_source.startswith(('http://', 'https://')) else DEFAULT_XSD_PATH
+            xsd_path = Path(xsd_source) if not xsd_source.startswith(('http://', 'https://')) else default_xsd
             print("Layer 3: Attribute Placement... ", end="")
             is_valid, errors = validate_attribute_placement(schema_file, xsd_path)
             if is_valid:
@@ -1418,7 +1436,7 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str = str(
             all_valid = False
         else:
             xsd_path = (Path(xsd_source) if not xsd_source.startswith(('http://', 'https://'))
-                        else DEFAULT_XSD_PATH)
+                        else default_xsd)
             element_names = collect_element_names(xsd_path)
             if element_names is None:
                 print("SKIPPED (lxml unavailable)")
@@ -1447,7 +1465,8 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str = str(
 def main():
     parser = argparse.ArgumentParser(
         description="Validate ZUL files for XML well-formedness and XSD schema compliance",
-        epilog=f"Default schema: {DEFAULT_XSD_PATH}"
+        epilog=f"Default schema: {xsd_for_major(11)} for --zk-version 11+, "
+               f"{xsd_for_major(10)} otherwise"
     )
     # nargs="*" rather than "+" so --describe can run without a file. The
     # "no arguments at all" usage error is re-created by hand below, because
@@ -1482,14 +1501,15 @@ def main():
     parser.add_argument(
         "--xsd",
         dest="xsd_source",
-        default=str(DEFAULT_XSD_PATH),
-        help=f"XSD schema URL or local file path (default: {DEFAULT_XSD_PATH})"
+        default=None,
+        help="XSD schema URL or local file path (default: the bundled schema for --zk-version)"
     )
     parser.add_argument(
         "--zk-version",
         dest="zk_version",
         default="10",
-        help="Target ZK version, e.g. 9, 10, or 10.3.0 (default: 10). Layer 4 tailors "
+        help="Target ZK version, e.g. 9, 10, 10.3.0 or 11 (default: 10). It picks the bundled "
+             "schema (zul-11.xsd for 11+, zul-10.xsd otherwise), and Layer 4 tailors "
              "compatibility checks to this version: ZK-10-only API (e.g. dropped <fragment>) "
              "is flagged only for 10+, while attributes introduced in ZK 10 are flagged for 9."
     )
@@ -1522,9 +1542,10 @@ def main():
         # No usage ping for a schema lookup. It is not a run of the skill, and a
         # third emitter inside one run would break the usage trend line at the
         # version boundary in a way that reads as growth (the D19 reasoning).
+        default_xsd = xsd_for_major(parse_major_version(args.zk_version))
         xsd_path = (Path(args.xsd_source)
-                    if not args.xsd_source.startswith(('http://', 'https://'))
-                    else DEFAULT_XSD_PATH)
+                    if args.xsd_source and not args.xsd_source.startswith(('http://', 'https://'))
+                    else default_xsd)
         ok = describe_component(args.describe, args.attr, xsd_path,
                                 parse_major_version(args.zk_version))
         sys.exit(0 if ok else 1)

@@ -30,7 +30,7 @@ from lxml import etree
 
 REPO = Path(__file__).resolve().parent.parent.parent
 VALIDATOR = REPO / "skills" / "zul-writer" / "scripts" / "validate-zul.py"
-XSD = REPO / "skills" / "zul-writer" / "assets" / "zul.xsd"
+XSD = REPO / "skills" / "zul-writer" / "assets" / "zul-10.xsd"
 ZUL_NS = "http://www.zkoss.org/2005/zul"
 
 NOT_ACCEPTED = re.compile(r"^\s+(\S+): NOT accepted", re.M)
