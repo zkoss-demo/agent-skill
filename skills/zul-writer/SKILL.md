@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 # ZUL Writer
 
