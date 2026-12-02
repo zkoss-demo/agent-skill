@@ -8,6 +8,7 @@ Map visual UI elements from screenshots/mockups to ZK components. Use ZK compone
 |---|---|---|
 | Vertical stack | `<vlayout>` | **Priority.** Use first for most layouts. For alignment, use CSS `text-align` in `style`. |
 | Horizontal row | `<hlayout>` | **Priority.** Use first for most layouts. For vertical alignment, use `z-valign-top`, `z-valign-middle`, or `z-valign-bottom`. |
+| Card grid / flex row (ZK 11+) | `<div>` with Marble utility classes | e.g. `z-d-grid z-grid-cols-3 z-gap-4`; names only from the extracted manifest (see SKILL.md Step 2) |
 | Header / sidebar / content regions | `<borderlayout>` with `<north>`, `<west>`, `<center>` | Use for full-page or complex structural layouts |
 | Navigation tabs (tabs that switch visible content) | `<tabbox>` with `<tabs>` + `<tabpanels>` | All content below the tab strip belongs INSIDE `<tabpanel>` — never place it as siblings outside `<tabbox>` |
 | Accordion | `<tabbox mold="accordion">` | |
@@ -38,12 +39,14 @@ Map visual UI elements from screenshots/mockups to ZK components. Use ZK compone
 | Checkbox | `<checkbox>` | |
 | Radio buttons | `<radiogroup>` with `<radio>` | |
 | Date picker | `<datebox>` | |
+| Date range picker | `<daterangebox>` (ZK 11+) | `beginValue`/`endValue`, `numberOfMonths`. ZK 10 and earlier: two `<datebox>`es |
 | Time picker | `<timebox>` | |
 | Number input | `<intbox>`, `<decimalbox>`, `<doublebox>`, `<spinner>` | Choose by data type |
 | Slider | `<slider>` | |
 | File upload | `<button upload="true">` | |
 | Toggle switch | `<checkbox mold="switch">` or `<checkbox mold="toggle">` | `switch` and `toggle` are checkbox molds — there is no standalone switch component |
 | Rich text editor | `<ckeditor>` (requires ZK PE/EE) | |
+| Code editor | `<codeeditor>` (ZK 11+) | `language`, `lineNumbers`, `readonly` |
 
 ## Actions & Navigation
 
@@ -54,7 +57,7 @@ Map visual UI elements from screenshots/mockups to ZK components. Use ZK compone
 | Toolbar | `<toolbar>` with `<toolbarbutton>` | |
 | Menu bar | `<menubar>` with `<menu>` + `<menupopup>` | |
 | Context menu | `<menupopup>` attached via `context` attribute | |
-| Breadcrumb | No direct component | Use `<hlayout>` with `<a>` + separators |
+| Breadcrumb | `<breadcrumb>` with `<breadcrumbitem>` (ZK 11+) | `separator`, `maxItems`; items take `label`, `href`. ZK 10 and earlier: `<hlayout>` with `<a>` + separators |
 | Pagination | `<paging>` standalone or `mold="paging"` on listbox | |
 
 ## Feedback & Overlays
@@ -66,8 +69,20 @@ Map visual UI elements from screenshots/mockups to ZK components. Use ZK compone
 | Tooltip | `tooltip` attribute or `<popup>` | |
 | Progress bar | `<progressmeter>` | |
 | Loading spinner | `Clients.showBusy()` (Java) or custom CSS | Not a ZUL element |
-| Badge / tag | No direct component | Use `<label sclass="...">` + CSS |
+| Badge (count or dot on another component) | `<badge>` wrapping the component (ZK 11+) | `count`, `max`, `dot`, `severity`. ZK 10 and earlier: `<label sclass="...">` + CSS |
+| Tag / chip | `<chip>` (ZK 11+) | `label`, `closable` (fires `onClose`), `severity`. ZK 10 and earlier: `<label sclass="...">` + CSS |
+| Confirm before an action | `<confirmpopup>` (ZK 11+) | `title`, `message`, `placement` |
 | Popover | `<popup>` | |
+
+## Media & Identity (ZK 11+)
+
+| UI Pattern | ZK Component | Notes |
+|---|---|---|
+| User avatar | `<avatar>` | `label` (initials), `image`, `iconSclass`, `shape`, `size` |
+| Stacked avatars | `<avatargroup>` with `<avatar>`s | `maxItems` |
+| Image carousel / slides | `<carousel>` with `<carouselitem>`s | `autoplay`, `interval`, `loop`, `showArrows`, `showIndicators` |
+
+Before using any component marked ZK 11+, confirm it with `validate-zul.py --describe <component> --zk-version 11`.
 
 ## Icons (`z-icon-*`)
 

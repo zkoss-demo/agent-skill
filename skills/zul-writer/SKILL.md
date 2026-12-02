@@ -3,7 +3,7 @@ name: zul-writer
 description: >
   Generates ZK Framework ZUL pages (.zul) through a structured 5-step workflow: requirements clarification, ZUL generation, validation, controller generation, and a rendered-image self-review.
   Every step also stands alone, so use this skill for a single step too — validating an existing .zul, writing the Composer/ViewModel for a page that already exists, or just rendering a .zul to a preview PNG without touching it.
-  Supports both MVC (Composer-based) and MVVM (ViewModel-based) patterns, ZK 9/10, and visual analysis for screenshot-to-ZUL conversion.
+  Supports both MVC (Composer-based) and MVVM (ViewModel-based) patterns, ZK 9/10/11 (including ZK 11's Marble utility classes), and visual analysis for screenshot-to-ZUL conversion.
   Use when the user asks to create a ZUL page, build ZK UI components (forms, grids, dashboards, borderlayouts), convert an image/mockup to ZUL code, edit or extend an existing ZUL page, move a page's hard-coded data into a Composer/ViewModel, validate/fix a .zul that errors, preview/screenshot/see what a ZUL page looks like, or work out why a rendered page looks wrong — a blank icon, a clipped label, an element that is not there, a colour or width nobody asked for.
 license: MIT
 compatibility: >
@@ -107,6 +107,19 @@ to ask* after the questions.
 Detect from user's project (check `pom.xml`, `ivy.xml`, or `build.gradle` for ZK dependency version). If not found, ask:
 - 9 or before
 - 10.x
+- 11.x
+
+**ZK 11 or later: fetch the utility-class list now.** ZK 11's default theme, Marble, ships `z-*`
+utility classes for spacing, layout, typography and colour. Which ones exist depends on the exact ZK
+version, so the skill carries no copy; this copies the list out of the zul jar the project uses:
+
+```bash
+uv run <skill-base-dir>/scripts/extract-utility-classes.py --project <project-root> [--zk-version <detected-version>]
+```
+
+It prints `MANIFEST: <path>` — the file Step 2 picks class names from and Layer 8 checks them
+against. `--zk-version` is only needed when the project's build does not resolve. `MANIFEST: none`
+means that version has no Marble; write page CSS classes as for ZK 10.
 
 #### 2. Page Purpose
 - Data entry form
@@ -168,7 +181,13 @@ If the ZUL page requires a `<charts>` component, follow [references/charts-guide
 
 #### 7. Theme and Data Density
 
-If a page is designed to show a high density of data, suggest to the user to use another free theme called `iceblue_c`, a compact theme that has smaller padding, margin, and font-size.
+If a page is designed to show a high density of data, suggest a compact density to the user:
+
+- **ZK 11+ (Marble):** compact density — the library property `org.zkoss.theme.marble.density` set to
+  `compact` in `zk.xml` for the whole application. It tightens control heights, row heights and cell
+  padding without switching themes.
+- **ZK 10 and earlier:** the free theme `iceblue_c`, a compact theme with smaller padding, margin, and
+  font-size.
 
 ### When there is no one to ask
 
@@ -183,7 +202,7 @@ rather than the whole run:
 | 4. Static or model-driven | **Static (literal rows)** | This is where a page starts anyway: Pass 1 of a model-driven page is literal rows. Choose model-driven only when the request names a real data source. |
 | 5. Layout | **No default — derive it from the purpose, and say how you derived it** | Layout is the most concrete part of any request or mockup. A fixed default here means ignoring what you were given. |
 | 6. ZK Charts | Not applicable — asked only when the page needs a chart | — |
-| 7. Theme and density | **Keep the project's theme**, and note in the report that `iceblue_c` exists | Switching themes repaints every page in the app. That is not something to do while nobody is looking. |
+| 7. Theme and density | **Keep the project's theme and density**, and note in the report that compact density exists (Marble's `compact` for ZK 11+, `iceblue_c` for ZK 10 and earlier) | Switching themes repaints every page in the app. That is not something to do while nobody is looking. |
 
 **Name every default you used, in the final report.** A default is worth having because it is
 predictable and can be checked afterwards; a default nobody is told about is neither.
@@ -252,6 +271,24 @@ When generating the ZUL file, follow these technical guidelines:
      that one declaration inline and leave the rest in the class.
    - If fallback native HTML elements (e.g. `<n:div>`) are used, include the CSS they need in that
      same `<style>` block.
+   - **ZK 11+: reach for a Marble utility class before writing a class of your own** for spacing,
+     display, flex/grid layout, gaps, text size and weight, role colours and borders —
+     `<div sclass="z-d-grid z-grid-cols-3 z-gap-4 z-p-4">`. They use the theme's own spacing and
+     colour tokens, so the page follows a brand or density change. Rules:
+     - **Take names only from the `name` field of the manifest Step 1 printed.** Never write one
+       from memory or from Bootstrap/Tailwind habit: a name that does not exist styles nothing, and
+       the page renders without complaint.
+     - **Read `css` before relying on a name.** Names suggest more than they do: `z-text-lg` maps to
+       Material 3's title-small size, which looks no bigger than body text in a render. Pick by
+       what `css` says.
+     - If an entry has `media`, the class only applies under that condition (a breakpoint, or
+       `print`). If it has `inputs`, set those custom properties in `style`
+       (`style="--zk-cols: 3"`) — the one inline style this needs.
+     - **Marble components have no default margin.** Space siblings with a stack class on the
+       parent (`z-vstack`, `z-hstack`, with `-sm`/`-md`/`-lg` sizes) or a `spacing` attribute, not
+       with margins on each child.
+     - Utility classes cover layout and spacing; a page's own look (a card style, a status colour
+       of its own) still goes in a prefixed page class.
 3. **Ask the schema before you write — it is bundled, exact, and free**:
 
    Before writing a component you have not used before, or putting an attribute on a component you
@@ -274,8 +311,9 @@ When generating the ZUL file, follow these technical guidelines:
    schema asked first answers immediately and locally. An attribute absent from the printed list is
    not accepted, however plausible it looks.
 
-   One limit to respect: the bundled schema is a 10.x document. For a ZK 9 target its absences are
-   suggestive, not conclusive, and it says so when that applies.
+   `--zk-version` picks the schema: `zul-11.xsd` for 11+, `zul-10.xsd` otherwise. One limit to
+   respect: there is no ZK 9 schema, so a ZK 9 target is answered from the 10.x one. Its absences
+   are suggestive, not conclusive there, and it says so when that applies.
 
 4. **ZK Documentation**:
    - Query the `zk-doc` MCP server (tool: `search_zk_docs`) for detailed component info if available.
@@ -415,7 +453,7 @@ Example: if the skill base directory is `~/.claude/skills/zul-writer` and the pr
 uv run ~/.claude/skills/zul-writer/scripts/validate-zul.py --zk-version 10.3.0 path/to/file.zul
 ```
 - Layer 1: XML well-formedness (no dependencies). Multi-root fragments are auto-wrapped in `<zk>` before validating.
-- Layer 2: XSD schema validation (requires `lxml`)
+- Layer 2: XSD schema validation (requires `lxml`) against the bundled schema for `--zk-version` (`zul-11.xsd` for 11+, `zul-10.xsd` otherwise)
 - Layer 3: Attribute placement check (requires `lxml`) - catches misplaced attributes (e.g. `iconSclass` on `textbox`)
 - Layer 5: inline-style advisory — lists static `style="..."` attributes that belong in a `<style>`
   class attached with `sclass`. It reports and never fails the run, so treat each line as a defect
@@ -438,6 +476,11 @@ uv run ~/.claude/skills/zul-writer/scripts/validate-zul.py --zk-version 10.3.0 p
   inside `0..cards-1` is fine. `selectbox` tolerates every literal value, with a model and without
   one, so the layer says nothing about it at all.
 - Layer 7: controller cross-check — **only runs when you pass `--controller`** (see Step 4).
+- Layer 8: Marble utility classes — **ZK 11+ only, advisory**. Lists `z-*` names in `sclass`/`class`
+  that the manifest from Step 1 does not contain, so they style nothing. Icon classes (`z-icon-*`)
+  and component classes (`z-button`, …) are not checked. It prints `SKIPPED` until
+  `extract-utility-classes.py` has run for that version. Treat each line as a misspelt class:
+  replace it with a name from the manifest, or move the styling into a page class.
 
 ### Prerequisites
 Layer 2 and 3 require `lxml`. **`uv run` handles this automatically** via the script's PEP 723 inline metadata — it provisions `lxml` in an ephemeral environment, so no manual setup is needed. If `uv` is unavailable, run with a plain interpreter instead and the script self-installs `lxml` as a fallback:

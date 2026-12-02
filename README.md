@@ -5,7 +5,7 @@ A cross-platform AI agent skill marketplace for ZK Framework development. Suppor
 ## Features
 
 - **Multi-Tool Support**: Use the same skills across different AI assistants.
-- **ZK Expertise**: Specialist guidance for ZK 9/10, MVC, and MVVM patterns.
+- **ZK Expertise**: Specialist guidance for ZK 9/10/11 (including ZK 11's Marble utility classes), MVC, and MVVM patterns.
 - **Visual Analysis**: Convert UI screenshots or mockups directly into ZUL code.
 - **Automated Validation**: Integrated scripts to verify ZUL structural and formatting rules.
 
