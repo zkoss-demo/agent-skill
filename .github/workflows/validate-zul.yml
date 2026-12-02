@@ -48,6 +48,10 @@ jobs:
       - name: Check version consistency
         run: python3 test/run-version-consistency.py
 
+      # Standard library only and offline: hand-made jars, temp output directory.
+      - name: Test utility-class extraction
+        run: python3 test/run-utility-extract-tests.py
+
       - name: Install lxml
         run: python -m pip install --upgrade lxml
 
