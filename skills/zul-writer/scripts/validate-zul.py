@@ -1224,6 +1224,75 @@ def find_utility_manifest(zk_version: str) -> Path | None:
     return max(same_line, key=lambda m: m.stat().st_mtime) if same_line else None
 
 
+VSTACK_CLASS = re.compile(r'^z-vstack(?:-\w+)?$')
+HIDING_CLASSES = {"z-d-none", "z-invisible"}
+
+
+def find_vstack_hidden_siblings(file_path: Path) -> list[str]:
+    """
+    Layer 8 (advisory): a z-vstack-* container with a child that can be hidden.
+
+    z-vstack-* spaces children with `.z-vstack-* > * + * { margin-top }`, and that
+    selector reads DOM order, not visibility: a hidden child still counts as the
+    sibling before, so the next child keeps its gap with nothing visible above it.
+    Measured on 11.0.0-Beta-Eval under z-vstack-md: 16px after visible="false" or
+    z-d-none, 36px after z-invisible. A flex gap skips hidden children. The last child
+    is not reported -- nothing follows it to inherit the gap.
+    """
+    notes = []
+    try:
+        try:
+            from lxml import etree
+            root = etree.parse(str(file_path)).getroot()
+        except ImportError:
+            root = ET.parse(file_path).getroot()
+    except Exception:
+        return []
+    for elem in root.iter():
+        if not isinstance(elem.tag, str):
+            continue
+        tokens = (elem.get("sclass") or elem.get("class") or "").split()
+        stack = next((t for t in tokens if VSTACK_CLASS.match(t)), None)
+        if stack is None:
+            continue
+        children = [c for c in elem if isinstance(c.tag, str)]
+        for child in children[:-1]:
+            child_tokens = set((child.get("sclass") or child.get("class") or "").split())
+            if "visible" in {k.split('}')[-1] for k in child.attrib} or child_tokens & HIDING_CLASSES:
+                line = getattr(child, "sourceline", None)
+                where = f"Line {line}: " if line else ""
+                tag = child.tag.split('}')[-1]
+                notes.append(f'{where}<{tag}> can be hidden inside a {stack} container: the child '
+                             f'after it keeps its margin-top gap with nothing visible above it. Use '
+                             f'"z-d-flex z-flex-col z-gap-*" on the container instead -- a flex gap '
+                             f'skips hidden children.')
+    return notes
+
+
+def extract_utility_manifest(zul_path: Path, zk_version: str) -> tuple[Path | None, str]:
+    """Run extract-utility-classes.py for the project around zul_path, so Layer 8 does
+    not depend on an agent remembering to run it first. Returns (manifest, reason)."""
+    extractor = Path(__file__).resolve().parent / "extract-utility-classes.py"
+    cmd = [sys.executable, str(extractor), "--project", str(zul_path.resolve().parent)]
+    if re.match(r'^\d+\.\d+', zk_version.strip()):
+        cmd += ["--zk-version", zk_version.strip()]
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return None, f"extract-utility-classes.py did not finish: {exc}"
+    match = re.search(r'^MANIFEST: (\S+)', result.stdout, flags=re.M)
+    if match and match.group(1) != "none":
+        return Path(match.group(1)), "extracted now"
+    if match:
+        return None, f"ZK {zk_version} ships no Marble utility classes"
+    if "--zk-version" not in cmd:
+        return None, (f"no project build file to read the zul jar from, and --zk-version "
+                      f"{zk_version} is too coarse to fetch one; pass the full version, "
+                      f"e.g. --zk-version 11.0.0")
+    reason = (result.stderr.strip().splitlines() or ["no MANIFEST line"])[-1]
+    return None, reason.removeprefix("error: ")
+
+
 def find_unknown_utility_classes(file_path: Path, manifest: Path,
                                  element_names: set[str]) -> list[str]:
     """
@@ -1827,22 +1896,29 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None
     if parse_major_version(zk_version) >= 11:
         print("Layer 8: Utility Classes... ", end="")
         manifest = utility_manifest or find_utility_manifest(zk_version)
-        element_names = collect_element_names(default_xsd)
+        why_missing = ""
         if manifest is None:
-            print("SKIPPED (no utility-classes.json for ZK "
-                  f"{zk_version}; run scripts/extract-utility-classes.py first)")
+            manifest, why_missing = extract_utility_manifest(file_path, zk_version)
+        element_names = collect_element_names(default_xsd)
+        notes, footer = find_vstack_hidden_siblings(active_path), []
+        if manifest is None:
+            status = f"SKIPPED name check ({why_missing})"
         elif element_names is None:
-            print("SKIPPED (lxml unavailable)")
+            status = "SKIPPED name check (lxml unavailable)"
         else:
             unknown = find_unknown_utility_classes(active_path, manifest, element_names)
-            if not unknown:
-                print(f"✓ PASS ({manifest.name})")
-            else:
-                print(f"⚠ {len(unknown)} unknown utility class(es) (advisory, {manifest.name})")
-                for note in unknown:
-                    print(f"  {note}")
-                print("  Use only names from the manifest's \"name\" field, or define the "
-                      "class in the page's <style> block.")
+            notes = unknown + notes
+            status = manifest.name
+            if unknown:
+                footer.append("Use only names from the manifest's \"name\" field, or define the "
+                              "class in the page's <style> block.")
+        if not notes:
+            print(f"✓ PASS ({status})" if manifest is not None and element_names is not None
+                  else status)
+        else:
+            print(f"⚠ {len(notes)} advisory ({status})")
+            for note in notes + footer:
+                print(f"  {note}")
 
     # Layer 9: Authoring rules -- errors fail the run, advisories never do.
     print("Layer 9: Authoring Rules... ", end="")

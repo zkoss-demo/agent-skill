@@ -248,6 +248,22 @@ def check_a_misspelt_utility_is_reported_but_does_not_fail():
     assert code == 0, out
 
 
+def check_l8_vstack_with_hideable_child_is_advisory():
+    page = ('<zk><div sclass="z-vstack-md"><div visible="false"/><div sclass="z-d-none"/>'
+            '<div/><div visible="@load(vm.x)"/></div></zk>')
+    out, code = with_manifest(KNOWN, lambda m: validate(
+        page, ["--zk-version", "11", "--utility-classes", str(m)]))
+    assert out.count("can be hidden inside a z-vstack-md") == 2, out   # last child not reported
+    assert code == 0, out
+
+
+def check_l8_flex_gap_with_hideable_child_passes():
+    page = '<zk><div sclass="z-d-flex z-flex-col z-gap-4"><div visible="false"/><div/></div></zk>'
+    out, code = with_manifest(KNOWN, lambda m: validate(
+        page, ["--zk-version", "11", "--utility-classes", str(m)]))
+    assert "can be hidden" not in out, out
+
+
 def check_layer_8_is_absent_before_zk11():
     out, code = validate(UTILITY_PAGE.format(extra="z-pad-4"), ["--zk-version", "10"])
     assert "Layer 8" not in out, out
@@ -726,6 +742,8 @@ CHECKS = [
     ("L8: listed classes pass    ", check_listed_utilities_and_zclasses_pass),
     ("L8: misspelt class warns   ", check_a_misspelt_utility_is_reported_but_does_not_fail),
     ("L8: absent before ZK 11    ", check_layer_8_is_absent_before_zk11),
+    ("L8: vstack hidden child    ", check_l8_vstack_with_hideable_child_is_advisory),
+    ("L8: flex gap not reported  ", check_l8_flex_gap_with_hideable_child_passes),
     ("L7: unknown command fails  ", check_l7_unknown_command_fails),
     ("L7: named/plain commands   ", check_l7_named_and_plain_commands_pass),
     ("L7: default cmd / base cls ", check_l7_default_command_or_base_class_silence_it),
