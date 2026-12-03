@@ -36,6 +36,14 @@ means that version has no Marble; write page CSS classes as for ZK 10.
   - **Marble components have no default margin.** Space siblings with a stack class on the
     parent (`z-vstack`, `z-hstack`, with `-sm`/`-md`/`-lg` sizes) or a `spacing` attribute, not
     with margins on each child.
+  - **Not `z-vstack-*` when a child can be hidden.** Its selector is `.z-vstack-* > * + *` with a
+    `margin-top`, so a hidden child still counts as "a sibling before": the next block child gets
+    the gap even though nothing is visible above it. Hiding it by CSS does not help — measured on
+    ZK 11.0.0-Beta-Eval, a block child after a `visible="false"` sibling and after a `z-d-none`
+    sibling both sat 16px low under `z-vstack-md`, and after a `z-invisible` one 36px. Where a child
+    toggles `visible` (an empty-state message, a panel shown only once something is selected), use
+    `z-d-flex z-flex-col z-gap-*` instead: a flex gap skips hidden children. `z-hstack-*` is already
+    a flex gap and is not affected.
   - Utility classes cover layout and spacing; a page's own look (a card style, a status colour
     of its own) still goes in a prefixed page class.
 
