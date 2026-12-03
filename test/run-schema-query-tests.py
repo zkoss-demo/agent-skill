@@ -701,6 +701,56 @@ def check_l9_style_and_native_table_are_advisory():
     assert code == 0, code
 
 
+# --- Target version read from the build file --------------------------------
+
+def validate_in_project(build_name, build_text, zul_text, extra_files=None):
+    import os
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / build_name).write_text(build_text, encoding="utf-8")
+        for name, text in (extra_files or {}).items():
+            (root / name).write_text(text, encoding="utf-8")
+        page = root / "src" / "main" / "webapp" / "page.zul"
+        page.parent.mkdir(parents=True)
+        page.write_text(zul_text, encoding="utf-8")
+        result = subprocess.run([sys.executable, str(VALIDATOR), str(page)], capture_output=True,
+                                text=True, timeout=120, env={**os.environ, "DO_NOT_TRACK": "1"})
+    return result.stdout + result.stderr, result.returncode
+
+
+BADGE_PAGE = '<zk><badge value="3"><button label="Inbox"/></badge></zk>'
+POM_11 = ('<project xmlns="http://maven.apache.org/POM/4.0.0"><properties>'
+          '<!-- <zk.version>9.6.4</zk.version> --><zk.version>11.0.0-Beta</zk.version>'
+          '</properties><dependencies><dependency><groupId>org.zkoss.zk</groupId>'
+          '<artifactId>zul</artifactId><version>${zk.version}</version></dependency>'
+          '</dependencies></project>')
+
+
+def check_version_from_pom_property():
+    """A ZK 11 project validated with no --zk-version: the <badge> only ZK 11 has
+    must pass, which it cannot under the old default of 10."""
+    out, code = validate_in_project("pom.xml", POM_11, BADGE_PAGE)
+    assert "ZK version: 11.0.0-Beta (from " in out, out
+    assert "Layer 2: XSD Schema Validation... ✓ PASS" in out, out
+
+
+def check_version_from_gradle_property():
+    out, code = validate_in_project(
+        "build.gradle", 'dependencies { implementation "org.zkoss.zk:zkbind:$zkVersion" }',
+        BADGE_PAGE, {"gradle.properties": "zkVersion=11.0.0\n"})
+    assert "ZK version: 11.0.0 (from " in out, out
+
+
+def check_no_build_file_says_it_defaulted():
+    out, code = validate('<zk><div/></zk>')
+    assert "ZK version: 10 (default -- no pom.xml or build.gradle above it" in out, out
+
+
+def check_explicit_version_wins():
+    out, code = validate('<zk><div/></zk>', ["--zk-version", "10.3.0"])
+    assert "ZK version:" not in out, out
+
+
 CHECKS = [
     ("describe: charts/sclass    ", check_the_charts_sclass_case),
     ("describe: unknown component", check_a_component_that_does_not_exist),
@@ -739,6 +789,10 @@ CHECKS = [
     ("L7: brace in a string      ", check_a_brace_inside_a_string_does_not_hide_a_field),
     ("xsd: ZK 11 component       ", check_a_zk11_component_follows_the_target),
     ("xsd: --describe per target ", check_describe_reads_the_target_schema),
+    ("ver: pom ${property}       ", check_version_from_pom_property),
+    ("ver: gradle $property      ", check_version_from_gradle_property),
+    ("ver: no build file default ", check_no_build_file_says_it_defaulted),
+    ("ver: --zk-version wins     ", check_explicit_version_wins),
     ("L8: listed classes pass    ", check_listed_utilities_and_zclasses_pass),
     ("L8: misspelt class warns   ", check_a_misspelt_utility_is_reported_but_does_not_fail),
     ("L8: absent before ZK 11    ", check_layer_8_is_absent_before_zk11),

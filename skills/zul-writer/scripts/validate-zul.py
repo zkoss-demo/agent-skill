@@ -1948,6 +1948,86 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None
     return all_valid
 
 
+# --- Target version from the project's build file ---------------------------
+
+BUILD_FILE_NAMES = ("pom.xml", "build.gradle", "build.gradle.kts")
+GRADLE_ZK_DEP = re.compile(r"""["']org\.zkoss\.zk:[\w-]+:([^"'\s]+)["']""")
+
+
+def _pom_zk_version(pom: Path) -> str | None:
+    text = re.sub(r'<!--.*?-->', '', pom.read_text(encoding='utf-8', errors='replace'), flags=re.S)
+    text = re.sub(r'\sxmlns="[^"]*"', '', text, count=1)
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return None
+    props = {child.tag: (child.text or "").strip() for child in root.findall("properties/*")}
+    for dep in root.iter("dependency"):
+        if (dep.findtext("groupId") or "").strip() != "org.zkoss.zk":
+            continue
+        version = (dep.findtext("version") or "").strip()
+        ref = re.fullmatch(r'\$\{([^}]+)\}', version)
+        if ref:
+            version = props.get(ref.group(1), "")
+        if re.match(r'^\d', version):
+            return version
+    return None
+
+
+def _gradle_zk_version(build: Path) -> str | None:
+    text = build.read_text(encoding='utf-8', errors='replace')
+    match = GRADLE_ZK_DEP.search(text)
+    if not match:
+        return None
+    version = match.group(1)
+    ref = re.fullmatch(r'\$\{?(\w+)\}?', version)
+    if ref:
+        sources = [text]
+        props = build.parent / "gradle.properties"
+        if props.is_file():
+            sources.append(props.read_text(encoding='utf-8', errors='replace'))
+        for source in sources:
+            found = re.search(rf'\b{ref.group(1)}\s*=\s*["\']?([\w.\-]+)', source)
+            if found:
+                return found.group(1)
+        return None
+    return version if re.match(r'^\d', version) else None
+
+
+def detect_zk_version(start: Path) -> tuple[str | None, Path | None]:
+    """The ZK version the nearest build file above `start` depends on, read from the file
+    itself (no build run): a pom's org.zkoss.zk dependency, resolving one ${property}
+    from <properties>, or a Gradle "org.zkoss.zk:<artifact>:<version>" coordinate,
+    resolving one $property from the script or gradle.properties. A version inherited
+    from a parent pom or a BOM is not followed -- the caller says what it fell back to."""
+    directory = start.resolve()
+    if directory.is_file():
+        directory = directory.parent
+    for candidate in (directory, *directory.parents):
+        for name in BUILD_FILE_NAMES:
+            build = candidate / name
+            if build.is_file():
+                version = (_pom_zk_version(build) if name == "pom.xml"
+                           else _gradle_zk_version(build))
+                return version, build
+    return None, None
+
+
+def resolve_zk_version(explicit: str | None, start: Path) -> str:
+    """--zk-version when given; otherwise the project's own version, announced either way
+    so a reader can see which schema the run used and why."""
+    if explicit:
+        return explicit
+    version, build = detect_zk_version(start)
+    if version:
+        print(f"ZK version: {version} (from {build})")
+        return version
+    where = (f"no ZK dependency version readable in {build}" if build
+             else "no pom.xml or build.gradle above it")
+    print(f"ZK version: 10 (default -- {where}; pass --zk-version to set it)")
+    return "10"
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Validate ZUL files for XML well-formedness and XSD schema compliance",
@@ -1993,8 +2073,9 @@ def main():
     parser.add_argument(
         "--zk-version",
         dest="zk_version",
-        default="10",
-        help="Target ZK version, e.g. 9, 10, 10.3.0 or 11 (default: 10). It picks the bundled "
+        default=None,
+        help="Target ZK version, e.g. 9, 10, 10.3.0 or 11 (default: the version the nearest "
+             "pom.xml/build.gradle depends on, else 10). It picks the bundled "
              "schema (zul-11.xsd for 11+, zul-10.xsd otherwise), and Layer 4 tailors "
              "compatibility checks to this version: ZK-10-only API (e.g. dropped <fragment>) "
              "is flagged only for 10+, while attributes introduced in ZK 10 are flagged for 9."
@@ -2036,6 +2117,7 @@ def main():
         # No usage ping for a schema lookup. It is not a run of the skill, and a
         # third emitter inside one run would break the usage trend line at the
         # version boundary in a way that reads as growth (the D19 reasoning).
+        args.zk_version = resolve_zk_version(args.zk_version, Path.cwd())
         default_xsd = xsd_for_major(parse_major_version(args.zk_version))
         xsd_path = (Path(args.xsd_source)
                     if args.xsd_source and not args.xsd_source.startswith(('http://', 'https://'))
@@ -2054,7 +2136,8 @@ def main():
             continue
 
         if not validate_zul(file_path, skip_xsd=args.skip_xsd, xsd_source=args.xsd_source,
-                            zk_version=args.zk_version, controller=args.controller,
+                            zk_version=resolve_zk_version(args.zk_version, file_path),
+                            controller=args.controller,
                             utility_manifest=args.utility_manifest):
             all_passed = False
 
