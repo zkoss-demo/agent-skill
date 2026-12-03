@@ -1,0 +1,12 @@
+<zk>
+  <!-- A27: components hidden at first paint are listed under HIDDEN:, outermost only. -->
+  <style>.hf-note { color: #666; }</style>
+  <vlayout>
+    <label value="Orders"/>
+    <div id="detailPane" visible="false">
+      <label id="detailTitle" value="Detail" visible="false"/>
+    </div>
+    <label sclass="hf-note" value="No results" visible="false"/>
+    <div id="alwaysShown">Visible</div>
+  </vlayout>
+</zk>

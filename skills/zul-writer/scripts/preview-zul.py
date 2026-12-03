@@ -2281,6 +2281,98 @@ def emit_state(state):
         print(f"  ... and {total - len(shown)} more")
 
 
+# --- Hidden at first paint -------------------------------------------------
+# A region shown only once something happens -- a detail pane gated on a selection, a
+# "no results" message, a step-2 panel -- is not in the image at all, and nothing about a
+# good-looking first paint says so. SKILL.md used to ask the reader to remember that and
+# arrange a second render; this block states which components the image is missing, so
+# the decision starts from a list instead of from memory.
+#
+# Read from the widget (isVisible), outermost only: a hidden pane's children are hidden
+# with it and would only repeat it. A `visible` expression is quoted from the .zul when
+# the component has an id there, because that expression is what a second render has to
+# make true.
+HIDDEN_PRINT_CAP = 20
+HIDDEN_COLLECT_CAP = 200
+
+HIDDEN_JS = """(collectCap) => {
+  const zk = window.zk;
+  const items = [];
+  let total = 0;
+  const NON_VISUAL = {style: 1, script: 1, timer: 1};
+  const widgetOf = (el) => {
+    try { return (zk && zk.Widget && zk.Widget.$) ? zk.Widget.$(el) : null; } catch (e) { return null; }
+  };
+  const zulTag = (w) => {
+    const cls = String(w.className || w.widgetName || '');
+    return cls.substring(cls.lastIndexOf('.') + 1).toLowerCase();
+  };
+  const hidden = (w) => {
+    try { return typeof w.isVisible === 'function' && w.isVisible() === false; } catch (e) { return false; }
+  };
+  const all = document.querySelectorAll('body *');
+  for (let i = 0; i < all.length; i++) {
+    const el = all[i];
+    const w = widgetOf(el);
+    if (!w) continue;
+    let root = false;
+    // The uuid as well as $n(): on ZK 10.3 a hidden <div>'s $n() is undefined (measured),
+    // while its element still carries the uuid as id.
+    try { root = w.$n() === el || el.id === w.uuid; } catch (e) { root = el.id === w.uuid; }
+    if (!root || !hidden(w)) continue;
+    // Components that never draw anything are invisible by design, not by state.
+    if (NON_VISUAL[zulTag(w)]) continue;
+    let covered = false;
+    for (let p = w.parent; p; p = p.parent) { if (hidden(p)) { covered = true; break; } }
+    if (covered) continue;
+    total++;
+    if (items.length < collectCap) {
+      const tag = zulTag(w);
+      let text = '';
+      for (const getter of ['getValue', 'getLabel', 'getTitle']) {
+        try { if (!text && typeof w[getter] === 'function' && w[getter]()) text = String(w[getter]()); } catch (e) {}
+      }
+      items.push({tag: tag, id: (w.id && w.id !== w.uuid) ? w.id : '', text: text.slice(0, 40)});
+    }
+  }
+  return {total: total, items: items};
+}"""
+
+
+def _zul_visible_expressions(zul: Path) -> dict:
+    """id -> the `visible` attribute as written in the .zul, for the ids that have one."""
+    try:
+        text = zul.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return {}
+    found = {}
+    for tag in re.finditer(r"<[\w:]+\s[^>]*>", re.sub(r"<!--.*?-->", "", text, flags=re.S)):
+        ident = re.search(r'\bid\s*=\s*"([^"]+)"', tag.group(0))
+        visible = re.search(r'\bvisible\s*=\s*"([^"]*)"', tag.group(0))
+        if ident and visible:
+            found[ident.group(1)] = visible.group(1)
+    return found
+
+
+def emit_hidden(state, zul: Path):
+    """Omitted entirely when nothing is hidden, so most pages print what they always did."""
+    hidden = state.get("hidden") or {}
+    items = hidden.get("items") or []
+    if not items:
+        return
+    total = hidden.get("total", len(items))
+    expressions = _zul_visible_expressions(zul)
+    emit("HIDDEN", f"{total} component(s) hidden at first paint -- this image does not show "
+                   f"them; render the state that shows them before judging that layout")
+    for item in items[:HIDDEN_PRINT_CAP]:
+        locator = (f"{item['tag']}#{item['id']}" if item["id"]
+                   else f'{item["tag"]} "{item["text"]}"' if item.get("text") else item["tag"])
+        expression = expressions.get(item["id"]) if item["id"] else None
+        print(f"  - {locator}" + (f' | visible="{expression}"' if expression is not None else ""))
+    if total > min(len(items), HIDDEN_PRINT_CAP):
+        print(f"  ... and {total - min(len(items), HIDDEN_PRINT_CAP)} more")
+
+
 # --- ZK client error box -------------------------------------------------
 # ZK's client engine does NOT log to the console: zk.error() hands the message to
 # zk.debugLog (which reaches the console only under zk.debugJS) and then to
@@ -2542,6 +2634,9 @@ def capture(url, out_path: Path, args, warnings, controllers, layout, state, pro
                     state["open"] = enumerated["open"]
                     state["items"] = enumerated["items"]
                     debug("collapsible", f"{enumerated['total']} component(s)")
+                with contextlib.suppress(Exception):
+                    state["hidden"] = page.evaluate(HIDDEN_JS, HIDDEN_COLLECT_CAP)
+                    debug("hidden", f"{state['hidden']['total']} component(s)")
 
                 # After the screenshot for the same reason as the audit above — the PNG is
                 # already on disk, so nothing evaluated here can alter the image it explains.
@@ -2738,7 +2833,7 @@ def report_skeleton():
     than the work, and `warnings` is always an array."""
     return {"status": None, "exitCode": None, "zul": None, "screenshot": None, "size": None,
             "docroot": None, "classpath": None, "zk": None, "launcher": None,
-            "controllers": None, "layout": None, "state": None, "probe": None, "domDump": None,
+            "controllers": None, "layout": None, "state": None, "hidden": None, "probe": None, "domDump": None,
             "warnings": [], "error": None}
 
 
@@ -2806,6 +2901,8 @@ def report_for_run(exit_code, args, target: "Target", launcher, warnings, contro
         # Null when the flag was not passed, which is not the same claim as "asked and found
         # nothing" -- an empty array. The text block draws the same distinction by omitting
         # the PROBE: block entirely in the first case and printing "0 matches" in the second.
+        # Same null/empty distinction as `state`.
+        hidden=((state.get("hidden") or {"total": 0, "items": []}) if state else None),
         probe=list(probes) if args.probe else None,
         domDump=dom.get("path"),
         warnings=list(warnings),
@@ -3055,6 +3152,7 @@ def report_success(target: Target, args, launcher: LauncherJar, warnings, contro
     emit("CONTROLLERS", controllers_value)
     emit_layout(layout)
     emit_state(state)
+    emit_hidden(state, target.zul)
     emit_probe(probes)
     emit_warnings(warnings)
     if args.fail_on_layout and (layout.get("findings") or []):

@@ -1044,6 +1044,26 @@ def check_a26b_a_page_without_one_has_no_state_block():
     return fails
 
 
+def check_a27_hidden_at_first_paint_is_listed():
+    """A27: a region the first paint does not show is listed, so an agent judging the image
+    knows what it is not looking at. Outermost only (a hidden pane's children are hidden with
+    it), the .zul's own `visible` expression quoted when the component has an id, and a
+    <style> -- invisible by design -- never listed."""
+    code, out, _, _ = render(FIXTURES / "hidden-at-first-paint.zul")
+    fails = []
+    if code != 0:
+        fails.append(f"hidden-at-first-paint: expected exit 0, got {code}\n{out}")
+    if not (value(out, "HIDDEN") or "").startswith("2 component(s) hidden at first paint"):
+        fails.append(f"hidden-at-first-paint: expected a HIDDEN header counting 2:\n{out}")
+    for expected in ('- div#detailPane | visible="false"', '- label "No results"'):
+        if expected not in out:
+            fails.append(f"hidden-at-first-paint: missing {expected!r}:\n{out}")
+    for unexpected in ("detailTitle", "alwaysShown", "- style"):
+        if unexpected in out.split("HIDDEN:", 1)[-1]:
+            fails.append(f"hidden-at-first-paint: listed {unexpected!r}, which must not be:\n{out}")
+    return fails
+
+
 CHECKS = [
     ("usage/no-args        ", check_usage_no_args),
     ("skip/missing-jar     ", check_skip_missing_jar),
@@ -1080,6 +1100,7 @@ CHECKS = [
     ("A25 setModel literals", check_a25_setmodel_is_seen_only_when_the_controller_runs),
     ("A26 collapsible state", check_a26_collapsible_state_is_enumerated),
     ("A26b no state block  ", check_a26b_a_page_without_one_has_no_state_block),
+    ("A27 hidden at paint  ", check_a27_hidden_at_first_paint_is_listed),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already
