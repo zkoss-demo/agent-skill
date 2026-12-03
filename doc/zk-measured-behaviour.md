@@ -471,6 +471,19 @@ sits directly inside the skill's edit → compile → `--run-controllers` loop, 
 
 ---
 
+### 23b. A duplicate id fails the page; a binding with no ViewModel fails nothing
+
+Measured on 11.0.0-Beta-Eval with `preview-zul.py` (2026-12-03):
+
+| Markup | Result |
+|---|---|
+| two `<label id="a">` under one `<div>` | `render-error`, `UiException: Not unique in ID space [Page …]: a` at compose |
+| `<label id="a">` outside and inside a `<window>` | renders: `<window>` opens its own ID space |
+| `<label value="@load(vm.name)"/>`, `onClick="@command('go')"`, no `viewModel` anywhere, `--run-controllers` | `STATUS: ok`, no warning; the label measures `0x16` — the binding evaluated to nothing |
+
+The first is why Layer 9 fails a duplicate id; the second is why a binding outside a `viewModel` is
+only advisory there — the same markup is correct in a file `<include>`d into a page that has one.
+
 ## Model, template and controller behaviour
 
 ### 24. `setModel()` copies the model's own `multiple` flag onto the component

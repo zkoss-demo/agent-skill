@@ -110,6 +110,34 @@ page never reaches it and reaching it is itself a finding worth reporting.
 - **Rejected (C): 3 per pass** — zero headroom; exactly the pages that were observed at ~3 would catch
   on it, reproducing "the agent must ignore this number".
 
+### D23 — Rules the markup decides move from prose into the validator · **decided: A**
+
+Prompted by the "inverted pyramid of trust": a rule an agent can skip reading belongs in a check it
+cannot skip, with the fix in the message, and the prose shrinks to a pointer once the check exists.
+An audit of `SKILL.md` and `references/` found these rules decidable from the files alone:
+
+- **Layer 9 (new).** Fails: `z-icon-*` on `<label>`, a duplicate id in one ID space, literal rows
+  beside a `model`. Advises: a binding with no `viewModel` in scope, two patterns on one page,
+  `<template var>` outside MVVM, `<?style ?>` or several `<style>`, native `<table>`/`<select>`.
+- **Layer 7.** Fails an `@command` with no matching command and a `doAfterCompose` without `super`;
+  advises on a controller with no handler.
+- **Layer 8.** Extracts the utility-class manifest itself; advises on `z-vstack-*` with a hideable child.
+- **Target version** read from the build file instead of defaulting to 10 silently.
+- **`preview-zul.py` `HIDDEN:`** lists what the first paint does not show, replacing "remember to
+  render the empty state" with a list.
+
+**Literal rows beside a model, and D18.** D18 rejected a validator rule *as the only mechanism*
+because it is blind to MVC's `setModel()`. Layer 9 does not replace D18's preview rule; it adds the
+MVVM half before any render. Both now run.
+
+Severity rule: **fail only what is certain to break** (measured, or a defect by definition);
+anything a parent page, a base class or an include can legitimately change is advisory or silent.
+Each new check was first shown to pass under the previous validator and fail under the new one.
+
+Still prose, because they need judgment: how to ask Step 1, when `--run-controllers` is safe, class
+naming, accessibility text, Pass 2's "change nothing else", mockup comparison. The render counter
+below stays unbuilt for the reason it gives.
+
 ### Deliberately not built: a render counter in the script
 
 The script could hash the input file, count renders in its cache and print

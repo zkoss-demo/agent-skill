@@ -1,6 +1,6 @@
 # Validation Layers: Details
 
-Read this when Layer 6 or Layer 7 reports something, or when deciding how far to trust a silent
+Read this when Layer 6, 7 or 9 reports something, or when deciding how far to trust a silent
 one. SKILL.md Step 3 lists every layer in one line each.
 
 ## Layer 6: runtime semantics
@@ -32,6 +32,16 @@ the Step 5 render:
   re-reading its own composer.
 - a `@Wire` field naming an id no component in the ZUL declares. The field stays null and the
   first use throws `NullPointerException`.
+- an `@command('x')` in the ZUL that the ViewModel declares no command for — neither a method
+  named `x` nor `@Command("x")`. The event runs nothing. Silent when the class has a
+  `@DefaultCommand`, extends a class of its own (the command may live there), or the page has more
+  than one `viewModel`; `@global-command` is never judged, because it reaches every ViewModel on
+  the desktop.
+- a `doAfterCompose` override that never calls `super.doAfterCompose(comp)`. The super call is what
+  wires `@Wire` fields and registers `@Listen` handlers, so without it every wired field is null.
+
+It also advises when the controller handles no event at all — no `@Command`, `@Listen`, `onXxx`
+method or `addEventListener`, and no `@bind`/`@save` in the ZUL — since Step 4 asks for at least one.
 
 Layer 7 stays silent wherever it cannot be certain — component families where one class inherits
 from another (`Textbox`/`Combobox`, `Checkbox`/`Radio`, `Box`/`Hbox`, `Row`/`Group`,
@@ -39,11 +49,26 @@ from another (`Textbox`/`Combobox`, `Checkbox`/`Radio`, `Box`/`Hbox`, `Row`/`Gro
 collections, non-`#id` selectors, and pages containing an `<include>`. **A silent Layer 7 is not
 a guarantee of correct wiring**; it means nothing it can prove is wrong.
 
+## Layer 9: authoring rules
+
+Rules that used to be prose in SKILL.md and that the markup alone decides. Every line names its fix.
+
+| Rule | Severity | Why |
+|---|---|---|
+| `z-icon-*` in a `<label>`'s `sclass` | fail | `.z-label`'s font-family outranks the icon font: the glyph draws as an empty box (*Icons* in [ui-to-component-mapping.md](ui-to-component-mapping.md)) |
+| the same `id` twice in one ID space | fail | `UiException: Not unique in ID space` while the page is composed. `<window>` and `<idspace>` open a new space; ids under `if`/`unless`/`forEach` or inside a `<template>` are not judged |
+| literal `<listitem>`/`<row>`/`<treeitem>` beside a `model` on listbox/grid/tree | fail | setting the model discards them, so they never display. MVC's `setModel()` is in Java, out of sight here — the preview's `literal-rows-discarded` covers that case |
+| a binding (`@load`, `@bind`, `@command`, …) with no `viewModel` above it | advisory | evaluates to nothing, silently. Not judged in a file that declares no controller at all (an included part), nor inside a `<template>`, whose scope is where it is applied |
+| `viewModel` and a non-binder `apply` composer on one page | advisory | two patterns: no single answer to where a value comes from |
+| `<template var="…">` outside a `viewModel` | advisory | without a binder `var` is ignored; the variable is always `each` |
+| more than one `<style>`, or a `<?style ?>` instruction | advisory | the page's CSS belongs in one `<style>` element |
+| native `<table>`/`<select>` | advisory | `<grid>`/`<listbox>`/`<combobox>` bring selection, sorting, paging and theming |
+
 ## Running without uv
 
 Layer 2 and 3 require `lxml`. **`uv run` handles this automatically** via the script's PEP 723 inline metadata — it provisions `lxml` in an ephemeral environment, so no manual setup is needed. If `uv` is unavailable, run with a plain interpreter instead and the script self-installs `lxml` as a fallback:
 
 ```bash
-python3 <skill-base-dir>/scripts/validate-zul.py --zk-version <detected-version> <path-to-zul-file>
+python3 <skill-base-dir>/scripts/validate-zul.py <path-to-zul-file>
 ```
 (On Windows, use `python` instead of `python3`.)

@@ -15,7 +15,7 @@ When writing a composer for the MVC pattern:
 
 1. **Class Definition**: Extend `SelectorComposer<Component>`.
 2. **Wire Components**: Use the `@Wire` annotation to map ZUL component IDs to Java fields (e.g., `@Wire private Label statusLabel;`).
-3. **Initialization**: Override the `doAfterCompose(Component comp)` method. **Always call `super.doAfterCompose(comp);`** first. Inside this method, call helper methods for the initial data loading and UI population.
+3. **Initialization**: Override the `doAfterCompose(Component comp)` method. **Always call `super.doAfterCompose(comp);`** first (Layer 7 fails an override without it). Inside this method, call helper methods for the initial data loading and UI population.
 4. **Event Listening**: Use the `@Listen` annotation for component events (e.g., `@Listen("onClick = #refreshBtn") public void onRefresh()`).
 5. **UI Updates**: Write helper methods to manipulate the wired component values directly (e.g., `statusLabel.setValue(...)`, creating `Listitem`s dynamically). Centralize these updates logically (e.g., `loadDashboard()`, `loadStatusCards()`).
 

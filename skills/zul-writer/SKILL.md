@@ -308,23 +308,22 @@ answered *model-driven*, when moving a page's data into its controller, or when 
 
 ## Step 3: Validate Generated ZUL
 
-Run validation using the script from this skill's base directory (provided as "Base directory for this skill:" in the skill context header). Pass the ZK version detected in Step 1 via `--zk-version` so Layer 4 checks match the target:
+Run validation using the script from this skill's base directory (provided as "Base directory for this skill:" in the skill context header):
 
 ```bash
-uv run <skill-base-dir>/scripts/validate-zul.py --zk-version <detected-version> <path-to-zul-file>
+uv run <skill-base-dir>/scripts/validate-zul.py <path-to-zul-file>
 ```
 
-Example: if the skill base directory is `~/.claude/skills/zul-writer` and the project targets ZK 10.3.0, run:
-```bash
-uv run ~/.claude/skills/zul-writer/scripts/validate-zul.py --zk-version 10.3.0 path/to/file.zul
-```
+It reads the target ZK version from the nearest `pom.xml`/`build.gradle` and prints the line
+`ZK version: 10.3.0 (from …/pom.xml)`. Pass `--zk-version` only when that line is wrong — a version
+inherited from a parent pom or a BOM — or says it fell back to the default `10`.
 - Layer 1: XML well-formedness (no dependencies). Multi-root fragments are auto-wrapped in `<zk>` before validating.
 - Layer 2: XSD schema validation (requires `lxml`) against the bundled schema for `--zk-version` (`zul-11.xsd` for 11+, `zul-10.xsd` otherwise)
 - Layer 3: Attribute placement check (requires `lxml`) - catches misplaced attributes (e.g. `iconSclass` on `textbox`)
 - Layer 5: inline-style advisory — lists static `style="..."` attributes that belong in a `<style>`
   class attached with `sclass`. It reports and never fails the run, so treat each line as a defect
   to fix rather than noise to pass over; a data-driven `style="@load(...)"` is skipped on purpose.
-- Layer 4: version compatibility checks for the target ZK version — removed/deprecated API for all targets, plus ZK-10-only API (e.g. dropped `<fragment>`, or new `accept`/`responsive` attributes) gated by `--zk-version`. Defaults to `10` if omitted.
+- Layer 4: version compatibility checks for the target ZK version — removed/deprecated API for all targets, plus ZK-10-only API (e.g. dropped `<fragment>`, or new `accept`/`responsive` attributes) gated by the target version.
 - Layer 6: runtime semantics — markup that passes every static check and still throws while the page
   is being built. Today that is a literal `selectedIndex` (`<combobox selectedIndex="0"/>` dies with
   `Out of bound: 0 while size=0`). When it fires, read
@@ -332,9 +331,14 @@ uv run ~/.claude/skills/zul-writer/scripts/validate-zul.py --zk-version 10.3.0 p
   why `-1` is not a safe escape, and what to write instead.
 - Layer 7: controller cross-check — **only runs when you pass `--controller`** (see Step 4).
 - Layer 8: Marble utility classes — **ZK 11+ only, advisory**. Lists `z-*` names in `sclass`/`class`
-  the manifest does not contain, so they style nothing. Prints `SKIPPED` until
-  `extract-utility-classes.py` has run; see
+  the manifest does not contain, so they style nothing, and a `z-vstack-*` container with a child
+  that can be hidden. Extracts the manifest itself when Step 1 did not; see
   [references/marble-utility-classes.md](references/marble-utility-classes.md).
+- Layer 9: authoring rules. **Fails** on markup certain to break — an icon class on `<label>`, an id
+  used twice in one ID space, literal rows beside a `model`. **Advises** on conventions — a binding
+  with no `viewModel` above it, two patterns on one page, more than one `<style>`, `<?style ?>`,
+  native `<table>`/`<select>`. Each line names its fix; see
+  [references/validation-layers.md](references/validation-layers.md).
 
 ### Prerequisites
 Layer 2 and 3 require `lxml`, which `uv run` provisions automatically. Without `uv`, see *Running
@@ -351,16 +355,9 @@ for the fix, or when fixing it is the task you were already on.
 
 ### Post-Validation Checklist
 
-#### Pattern Consistency
-- **MVC**: Uses `apply` attribute, no MVVM binding expressions
-- **MVVM**: Uses `viewModel` attribute, proper binding syntax
-- One pattern for the whole page, not one per component
-- No component carries both a `model` and literal rows — see *Model-driven pages* in Step 2
+Pattern consistency, unique ids, literal rows beside a model and inline styles are checked by
+Layers 5 and 9 — fix what they print. What is left needs judgment:
 
-#### Best Practices
-- IDs are unique within each ID space owner (`<window>`, `<idspace>`)
-- Appearance lives in `<style>` classes attached with `sclass`; the only `style` attribute left is
-  one whose value comes from data. Layer 5 lists any others it found
 - Prefer `hflex`/`vflex` over fixed dimensions
 - Include meaningful labels and tooltips for accessibility
 
@@ -374,7 +371,8 @@ Generate the corresponding Java controller class (ViewModel or Composer) for the
 wires a component and listens for its event, how a ViewModel declares a `@Command` and what the ZUL
 writes to invoke it. Leaving it out withholds the one part that is ZK-specific and hard to guess. So
 include at least one working handler on something the page really has — the Save button, the row
-selection, the search box — acting on the values already in the markup.
+selection, the search box — acting on the values already in the markup. Layer 7 flags a controller
+that has none.
 
 **Behaviour now, data later.** What you write here is the page's *behaviour*. On a model-driven page
 the data stays in the markup until Step 5 has settled the layout — no `setModel()`, no getter backing
@@ -394,11 +392,12 @@ model-driven page* in [references/model-driven-pages.md](references/model-driven
    uv run <skill-base-dir>/scripts/validate-zul.py <path-to-zul> --controller <path-to-controller>
    ```
 
-   It reports two defects that **nothing else in this workflow can see**: a `@Wire` field whose type
-   is a different component than the id it names (`ClassCastException` on first use), and one naming
-   an id no component declares (`NullPointerException`). **A silent Layer 7 is not a guarantee of
-   correct wiring** — see [references/validation-layers.md](references/validation-layers.md) for
-   where it deliberately stays quiet.
+   It reports defects that **nothing else in this workflow can see**: a `@Wire` field whose type is
+   a different component than the id it names (`ClassCastException` on first use), one naming an id
+   no component declares (`NullPointerException`), an `@command('x')` the ViewModel declares no
+   command for, and a `doAfterCompose` that never calls `super`. **A silent Layer 7 is not a
+   guarantee of correct wiring** — see [references/validation-layers.md](references/validation-layers.md)
+   for where it deliberately stays quiet.
 
 #### MVC Pattern - Composer Class
 [assets/MyComposer.java](assets/MyComposer.java)
@@ -615,12 +614,14 @@ or a section still missing **is a defect** — in the controller if it never sup
 the ZUL if the binding names the wrong property. Everything from *"Anything requiring a server
 round-trip"* down still holds in both modes.
 
-### A page with an empty state has two first paints, and you rendered one of them
+### `HIDDEN:` — what the image does not show
 
-A region gated on `empty vm.something` — a detail pane, a "no results" message, a wizard past step 1
-— has a second layout that no first-paint render reaches, and defects hide there preferentially.
-Arrange a second render (start with a row selected in `@Init`, render, put it back) and compare the
-pane's *geometry* across the two, not just its contents. See *A page with an empty state* in
+Lists each component hidden at first paint (outermost only), with its `visible` expression from the
+`.zul` when it has an id. A detail pane gated on a selection or a "no results" message has a second
+layout this image never reached, and defects hide there preferentially. For each entry the request
+expects to be seen, arrange a second render that shows it (start with a row selected in `@Init`,
+render, put it back) and compare the pane's *geometry* across the two. Omitted when nothing is
+hidden. See *A page with an empty state* in
 [references/preview-guidelines.md](references/preview-guidelines.md) for the measured case.
 
 ### How many rounds

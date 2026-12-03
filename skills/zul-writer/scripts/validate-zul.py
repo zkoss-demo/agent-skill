@@ -21,9 +21,11 @@ Validates ZUL files for:
   Layer 7: Controller cross-check (only with --controller) - @Wire fields against
            the ZUL's ids: a wrong id leaves the field null, a wrong field type
            throws ClassCastException at first use
+           -- plus @command names the ViewModel lacks, and doAfterCompose without super
   Layer 8: Marble utility classes (ZK 11+ only, advisory) - z-* names in sclass
            that the target version's utility-classes.json does not list, so they
-           style nothing. Needs extract-utility-classes.py to have run first.
+           style nothing (runs extract-utility-classes.py itself when no list
+           exists yet), and z-vstack-* containers with a child that can be hidden
   Layer 9: Authoring rules - markup certain to break (an icon class on <label>,
            a duplicate id in one ID space, literal rows beside a model) fails;
            conventions (one <style>, one pattern, ZK components over native

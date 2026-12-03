@@ -8,7 +8,7 @@ rather than the whole run:
 
 | Question | Unanswered → use | Why this one |
 |---|---|---|
-| 1. ZK version | **10.x** | Not a new decision — `validate-zul.py` already defaults to `10` and `preview-zul.py` to 10.2.1. A different default here would set the skill writing against its own validators. |
+| 1. ZK version | **10.x** | Only when no build file says otherwise: `validate-zul.py` reads the version from the nearest `pom.xml`/`build.gradle` and falls back to `10`, `preview-zul.py` to 10.2.1. A different default here would set the skill writing against its own validators. |
 | 2. Page purpose | **No default — read it out of the request** | The user always described the page they wanted. There is nothing to guess, and a fixed default would overwrite something already said. |
 | 3. MVC or MVVM | **MVC**, unless the project is unanimous — see below | Composer-and-`@Wire` is the smaller thing to get right when nobody is available to correct it. |
 | 4. Static or model-driven | **Static (literal rows)** | This is where a page starts anyway: Pass 1 of a model-driven page is literal rows. Choose model-driven only when the request names a real data source. |

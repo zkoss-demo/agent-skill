@@ -16,7 +16,8 @@ uv run <skill-base-dir>/scripts/extract-utility-classes.py --project <project-ro
 
 It prints `MANIFEST: <path>` — the file Step 2 picks class names from and Layer 8 checks them
 against. `--zk-version` is only needed when the project's build does not resolve. `MANIFEST: none`
-means that version has no Marble; write page CSS classes as for ZK 10.
+means that version has no Marble; write page CSS classes as for ZK 10. If this step was skipped,
+Layer 8 runs the same extraction itself at validation time — but Step 2 needs the list earlier.
 
 ## Writing with utility classes (Step 2)
 
@@ -43,14 +44,16 @@ means that version has no Marble; write page CSS classes as for ZK 10.
     sibling both sat 16px low under `z-vstack-md`, and after a `z-invisible` one 36px. Where a child
     toggles `visible` (an empty-state message, a panel shown only once something is selected), use
     `z-d-flex z-flex-col z-gap-*` instead: a flex gap skips hidden children. `z-hstack-*` is already
-    a flex gap and is not affected.
+    a flex gap and is not affected. Layer 8 flags the case.
   - Utility classes cover layout and spacing; a page's own look (a card style, a status colour
     of its own) still goes in a prefixed page class.
 
 ## Layer 8 (Step 3)
 
 - Layer 8: Marble utility classes — **ZK 11+ only, advisory**. Lists `z-*` names in `sclass`/`class`
-that the manifest from Step 1 does not contain, so they style nothing. Icon classes (`z-icon-*`)
-and component classes (`z-button`, …) are not checked. It prints `SKIPPED` until
-`extract-utility-classes.py` has run for that version. Treat each line as a misspelt class:
-replace it with a name from the manifest, or move the styling into a page class.
+that the manifest does not contain, so they style nothing. Icon classes (`z-icon-*`) and component
+classes (`z-button`, …) are not checked. When no manifest exists for the target version it runs
+`extract-utility-classes.py` itself, and prints `SKIPPED name check (<reason>)` only when that
+fails. Treat each line as a misspelt class: replace it with a name from the manifest, or move the
+styling into a page class. It also lists a `z-vstack-*` container whose non-last child can be
+hidden (`visible`, `z-d-none`, `z-invisible`).

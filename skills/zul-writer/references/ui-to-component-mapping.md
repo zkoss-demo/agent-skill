@@ -87,7 +87,7 @@ Before using any component marked ZK 11+, confirm it with `validate-zul.py --des
 ## Icons (`z-icon-*`)
 
 Put a `z-icon-*` class on `iconSclass`, or on a plain container (`<div>`, `<span>`). **Never on
-`<label>`.**
+`<label>`** — validator Layer 9 fails it.
 
 | Written as | Renders |
 |---|---|
@@ -114,6 +114,8 @@ carriers. `icon-not-rendered` reports this case and names the weight; pinned by
 `preview-fixtures/icon-weight.zul`.
 
 ## Common Mistakes — Do NOT Use Native HTML For These
+
+Validator Layer 9 flags a native `<table>` or `<select>`.
 
 - **Tab-like navigation** → Use `<tabbox>`, not `<n:button class="tab">`
 - **Dropdown menus** → Use `<combobox>` or `<menubar>`, not `<n:select>`

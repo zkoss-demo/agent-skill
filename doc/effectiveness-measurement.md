@@ -35,7 +35,7 @@ known-correct answers. Each was asked of the lookup as the agent would have aske
 | `<togglebutton>` in ZK 10 | `--describe togglebutton` | NOT FOUND, offers `toolbarbutton` | **hit** |
 | `<comboitem selected="true">` | `--describe comboitem --attr selected` | NOT accepted; *"valid on: listgroup, listgroupfoot, listitem, navitem, orgitem, radio, tab, treeitem"* | **hit** |
 | `@Wire Label` on an `<a>` | Layer 7, not a schema question | caught with the declaration line | **hit (item B)** |
-| `<label sclass="z-icon-x">` | `--describe label --attr sclass` | accepted — and correctly so | **miss** |
+| `<label sclass="z-icon-x">` | `--describe label --attr sclass` | accepted — and correctly so; since D23, validator Layer 9 fails it | **miss** for the lookup, **hit** for Layer 9 |
 | `setModel()` beside literal rows | not a schema question | already mechanised in `preview-zul.py` (D18) | n/a |
 
 **The combobox row is the most interesting result in the whole measurement.** The reverse "valid on"

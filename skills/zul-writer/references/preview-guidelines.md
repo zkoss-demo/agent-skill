@@ -284,6 +284,11 @@ the `hflex="2"` pane itself, so the pane's width went to the master list until t
 was taken back on it: **measured at 1265px with nothing selected and 422px with a row selected**, a
 3× snap invisible to every static layer and to the first render.
 
+The `HIDDEN:` block names these regions for you: every component hidden at first paint, outermost
+only, with its `visible` expression from the `.zul` when it has an id. Components that never draw
+(`<style>`, `<script>`, `<timer>`) are left out. An entry the request expects to be seen is a state
+this render did not reach.
+
 Arranging the second render costs one line in the controller: start with a row selected
 (`selectedItem = items.get(0)` in `@Init`), render, then put it back. Do the same for a page whose
 list can come back empty, a wizard past step 1, or a panel that starts collapsed. Judge the pane's
