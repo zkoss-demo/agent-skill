@@ -519,4 +519,4 @@ render once. `${each.name}` throws `Property 'name' not found on type org.zkoss.
 — which names the variable's real type *and* the missing hop in a single message, while the three
 silent forms prove themselves wrong by rendering nothing.
 
-Recorded in `SKILL.md` Step 2 (extraction, action 2) and `references/controller-guidelines.md` §5.
+Recorded in `references/model-driven-pages.md` (Pass 2, action 2) and `references/controller-guidelines.md` §5.

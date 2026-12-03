@@ -1,7 +1,8 @@
 # Preview Guidelines
 
 Reference for `scripts/preview-zul.py` (Step 5). Read this when a preview fails, is skipped, or
-renders something you did not expect — the judging guidance itself lives inline in SKILL.md.
+renders something you did not expect, or when an output block needs more than SKILL.md's summary.
+The judging rules — what to fix, what you cannot judge, how many rounds — stay in SKILL.md Step 5.
 
 ## How the ZK classpath is resolved
 
@@ -232,6 +233,63 @@ under the rules for real data is the worst possible outcome here.
 | `--run-controllers` | the real value | the real rows | the real value |
 | `--run-controllers`, controller failed | falls back to the isolated row | " | " |
 
+## Choosing the viewport
+
+The default viewport is 1280x900; the `SIZE:` line in the output always says which viewport
+the render actually used.
+
+- **Match the mockup's width.** When the user supplied a screenshot or mockup, pass `--width` at
+  approximately that image's pixel width, so the two images compare like for like — a 1600 px
+  mockup means `--width 1600`. Rendering the 1280 default against a wider mockup adds differences
+  that are yours, not the page's, and you will spend fix rounds on them. Match the *layout* width,
+  not the file's pixel count: halve a high-DPI export, and do not follow a thumbnail far below 1024
+  unless you mean to test a narrow viewport — a very narrow render manufactures `clipped-text`
+  findings that the same markup does not produce at desktop width.
+- **`--full-page` when the page flows past the fold** — long forms, stacked reports, anything meant
+  to scroll. It stitches the whole scrollable page into the PNG.
+- **`--height` when the page is a vertical flex shell.** A page whose root region is `vflex` is
+  exactly viewport-tall by construction, so `--full-page` cannot show more of it: raise `--height`
+  instead. `hflex` is a width and does not do this — an `hflex` page flows past the fold like any
+  other, and there `--full-page` is the right flag. A `--full-page` capture that comes back exactly
+  as tall as the `SIZE:` viewport is telling you the page is flex-sized, not truncated.
+
+```bash
+uv run ~/.claude/skills/zul-writer/scripts/preview-zul.py --width 1600 --full-page --run-controllers src/main/webapp/index.zul
+```
+
+Two things a `--full-page` capture cannot show you, so do not judge them from it:
+
+- **How tall the image is.** `--full-page` never resizes the browsing context — Playwright stitches a
+  taller PNG afterwards — so the `LAYOUT:` findings and every `hflex`/`vflex` measurement refer to the
+  `SIZE:` viewport, not to the image height. See *Viewport* under *Layout findings* below.
+- **Where a `position: fixed` element sits.** It is fixed to the *viewport*, and the stitched image is
+  taller than the viewport, so a floating action button written `bottom: 40px` lands 40px above the
+  `SIZE:` height and appears stranded in the middle of the image. The page is correct and the capture
+  is not. Measured: a FAB at `bottom: 40px` in a 900-tall viewport rendered at y=798 of a 1277-tall
+  PNG. Do not chase it, and do not let it be "fixed" by moving something else — check it against a
+  viewport-sized render instead.
+
+## A page with an empty state has two first paints
+
+Anything gated on `empty vm.something` — a master-detail pane, a "no results" message, a dialog's
+body — has a second layout that no first-paint render reaches, and **defects hide there
+preferentially**, because that is the half nobody looks at.
+
+This skill's own `assets/master-detail-mvvm.zul` shipped two of them. It validated clean and
+rendered clean; both lived in the *selected* state. The detail pane bound
+`vm.selectedItem.description`, a property its companion `MyViewModel.Item` does not have — which
+does not render blank, it throws `PropertyNotFoundException` and takes the whole controller down, so
+the page falls back to `CONTROLLERS: failed → isolated` and shows placeholders. And `visible` sat on
+the `hflex="2"` pane itself, so the pane's width went to the master list until the first click and
+was taken back on it: **measured at 1265px with nothing selected and 422px with a row selected**, a
+3× snap invisible to every static layer and to the first render.
+
+Arranging the second render costs one line in the controller: start with a row selected
+(`selectedItem = items.get(0)` in `@Init`), render, then put it back. Do the same for a page whose
+list can come back empty, a wizard past step 1, or a panel that starts collapsed. Judge the pane's
+*geometry* across the two, not just its contents — `--probe` on the container reports the width, and
+a width that moves between the states is the defect.
+
 ## Layout findings (the `LAYOUT:` block)
 
 After the screenshot is written, the renderer runs a DOM audit in the same browser and reports what
@@ -269,6 +327,10 @@ always leave at least one literal on the page (page 1; the collapsed node's own 
 literal present** suppresses the finding; the third is caught by requiring the component to be in
 the DOM. A long scrolling list is not a fourth case — ZK has no render-on-demand without a model, so
 60 literal rows in a 120px box all reach the DOM.
+
+**`icon-not-rendered` is a one-word markup fix**, and it was misdiagnosed three separate ways in an
+evaluation before it was measured — trust the finding over a theory about webfonts. *Icons* in
+`ui-to-component-mapping.md` says which carrier to move the class to.
 
 **Every clipper, not just the nearest one.** A text run is visible inside the *intersection* of
 the ancestors that clip it, so a roomy `overflow: hidden` box nested inside a narrow one does not
@@ -368,6 +430,14 @@ property. A `treeitem` also needs one extra step: it shares its `<tr>` with its 
 a closed `treeitem` at all, so nothing inside one can be enumerated. The block describes the
 page as it currently stands, which is also all the viewer can see.
 
+**Read it against the design, one line at a time.** This is the whole reason the block exists.
+Judging collapse by eye means noticing something that is *not on the screen*, which is the check
+that gets skipped — an evaluation run shipped a sidebar tree fully expanded against a mockup that
+showed it collapsed, and said nothing. Two short lists are comparable in a way a screenshot and a
+memory are not. A difference is a real defect and the fix is the `open` attribute; if neither the
+design nor the request says which state a component should be in, leave it alone and say so — an
+`open` nobody asked about is not yours to change.
+
 **Omitted entirely when the page has nothing collapsible**, on the same rule as `LAYOUT:`.
 Caps match too: 20 items printed, 200 collected, and a `  ... and N more` line whenever the
 header's total exceeds what was shown.
@@ -383,6 +453,18 @@ changes the exit code — console findings are advisory, exactly like the 404 en
 | `console warning: <text>` | the same at `console.warn` | `page.on("console")`, level `warning` |
 | `ZK client error: <text>` | ZK's client engine — `zk.error()` | a DOM read of the on-page error box, after the screenshot |
 
+**A `ZK client error:` entry is the one to take seriously.** It is the only signal that the page the
+server rendered did not actually come up in the browser, and it is invisible in the exit code. One
+naming an unknown widget or a failed mount usually means an add-on jar's CLIENT-side JS package is
+absent even though the server-side class resolved — which is why the page parsed and then came up
+wrong. Check the 404 entries and the classpath, and ask the user about the dependency.
+
+ZK's error box is a real element appended to the page — a pale red panel headed `N Errors`,
+top-centre, with a reload and a close icon — so it usually appears **in the PNG**. An unexplained
+red panel in the image is this same finding, not markup to fix. Its own `N` counts every raised
+message, while the `WARNINGS` entries are deduped, so the two numbers legitimately differ when one
+complaint repeats.
+
 **Only `error` and `warning` are collected.** `log`, `info`, `debug` and `trace` never reach stdout.
 `--debug` dumps *every* level to stderr, with the originating URL and line, including the levels
 this block filters out — stdout's contract is identical with and without it.
@@ -393,9 +475,15 @@ emits at least one: a 404 for `/favicon.ico`, which the launcher does not serve.
 no URL at all — the URL is only in the message's `location` — so they would read as an unattributable
 finding on every clean page. The asset failures that matter, ZK's own `/zkau/web/` resources, are
 reported separately by the `page.on("response")` handler with the real URL and the classpath advice.
-The cost is deliberate under-reporting in two places: a page whose own JS logs a message beginning
-with that exact string is dropped too, and a 404 on an asset *outside* `/zkau/web/` (a project CSS
-file, an app image) is now reported by neither channel. Widening the 404 detector is a separate job.
+The cost is deliberate under-reporting in one place: a page whose own JS logs a message beginning
+with that exact string is dropped too. Every real 404 still gets its own entry naming the URL, from
+the response handler: `ZK resource not served` for a `/zkau/web/` (`~./`) classpath miss — a jar is
+missing, so ask the user about the dependency — and `page asset not found` for a file the docroot
+does not have, which is a real miss: check the path first and the `DOCROOT:` line second, since a
+guessed docroot makes correct paths look wrong.
+
+`console warning:` entries are not all noise: ZK's client engine does emit a few real ones (an
+unloaded locale, an unexpectedly large AU batch).
 
 **Why ZK's complaints need a DOM read.** ZK 10.3's client engine does not use the console.
 `zk.error()` passes the message to `zk.debugLog` — which only reaches the console when `zk.debugJS`
@@ -487,6 +575,9 @@ a `.json` suffix, so `--out /tmp/page.png` gives `/tmp/page.json` and a run with
 `./<name>-preview.json` in the current directory. `--report json:<path>` puts it exactly where you say, creating
 missing parent directories. Any other value (`--report yaml`, `--report json:`) is a usage error:
 exit 3 with the usage block, like any other bad flag.
+
+**Doing Step 5 by hand, do not pass it.** You already have stdout in the same tool call that ran the
+script, so the file is an extra round trip for identical information.
 
 **The text lines stay the contract.** The report adds no information the text block lacks; it exists
 so a script does not have to parse prefixed lines. stdout gains exactly one line — `REPORT: <path>` —

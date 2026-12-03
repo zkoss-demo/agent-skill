@@ -65,7 +65,7 @@ Nothing here has an owner. Grouped by where the work would land.
 - [ ] **Resolve the XSD maintenance strategy.** Five files are quarantined in
       `test/known-failures.txt` as unfixed schema false positives, two of them the skill's own bundled
       assets. Two further instances, measured 2026-09-01, are deliberately *not* quarantined because
-      each has a one-element workaround that the showcase pages use and `SKILL.md` Step 2 documents:
+      each has a one-element workaround that the showcase pages use and `references/model-driven-pages.md` (Pass 2) documents:
       a model-driven `<tree>` whose only child is a `<template>` needs an empty `<treechildren/>`, and
       a `<listbox>` with literal `<listitem>`s needs a `<listhead>`.
       **Decided (D4): keep the workarounds, leave the schema alone for now** — the documented
@@ -120,7 +120,8 @@ Nothing here has an owner. Grouped by where the work would land.
 
       So the "snap to a third" was a 3× width jump on the first click, and the property defect did not
       render blank — it took the whole controller down. The lesson that outlives the fix is in
-      `SKILL.md` Step 5, *A page with an empty state has two first paints*.
+      `references/preview-guidelines.md`, *A page with an empty state has two first paints*
+      (summarised in `SKILL.md` Step 5).
 - [ ] **Decide `.zhtml`**: it returns 404 from the launcher today. Either keep that or render it — but
       the static handler must never start returning it as *source text*.
       → [decisions.md](decisions.md)

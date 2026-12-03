@@ -245,7 +245,7 @@ evidence for it, not new problems:
 | `<listbox>` with literal `<listitem>`s and no `<listhead>` | `listboxType`: missing child element(s) | yes | add a `<listhead>` |
 
 Neither is quarantined, because both have a one-element workaround that costs nothing and the
-showcase pages use it; the workarounds are written into `SKILL.md` Step 2 so an author is not left
+showcase pages use it; the workarounds are written into `references/model-driven-pages.md` so an author is not left
 guessing. That is the cheap half of the fix. The expensive half — not needing the workaround — is
 still option 2. Note the second row is **not** model-driven at all, which widens the class: the
 trailing "required children" choices are over-strict even for plainly static markup.
