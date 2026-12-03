@@ -1,0 +1,9 @@
+<zk>
+  <!-- Two ids in one ID space: UiException "Not unique in ID space" while composing. -->
+  <vlayout>
+    <textbox id="name"/>
+    <div>
+      <label id="name" value="Name"/>
+    </div>
+  </vlayout>
+</zk>

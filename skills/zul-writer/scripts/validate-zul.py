@@ -24,6 +24,10 @@ Validates ZUL files for:
   Layer 8: Marble utility classes (ZK 11+ only, advisory) - z-* names in sclass
            that the target version's utility-classes.json does not list, so they
            style nothing. Needs extract-utility-classes.py to have run first.
+  Layer 9: Authoring rules - markup certain to break (an icon class on <label>,
+           a duplicate id in one ID space, literal rows beside a model) fails;
+           conventions (one <style>, one pattern, ZK components over native
+           tables) are advisory
 
 Also provides --describe, which queries the bundled schema instead of validating
 a file: does this component exist at this ZK version, and does it accept this
@@ -1372,6 +1376,203 @@ def find_inline_styles(file_path: Path) -> list[str]:
         return []
 
 
+# --- Layer 9: authoring rules ------------------------------------------------
+# Rules SKILL.md used to state as prose and that the markup alone decides. Each
+# finding names the fix, because the message is the only guidance an agent that
+# skipped the prose will ever read.
+
+NATIVE_NAMESPACES = ("native", "http://www.zkoss.org/2005/zk/native", "xhtml",
+                     "http://www.w3.org/1999/xhtml")
+BINDING_VALUE = re.compile(
+    r'^\s*@\s*(load|bind|save|init|command|global-command|ref|template|validator|converter)\s*\(')
+ID_SPACE_OWNERS = {"window", "idspace"}
+# A component whose rows come from `model` discards literal rows written beside it
+# (doc/zk-measured-behaviour.md §2). Only the three families measured are listed.
+LITERAL_ROW_PATHS = {"listbox": [("listitem",)], "grid": [("rows", "row")],
+                     "tree": [("treechildren", "treeitem")]}
+NATIVE_REPLACEMENTS = {"table": "<grid> or <listbox>", "select": "<combobox>, <listbox mold=\"select\"> or <selectbox>"}
+CONDITIONAL_ATTRS = ("if", "unless", "forEach")
+
+
+def _split_tag(tag: str) -> tuple[str, str]:
+    if '}' in tag:
+        ns, local = tag[1:].split('}', 1)
+        return ns, local
+    return "", tag
+
+
+def _local_attrs(elem) -> dict:
+    return {k.split('}')[-1]: v for k, v in elem.attrib.items()}
+
+
+def _is_mvvm_scope(attrs: dict) -> bool:
+    # A dynamic apply="${ctrl}" may well be a BindComposer subclass: it cannot be told
+    # from the markup, so it counts as a binder rather than risk a false advisory.
+    apply = attrs.get("apply") or ""
+    return "viewModel" in attrs or "BindComposer" in apply or bool(DYNAMIC_CLASS_VALUE.search(apply))
+
+
+def check_authoring_rules(file_path: Path) -> tuple[list[str], list[str]]:
+    """
+    Layer 9: rules about how the page is written that the markup alone decides.
+
+    Returns (errors, advisories). Errors are markup that is certain to break:
+      - z-icon-* on <label>: .z-label's own font-family outranks the icon font, so the
+        glyph draws as an empty box (doc/zk-measured-behaviour.md §1)
+      - an id declared twice in one ID space: UiException "Not unique in ID space"
+        while the page is composed (measured on 11.0.0-Beta-Eval)
+      - literal rows beside a `model` on listbox/grid/tree: setting the model discards
+        them, so they are markup that displays nothing. MVC's setModel() lives in Java
+        and is invisible here; preview-zul.py's literal-rows-discarded covers that (D18)
+    Advisories are conventions or cases a parent page can legitimately change:
+      - a binding with no viewModel above it (evaluates to nothing, silently -- unless
+        the file is <include>d into a page that has one)
+      - viewModel and a non-binder apply composer on one page (two patterns)
+      - <?style ?>, more than one <style> element
+      - <n:table>/<n:select> where a ZK component exists
+      - <template var="..."> outside MVVM, where var is ignored and the variable is `each`
+    """
+    errors: list[str] = []
+    advisories: list[str] = []
+    try:
+        try:
+            from lxml import etree
+            with open(file_path, 'rb') as f:
+                root = etree.parse(f).getroot()
+        except ImportError:
+            root = ET.parse(file_path).getroot()
+    except Exception:
+        return [], []  # Layer 1 has already reported why the file does not parse
+
+    def where(elem) -> str:
+        line = getattr(elem, "sourceline", None)
+        return f"Line {line}: " if line else ""
+
+    def locate(tag: str, attrs: dict) -> str:
+        return f'{tag}#{attrs["id"]}' if attrs.get("id") else f"<{tag}>"
+
+    unbound_bindings: list[str] = []
+    template_vars: list[str] = []
+    has_controller = False
+    style_elements = 0
+    has_view_model = False
+    plain_composers: list[str] = []
+    id_spaces: dict[int, dict[str, int]] = {}
+
+    def walk(elem, space_key: int, mvvm: bool, conditional: bool, in_template: bool):
+        nonlocal style_elements, has_view_model, has_controller
+        if not isinstance(elem.tag, str):
+            return
+        ns, tag = _split_tag(elem.tag)
+        native = ns in NATIVE_NAMESPACES
+        attrs = _local_attrs(elem)
+        mvvm = mvvm or _is_mvvm_scope(attrs)
+        if "viewModel" in attrs:
+            has_view_model = True
+        if "viewModel" in attrs or "apply" in attrs:
+            has_controller = True
+        apply = attrs.get("apply")
+        if apply and "BindComposer" not in apply and not DYNAMIC_CLASS_VALUE.search(apply):
+            plain_composers.append(f"{where(elem)}apply=\"{apply}\"")
+        conditional = conditional or any(a in attrs for a in CONDITIONAL_ATTRS)
+
+        if not native:
+            # R1: icon class on <label>
+            if tag == "label":
+                for token in (attrs.get("sclass") or "").split():
+                    if token.startswith("z-icon-"):
+                        errors.append(
+                            f'{where(elem)}{locate(tag, attrs)} sclass="{token}": an icon class on '
+                            f'<label> draws an empty box -- .z-label\'s font-family outranks the icon '
+                            f'font. Put it on a <span>/<div>, or on iconSclass of a button/menuitem.')
+            # R4: count <style> elements
+            if tag == "style":
+                style_elements += 1
+            # R8: literal rows beside a model
+            if attrs.get("model", "").strip() and tag in LITERAL_ROW_PATHS:
+                for path in LITERAL_ROW_PATHS[tag]:
+                    level = [elem]
+                    for step in path:
+                        level = [c for p in level for c in p
+                                 if isinstance(c.tag, str) and _split_tag(c.tag)[1] == step]
+                    if level:
+                        errors.append(
+                            f'{where(elem)}{locate(tag, attrs)} has model="{attrs["model"]}" and '
+                            f'{len(level)} literal <{path[-1]}> -- setting a model discards them, so '
+                            f'they never display. Delete the literal rows; render the items with a '
+                            f'<template name="model"> instead.')
+            # R6: template var outside MVVM
+            if tag == "template" and attrs.get("var") and not mvvm and not in_template:
+                template_vars.append(
+                    f'{where(elem)}<template var="{attrs["var"]}"> outside a viewModel: without a '
+                    f'binder var is ignored and the variable is always `each` -- write ${{each...}}.')
+        else:
+            # R5: native element where a ZK component exists
+            if tag in NATIVE_REPLACEMENTS:
+                advisories.append(
+                    f'{where(elem)}native <{tag}>: use {NATIVE_REPLACEMENTS[tag]} -- the ZK '
+                    f'component brings selection, sorting, paging and theming.')
+
+        # R3: a binding with no viewModel in scope. Inside a <template> the scope is
+        # wherever the template is applied, which the file does not have to show.
+        if not mvvm and not in_template:
+            for name, value in attrs.items():
+                if BINDING_VALUE.match(value or ""):
+                    unbound_bindings.append(f'{where(elem)}<{tag} {name}="{value.strip()}">')
+
+        # R2: duplicate id within one ID space
+        elem_id = attrs.get("id")
+        if (elem_id and not conditional and not in_template
+                and not DYNAMIC_CLASS_VALUE.search(elem_id)):
+            seen = id_spaces.setdefault(space_key, {})
+            if elem_id in seen:
+                errors.append(
+                    f'{where(elem)}id="{elem_id}" is already used at line {seen[elem_id]} in the '
+                    f'same ID space -- the page fails with "Not unique in ID space". Rename one, '
+                    f'or wrap one part in <idspace>/<window>.')
+            else:
+                seen[elem_id] = getattr(elem, "sourceline", 0) or 0
+
+        child_space = id(elem) if (not native and tag in ID_SPACE_OWNERS) else space_key
+        child_template = in_template or (not native and tag == "template")
+        for child in elem:
+            walk(child, child_space, mvvm, conditional, child_template)
+
+    walk(root, id(root), False, False, False)
+
+    # A file that declares no controller at all is a fragment as far as the markup can
+    # tell (an <include>d part, a snippet): its bindings belong to whoever includes it.
+    if not has_controller:
+        unbound_bindings.clear()
+        template_vars.clear()
+    advisories.extend(template_vars)
+    if unbound_bindings:
+        shown = unbound_bindings[:3]
+        more = len(unbound_bindings) - len(shown)
+        advisories.append(
+            f'{len(unbound_bindings)} binding expression(s) with no viewModel above them evaluate '
+            f'to nothing, silently. Move them inside the component that carries viewModel, or add '
+            f'viewModel="@id(\'vm\') @init(...)" on an ancestor.')
+        advisories.extend(f"  {s}" for s in shown)
+        if more:
+            advisories.append(f"  ... and {more} more")
+    if has_view_model and plain_composers:
+        advisories.append(
+            f'viewModel and a Composer on one page: {", ".join(plain_composers)}. Write one pattern '
+            f'per page -- move the Composer\'s behaviour into the ViewModel, or drop the viewModel.')
+    if style_elements > 1:
+        advisories.append(f'{style_elements} <style> elements: keep the page\'s CSS in one, near the top.')
+    try:
+        raw = file_path.read_text(encoding="utf-8")
+        raw = re.sub(r'<!--.*?-->', '', raw, flags=re.S)
+        if re.search(r'<\?style\b', raw):
+            advisories.append('<?style ?> processing instruction: put the CSS in a <style> element '
+                              'and attach it with sclass instead.')
+    except OSError:
+        pass
+    return errors, advisories
+
+
 def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None = None,
                  zk_version: str = "10", controller: Path | None = None,
                  utility_manifest: Path | None = None) -> bool:
@@ -1542,6 +1743,22 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None
                     print(f"  {note}")
                 print("  Use only names from the manifest's \"name\" field, or define the "
                       "class in the page's <style> block.")
+
+    # Layer 9: Authoring rules -- errors fail the run, advisories never do.
+    print("Layer 9: Authoring Rules... ", end="")
+    rule_errors, rule_advisories = check_authoring_rules(active_path)
+    if not rule_errors and not rule_advisories:
+        print("✓ PASS")
+    else:
+        if rule_errors:
+            print("✗ FAIL")
+            all_valid = False
+        else:
+            print(f"⚠ {sum(1 for a in rule_advisories if not a.startswith('  '))} advisory")
+        for note in rule_errors:
+            print(f"  {note}")
+        for note in rule_advisories:
+            print(f"  (advisory) {note}" if not note.startswith("  ") else f"  {note}")
 
     if wrapped_path:
         wrapped_path.unlink(missing_ok=True)

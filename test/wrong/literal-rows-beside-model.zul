@@ -1,0 +1,15 @@
+<zk>
+  <!-- Setting a model discards the literal listitems: they never display. -->
+  <div viewModel="@id('vm') @init('demo.OrdersVM')">
+    <listbox model="@load(vm.orders)">
+      <listhead>
+        <listheader label="Order"/>
+      </listhead>
+      <listitem label="ORD-1001"/>
+      <listitem label="ORD-1002"/>
+      <template name="model">
+        <listitem label="@load(each.number)"/>
+      </template>
+    </listbox>
+  </div>
+</zk>

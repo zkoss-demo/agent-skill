@@ -217,7 +217,7 @@ def check_describe_reads_the_target_schema():
 
 UTILITY_PAGE = ('<zk>\n  <div sclass="z-d-grid z-grid-cols-3 z-p-4 {extra}">\n'
                 '    <button sclass="z-button-x" iconSclass="z-icon-bell"/>\n'
-                '    <label sclass="z-icon-bell"/>\n  </div>\n</zk>\n')
+                '    <span sclass="z-icon-bell"/>\n  </div>\n</zk>\n')
 
 
 def with_manifest(names, fn):
@@ -543,6 +543,95 @@ def check_a_brace_inside_a_string_does_not_hide_a_field():
     assert code == 1, out
 
 
+# --- Layer 9: authoring rules ----------------------------------------------
+# Each rule was prose in SKILL.md before it was a check. Pairs again: the defect
+# fires, the legal neighbour stays quiet.
+
+L9_PASS = "Layer 9: Authoring Rules... ✓ PASS"
+L9_FAIL = "Layer 9: Authoring Rules... ✗ FAIL"
+
+
+def check_l9_icon_on_label_fails():
+    out, code = validate('<zk><label sclass="z-icon-bell"/></zk>')
+    assert L9_FAIL in out and "iconSclass" in out, out
+    assert code == 1, code
+
+
+def check_l9_icon_on_span_passes():
+    out, code = validate('<zk><span sclass="z-icon-bell"/><button iconSclass="z-icon-bell"/></zk>')
+    assert L9_PASS in out, out
+
+
+def check_l9_duplicate_id_fails():
+    out, code = validate('<zk><div><label id="a"/></div><textbox id="a"/></zk>')
+    assert L9_FAIL in out and "Not unique in ID space" in out, out
+    assert code == 1, code
+
+
+def check_l9_id_space_boundaries_are_honoured():
+    """<window>/<idspace> open a new ID space; if/unless branches and template
+    content are not judged (only one branch exists at a time; a template repeats)."""
+    out, code = validate(
+        '<zk><label id="a"/><window><label id="a"/></window><idspace><label id="a"/></idspace>'
+        '<label id="b" if="${x}"/><label id="b" unless="${x}"/>'
+        '<listbox><template name="model"><listitem id="c"/></template></listbox></zk>')
+    assert L9_PASS in out, out
+
+
+def check_l9_literal_rows_beside_model_fail():
+    out, code = validate('<zk><grid model="${rows}"><rows><row/><row/></rows></grid></zk>')
+    assert L9_FAIL in out and "2 literal <row>" in out, out
+    assert code == 1, code
+
+
+def check_l9_model_with_template_passes():
+    out, code = validate(
+        '<zk><listbox model="${items}"><listhead><listheader/></listhead>'
+        '<template name="model"><listitem/></template></listbox>'
+        '<listbox><listitem/></listbox></zk>')
+    assert L9_PASS in out, out
+
+
+def check_l9_binding_outside_view_model_is_advisory():
+    out, code = validate(
+        '<zk><label value="@load(vm.title)"/>'
+        '<div viewModel="@id(\'vm\') @init(\'demo.VM\')"><label value="@load(vm.name)"/></div></zk>')
+    assert "binding expression(s) with no viewModel" in out and "Line 1" in out, out
+    assert "vm.name" not in out, out
+    assert code == 0, code
+
+
+def check_l9_fragment_without_controller_is_not_judged():
+    """A file with no controller anywhere is an included part as far as the
+    markup can tell: its bindings belong to the page that includes it."""
+    out, code = validate('<zk><label value="@load(vm.title)"/>'
+                         '<listbox><template name="model" var="row"><listitem/></template></listbox></zk>')
+    assert L9_PASS in out, out
+
+
+def check_l9_template_var_in_mvc_is_advisory():
+    out, code = validate('<zk><window apply="demo.Ctrl"><listbox><listhead><listheader/></listhead>'
+                         '<template name="model" var="row"><listitem/></template></listbox></window></zk>')
+    assert 'var="row"> outside a viewModel' in out, out
+    assert code == 0, code
+
+
+def check_l9_mixed_patterns_are_advisory():
+    out, code = validate('<zk><div viewModel="@id(\'vm\') @init(\'demo.VM\')"/>'
+                         '<div apply="demo.Ctrl"/></zk>')
+    assert "viewModel and a Composer on one page" in out, out
+    assert code == 0, code
+
+
+def check_l9_style_and_native_table_are_advisory():
+    out, code = validate('<?style src="a.css"?>\n<zk xmlns:n="native"><style>.a{}</style>'
+                         '<style>.b{}</style><n:table/></zk>')
+    assert "<?style ?> processing instruction" in out, out
+    assert "2 <style> elements" in out, out
+    assert "native <table>" in out, out
+    assert code == 0, code
+
+
 CHECKS = [
     ("describe: charts/sclass    ", check_the_charts_sclass_case),
     ("describe: unknown component", check_a_component_that_does_not_exist),
@@ -584,6 +673,17 @@ CHECKS = [
     ("L8: listed classes pass    ", check_listed_utilities_and_zclasses_pass),
     ("L8: misspelt class warns   ", check_a_misspelt_utility_is_reported_but_does_not_fail),
     ("L8: absent before ZK 11    ", check_layer_8_is_absent_before_zk11),
+    ("L9: icon on label fails    ", check_l9_icon_on_label_fails),
+    ("L9: icon on span passes    ", check_l9_icon_on_span_passes),
+    ("L9: duplicate id fails     ", check_l9_duplicate_id_fails),
+    ("L9: id space boundaries    ", check_l9_id_space_boundaries_are_honoured),
+    ("L9: literal rows + model   ", check_l9_literal_rows_beside_model_fail),
+    ("L9: model + template passes", check_l9_model_with_template_passes),
+    ("L9: binding outside VM     ", check_l9_binding_outside_view_model_is_advisory),
+    ("L9: fragment not judged    ", check_l9_fragment_without_controller_is_not_judged),
+    ("L9: MVC template var       ", check_l9_template_var_in_mvc_is_advisory),
+    ("L9: mixed patterns         ", check_l9_mixed_patterns_are_advisory),
+    ("L9: style / native table   ", check_l9_style_and_native_table_are_advisory),
 ]
 
 

@@ -1,0 +1,7 @@
+<zk>
+  <!-- An icon class on <label> draws an empty box: .z-label's font-family outranks the icon font. -->
+  <hlayout>
+    <label sclass="z-icon-bell"/>
+    <label value="Notifications"/>
+  </hlayout>
+</zk>
