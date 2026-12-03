@@ -395,8 +395,10 @@ INCLUDING_PAGE = ('<zk>\n  <window apply="Ctrl">\n    <include src="/part.zul"/>
 
 
 def ctrl(body):
+    # Every controller gets one handler, so the "handles no event" advisory stays out
+    # of checks that are about wiring.
     return "package demo;\nimport org.zkoss.zk.ui.select.annotation.Wire;\n" \
-           "public class Ctrl {\n" + body + "\n}\n"
+           "public class Ctrl {\n" + body + "\n  @Listen(\"onClick = #go\")\n  public void go() {}\n}\n"
 
 
 def check_layer_7_is_absent_without_the_flag():
@@ -543,6 +545,57 @@ def check_a_brace_inside_a_string_does_not_hide_a_field():
     assert code == 1, out
 
 
+# --- Layer 7: controller contract -------------------------------------------
+
+CMD_PAGE = ('<zk><div viewModel="@id(\'vm\') @init(\'demo.VM\')">'
+            '<button onClick="@command(\'save\')"/><button onClick="@command(\'reset\', x=1)"/>'
+            '<button onClick="@global-command(\'refresh\')"/></div></zk>')
+
+
+def vm(body, header="public class VM"):
+    return "package demo;\n" + header + " {\n" + body + "\n}\n"
+
+
+def check_l7_unknown_command_fails():
+    out, code = validate(CMD_PAGE, controller_text=vm("  @Command\n  public void save() {}"))
+    assert "declares no command named 'reset'" in out, out
+    assert "'save'" not in out.split("Layer 7")[1].split("Layer 9")[0].replace("'reset'", ""), out
+    assert "refresh" not in out, out
+    assert code == 1, code
+
+
+def check_l7_named_and_plain_commands_pass():
+    out, code = validate(CMD_PAGE, controller_text=vm(
+        '  @Command("save") @NotifyChange("x")\n  public void doSave() {}\n'
+        '  public void reset() {}'))
+    assert "Layer 7: Controller Cross-Check... ✓ PASS" in out, out
+
+
+def check_l7_default_command_or_base_class_silence_it():
+    out, _ = validate(CMD_PAGE, controller_text=vm("  @DefaultCommand\n  public void any() {}"))
+    assert "Layer 7: Controller Cross-Check... ✓ PASS" in out, out
+    out, _ = validate(CMD_PAGE, controller_text=vm("  @Command\n  public void save() {}",
+                                                   header="public class VM extends BaseVM"))
+    assert "Layer 7: Controller Cross-Check... ✓ PASS" in out, out
+
+
+def check_l7_missing_super_do_after_compose_fails():
+    body = ('  @Listen("onClick = #go")\n  public void go() {}\n'
+            '  public void doAfterCompose(Component comp) throws Exception {\n    init();\n  }')
+    out, code = validate(WIRED_PAGE, controller_text=vm(body, "public class C extends SelectorComposer<Div>"))
+    assert "never calls super.doAfterCompose" in out, out
+    assert code == 1, code
+    fixed = body.replace("init();", "super.doAfterCompose(comp);\n    init();")
+    out, code = validate(WIRED_PAGE, controller_text=vm(fixed, "public class C extends SelectorComposer<Div>"))
+    assert "super.doAfterCompose" not in out, out
+
+
+def check_l7_controller_without_handler_is_advisory():
+    out, code = validate(WIRED_PAGE, controller_text=vm("  private int x;"))
+    assert "handles no event" in out, out
+    assert code == 0, code
+
+
 # --- Layer 9: authoring rules ----------------------------------------------
 # Each rule was prose in SKILL.md before it was a check. Pairs again: the defect
 # fires, the legal neighbour stays quiet.
@@ -673,6 +726,11 @@ CHECKS = [
     ("L8: listed classes pass    ", check_listed_utilities_and_zclasses_pass),
     ("L8: misspelt class warns   ", check_a_misspelt_utility_is_reported_but_does_not_fail),
     ("L8: absent before ZK 11    ", check_layer_8_is_absent_before_zk11),
+    ("L7: unknown command fails  ", check_l7_unknown_command_fails),
+    ("L7: named/plain commands   ", check_l7_named_and_plain_commands_pass),
+    ("L7: default cmd / base cls ", check_l7_default_command_or_base_class_silence_it),
+    ("L7: missing super call     ", check_l7_missing_super_do_after_compose_fails),
+    ("L7: no handler advisory    ", check_l7_controller_without_handler_is_advisory),
     ("L9: icon on label fails    ", check_l9_icon_on_label_fails),
     ("L9: icon on span passes    ", check_l9_icon_on_span_passes),
     ("L9: duplicate id fails     ", check_l9_duplicate_id_fails),

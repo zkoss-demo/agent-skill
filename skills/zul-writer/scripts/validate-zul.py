@@ -1108,6 +1108,100 @@ def validate_controller_wiring(zul_path: Path, controller_path: Path,
         return False, [f"Controller cross-check error: {e}"]
 
 
+ZUL_COMMAND = re.compile(r'@\s*command\s*\(\s*([\'"])([^\'"]+)\1')
+JAVA_COMMAND_ANNOTATION = re.compile(r'@Command\b(\s*\(([^)]*)\))?')
+JAVA_METHOD_NAME = re.compile(r'\b([A-Za-z_]\w*)\s*\(')
+JAVA_ANNOTATION = re.compile(r'@\w+(?:\s*\([^)]*\))?')
+# A base class may declare the commands or the doAfterCompose this file does not show.
+FRAMEWORK_BASES = {"Object", "SelectorComposer", "GenericForwardComposer", "GenericComposer"}
+
+
+def _strip_java_comments(source: str) -> str:
+    blank = lambda m: re.sub(r'[^\n]', ' ', m.group(0))
+    source = re.sub(r'/\*.*?\*/', blank, source, flags=re.S)
+    return re.sub(r'//[^\n]*', blank, source)
+
+
+def check_controller_contract(zul_path: Path, controller_path: Path) -> tuple[list[str], list[str]]:
+    """
+    Layer 7, second half: what the controller must provide for the page to work.
+
+    Errors:
+      - @command('x') in the ZUL that names no command in the ViewModel. The binder
+        looks the name up when the event fires and finds nothing to run, so the button
+        does nothing useful. Silent when the class has a @DefaultCommand, extends a
+        class of its own (the command may live there), or the page has more than one
+        viewModel (the command may belong to another). @global-command is never
+        judged: it reaches every ViewModel on the desktop.
+      - a doAfterCompose override that never calls super.doAfterCompose(comp): the
+        Composer's own wiring and event listening are what the super call performs,
+        so every @Wire field stays null and no @Listen fires.
+    Advisory:
+      - a controller with no event handler at all (no @Command, @GlobalCommand,
+        @Listen, onXxx method or addEventListener, and no @bind/@save in the ZUL) --
+        SKILL.md Step 4 asks for at least one.
+    """
+    errors: list[str] = []
+    advisories: list[str] = []
+    try:
+        source = _strip_java_comments(controller_path.read_text(encoding='utf-8', errors='replace'))
+        zul_text = zul_path.read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return [], []
+    zul_text = re.sub(r'<!--.*?-->', '', zul_text, flags=re.S)
+
+    extends = re.search(r'\bclass\s+\w+(?:\s*<[^{]*?>)?\s+extends\s+([\w.]+)', source)
+    base = extends.group(1).rsplit('.', 1)[-1] if extends else "Object"
+    own_base = base not in FRAMEWORK_BASES
+
+    # Commands the ViewModel declares: @Command("a") / @Command({"a","b"}) name them,
+    # a bare @Command names the method; since 9.5 any public method answers @('x').
+    declared = set(re.findall(r'\bpublic\s+[\w<>\[\],.\s]+?\s+([A-Za-z_]\w*)\s*\(', source))
+    for match in JAVA_COMMAND_ANNOTATION.finditer(source):
+        if match.group(2) and re.search(r'"', match.group(2)):
+            declared.update(re.findall(r'"([^"]+)"', match.group(2)))
+        else:
+            tail = JAVA_ANNOTATION.sub(' ', source[match.end():match.end() + 400])
+            method = JAVA_METHOD_NAME.search(tail)
+            if method:
+                declared.add(method.group(1))
+
+    used = []
+    # `@\s*command` cannot match @global-command, which is never judged (see above).
+    for m in ZUL_COMMAND.finditer(zul_text):
+        line = zul_text.count('\n', 0, m.start()) + 1
+        used.append((m.group(2), line))
+    view_models = len(re.findall(r'\bviewModel\s*=', zul_text))
+    judge_commands = (used and view_models == 1 and not own_base
+                      and '@DefaultCommand' not in source)
+    if judge_commands:
+        for name, line in used:
+            if name not in declared:
+                errors.append(
+                    f"{zul_path.name} line {line}: @command('{name}') -- {controller_path.name} "
+                    f"declares no command named '{name}', so the event runs nothing. Add "
+                    f"@Command public void {name}() to the ViewModel, or fix the name in the ZUL.")
+
+    override = re.search(r'\bvoid\s+doAfterCompose\s*\(', source)
+    if override and not own_base and 'super.doAfterCompose' not in source:
+        line = source.count('\n', 0, override.start()) + 1
+        errors.append(
+            f"Line {line}: doAfterCompose never calls super.doAfterCompose(comp). The super call "
+            f"is what wires @Wire fields and registers @Listen handlers -- without it every wired "
+            f"field stays null. Call it first in the method.")
+
+    # A two-way binding in the ZUL is MVVM's way of reacting to input (a row selection
+    # bound to a setter), so it counts as a handler as much as a @Command does.
+    if not re.search(r'@(Command|GlobalCommand|Listen|DefaultCommand)\b'
+                     r'|\bvoid\s+on[A-Z]\w*\s*\(|addEventListener\s*\(', source) \
+            and not re.search(r'@\s*(bind|save)\s*\(', zul_text):
+        advisories.append(
+            f"{controller_path.name} handles no event (no @Command, @Listen, onXxx method or "
+            f"addEventListener). Give it at least one working handler on something the page has "
+            f"-- the Save button, a row selection, the search box.")
+    return errors, advisories
+
+
 # --- Layer 8: Marble utility classes ---------------------------------------
 
 UTILITY_MANIFEST_DIR = ASSETS_DIR / "utility-classes"
@@ -1714,13 +1808,19 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None
                 print("SKIPPED (lxml unavailable)")
             else:
                 is_valid, errors = validate_controller_wiring(active_path, controller, element_names)
-                if is_valid:
+                contract_errors, contract_advisories = check_controller_contract(active_path, controller)
+                errors = errors + contract_errors
+                if not errors and not contract_advisories:
                     print("✓ PASS")
+                elif not errors:
+                    print(f"⚠ {len(contract_advisories)} advisory")
                 else:
                     print("✗ FAIL")
-                    for error in errors:
-                        print(f"  {error}")
                     all_valid = False
+                for error in errors:
+                    print(f"  {error}")
+                for note in contract_advisories:
+                    print(f"  (advisory) {note}")
 
     # Layer 8: Marble utility classes -- ZK 11+ only, so the output shape for
     # every earlier target stays what it has always been. Advisory, never fails.
