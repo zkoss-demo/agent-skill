@@ -1044,6 +1044,66 @@ def check_a26b_a_page_without_one_has_no_state_block():
     return fails
 
 
+def renderer_argv(stderr):
+    """The launcher command line, as --debug lists it one item per line."""
+    lines = stderr.splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith("debug: renderer argv ("):
+            count = int(line.rsplit("(", 1)[1].rstrip(")"))
+            return [l.removeprefix("debug:     ") for l in lines[i + 1:i + 1 + count]]
+    return []
+
+
+def check_a27_a_long_classpath_travels_in_a_file():
+    """A27: past CLASSPATH_FILE_THRESHOLD the classpath goes to the launcher in a file.
+
+    Windows rejects a command line over 32767 characters (zkoss/zkidea#75), so a large
+    project could not start the renderer at all. From launcher 1.0.8 the script hands such a
+    classpath over with --classpath-file. It must not do that for a jar it cannot name: an
+    older launcher stops on an option it does not know, so an unidentified build keeps the
+    inline form.
+
+    The long classpath is the real one from a normal run, padded with empty directories --
+    harmless to the class loader, and long enough to cross the threshold. They have to be
+    distinct and exist, because the script drops duplicate and missing entries.
+    """
+    fails = []
+    code, _, err, _ = render(GOLDEN, "--debug")
+    argv = renderer_argv(err)
+    if code != 0 or "--classpath" not in argv:
+        return [f"control run: expected exit 0 and an inline --classpath; got {code}, {argv[:4]}"]
+    if "--classpath-file" in argv:
+        fails.append("a short classpath went to a file; it should stay inline")
+    real = argv[argv.index("--classpath") + 1]
+
+    with tempfile.TemporaryDirectory() as tmp:
+        pads = [Path(tmp) / f"pad-{i:03d}" for i in range(9000 // len(tmp) + 1)]
+        for pad in pads:
+            pad.mkdir()
+        padded = os.pathsep.join([real] + [str(pad) for pad in pads])
+        code, out, err, blob = render(GOLDEN, "--debug", "--classpath", padded)
+        argv = renderer_argv(err)
+        if code != 0 or blob is None:
+            fails.append(f"long classpath: expected exit 0 and a PNG; got {code}\n{out}")
+        if "--classpath-file" not in argv or "--classpath" in argv:
+            fails.append(f"long classpath was not handed over in a file: {argv[:4]}")
+        else:
+            left = Path(argv[argv.index("--classpath-file") + 1])
+            if left.exists():
+                fails.append(f"the classpath file outlived the start-up: {left}")
+
+        altered = Path(tmp) / "zk-preview-launcher.jar"
+        altered.write_bytes(Path(JAR).read_bytes())
+        with zipfile.ZipFile(altered, "a") as z:
+            z.comment = b"contract-test: same entries, different bytes"
+        code, out, err, _ = render(GOLDEN, "--debug", "--classpath", padded, jar=str(altered))
+        argv = renderer_argv(err)
+        if code != 0 or "--classpath-file" in argv:
+            fails.append(f"unidentified jar: expected the inline form and exit 0; got {code}, "
+                         f"{argv[:4]}")
+    return fails
+
+
 CHECKS = [
     ("usage/no-args        ", check_usage_no_args),
     ("skip/missing-jar     ", check_skip_missing_jar),
@@ -1080,6 +1140,7 @@ CHECKS = [
     ("A25 setModel literals", check_a25_setmodel_is_seen_only_when_the_controller_runs),
     ("A26 collapsible state", check_a26_collapsible_state_is_enumerated),
     ("A26b no state block  ", check_a26b_a_page_without_one_has_no_state_block),
+    ("A27 classpath file   ", check_a27_a_long_classpath_travels_in_a_file),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already
