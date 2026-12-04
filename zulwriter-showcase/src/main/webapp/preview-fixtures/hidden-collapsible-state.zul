@@ -1,0 +1,20 @@
+<zk>
+  <!-- A26c: a collapsible component with no DOM at first paint still reports its state.
+       On EE, client render on demand ships an invisible div and an unselected tabpanel as
+       empty placeholders, so a DOM scan misses the groupboxes inside them. -->
+  <vlayout>
+    <groupbox id="gbShown" open="true"><caption label="Shown"/>body</groupbox>
+    <groupbox id="gbHidden" visible="false" open="false"><caption label="Hidden"/>body</groupbox>
+    <div visible="false">
+      <groupbox id="gbInHidden" open="true"><caption label="Inside hidden"/>body</groupbox>
+    </div>
+    <tabbox>
+      <tabs><tab label="One"/><tab label="Two"/></tabs>
+      <tabpanels>
+        <tabpanel>first</tabpanel>
+        <tabpanel><groupbox id="gbInTab2" open="false"><caption label="Tab two"/>body</groupbox></tabpanel>
+      </tabpanels>
+    </tabbox>
+    <navbar orient="vertical"><nav id="navHidden" label="Menu" visible="false" open="true"><navitem label="A"/></nav></navbar>
+  </vlayout>
+</zk>

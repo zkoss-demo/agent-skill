@@ -428,12 +428,14 @@ the block's value is being short enough to read line by line.
 | `treeitem` | `z-tree-open` / `z-tree-close` on the toggle **icon**, not on the item |
 
 One widget property replaces four conventions, and a theme can restyle a class but not rename a
-property. A `treeitem` also needs one extra step: it shares its `<tr>` with its `Treerow`, and
-`zk.Widget.$()` resolves that node to the row, so the item is reached as the row's parent.
+property. The block walks the widget tree, not the DOM, so it reaches every `treeitem` itself
+(in the DOM an item shares its `<tr>` with its `Treerow`).
 
-**A collapsed branch hides its descendants from the block.** ZK does not render the children of
-a closed `treeitem` at all, so nothing inside one can be enumerated. The block describes the
-page as it currently stands, which is also all the viewer can see.
+**Components the image does not show are listed too.** A groupbox inside a closed groupbox, a
+`visible="false"` div or an unselected tab, and a treeitem inside a closed branch, each appear with
+the state they will open in. With Enterprise Edition those have no DOM at first paint (client
+render on demand), so reading the DOM listed fewer components on EE than on CE; reading widgets
+lists the same ones on both.
 
 **Read it against the design, one line at a time.** This is the whole reason the block exists.
 Judging collapse by eye means noticing something that is *not on the screen*, which is the check

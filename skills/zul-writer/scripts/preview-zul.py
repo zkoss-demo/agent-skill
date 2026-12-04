@@ -2164,9 +2164,6 @@ STATE_JS = """(collectCap) => {
   // header would otherwise split a true total into two numbers that do not sum to it.
   let total = 0, opened = 0;
 
-  const widgetOf = (el) => {
-    try { return (zk && zk.Widget && zk.Widget.$) ? zk.Widget.$(el) : null; } catch (e) { return null; }
-  };
   const zulTag = (w) => {
     const cls = String(w.className || w.widgetName || '');
     const last = cls.substring(cls.lastIndexOf('.') + 1);
@@ -2205,7 +2202,7 @@ STATE_JS = """(collectCap) => {
       const v = prop(w, attr);
       if (v) return tag + '[' + attr + '="' + snip(v, 40) + '"]';
     }
-    const t = snip((el.textContent || '').replace(/\\s+/g, ' ').trim() || ownText(el), 30);
+    const t = el ? snip((el.textContent || '').replace(/\\s+/g, ' ').trim() || ownText(el), 30) : '';
     return t ? tag + ' "' + t + '"' : tag;
   };
 
@@ -2221,17 +2218,6 @@ STATE_JS = """(collectCap) => {
     } catch (e) { return false; }
   };
 
-  // A Treeitem shares its <tr> with its Treerow, and zk.Widget.$() resolves that node to the
-  // INNER widget -- so the item is never a root of its own and a plain scan misses every one.
-  // Reached through the row it owns instead. (Measured; this is the only one of the four that
-  // is not simply the widget on the element.)
-  const subject = (w, tag) => {
-    if (tag === 'treerow' && w.parent && zulTag(w.parent) === 'treeitem') {
-      return [w.parent, 'treeitem'];
-    }
-    return [w, tag];
-  };
-
   const isOpen = (w) => {
     const raw = prop(w, 'open');
     if (raw === 'true') return true;
@@ -2239,27 +2225,31 @@ STATE_JS = """(collectCap) => {
     return null;                       // not a state this build exposes; reported as unknown
   };
 
-  const all = document.querySelectorAll('body *');
-  for (let i = 0; i < all.length; i++) {
-    const el = all[i];
-    const w = widgetOf(el);
-    if (!w) continue;
-    // Widget ROOTS only: without this every inner node of a groupbox reports the same
-    // groupbox again.
-    let root = false;
-    try { root = w.$n() === el; } catch (e) { root = false; }
-    if (!root) continue;
-    const [sw, tag] = subject(w, zulTag(w));
-    if (!WANTED[tag]) continue;
-    if (!collapsible(sw, tag)) continue;
-    const open = isOpen(sw);
-    if (open === null) continue;
-    total++;
-    if (open) opened++;
-    if (items.length < collectCap) {
-      items.push({state: open ? 'open' : 'closed', locator: locator(sw, tag, el)});
+  // Walked as the WIDGET tree, not the DOM: with Enterprise Edition's client render on
+  // demand, an invisible div/window/panel/include, a closed groupbox/panel and an unselected
+  // tabpanel ship an empty placeholder, so the widgets inside them have no DOM element at
+  // all (measured: a groupbox inside a visible="false" div on 10.3 EE was missing from a DOM
+  // scan and present on CE). The widgets themselves always exist, so the walk lists the same
+  // components on either edition. It also reaches a treeitem directly, where a DOM scan only
+  // finds its treerow.
+  const visit = (w) => {
+    const tag = zulTag(w);
+    if (WANTED[tag] && collapsible(w, tag)) {
+      const open = isOpen(w);
+      if (open !== null) {
+        total++;
+        if (open) opened++;
+        if (items.length < collectCap) {
+          let el = null;
+          try { el = w.$n() || null; } catch (e) {}
+          items.push({state: open ? 'open' : 'closed', locator: locator(w, tag, el)});
+        }
+      }
     }
-  }
+    for (let c = w.firstChild; c; c = c.nextSibling) visit(c);
+  };
+  const desktops = (zk && zk.Desktop && zk.Desktop.all) || {};
+  for (const id in desktops) visit(desktops[id]);
   return {total: total, open: opened, items: items};
 }"""
 
@@ -2316,8 +2306,9 @@ HIDDEN_JS = """(collectCap) => {
     const w = widgetOf(el);
     if (!w) continue;
     let root = false;
-    // The uuid as well as $n(): on ZK 10.3 a hidden <div>'s $n() is undefined (measured),
-    // while its element still carries the uuid as id.
+    // The uuid as well as $n(): on EE a hidden <div> ships as an empty client-render-on-
+    // demand placeholder whose $n() is undefined (measured on 10.3 EE), while that
+    // placeholder still carries the uuid as id.
     try { root = w.$n() === el || el.id === w.uuid; } catch (e) { root = el.id === w.uuid; }
     if (!root || !hidden(w)) continue;
     // Components that never draw anything are invisible by design, not by state.

@@ -981,9 +981,15 @@ def check_a25_setmodel_is_seen_only_when_the_controller_runs():
 
 def state_entries(stdout):
     """The STATE items, as raw `state | locator` strings. One pipe, where a LAYOUT finding
-    has two -- which is why layout_entries() cannot pick these up by accident."""
-    return [l.strip()[2:] for l in stdout.splitlines()
-            if l.startswith("  - ") and l.count("|") == 1]
+    has two -- which is why layout_entries() cannot pick these up by accident. Read only under
+    the STATE: header, because a HIDDEN: line (`div#x | visible="false"`) has one pipe too."""
+    entries, inside = [], False
+    for line in stdout.splitlines():
+        if not line.startswith("  "):
+            inside = line.startswith("STATE:")
+        elif inside and line.startswith("  - ") and line.count("|") == 1:
+            entries.append(line.strip()[2:])
+    return entries
 
 
 def check_a26_collapsible_state_is_enumerated():
@@ -1027,6 +1033,33 @@ def check_a26_collapsible_state_is_enumerated():
     header = value(out, "STATE")
     if header != f"{len(expected)} collapsible (4 open, 4 closed)":
         fails.append(f"collapsible-state: the header must count what the list shows, got {header!r}")
+    return fails
+
+
+def check_a26c_state_lists_components_with_no_dom():
+    """A26c: a collapsible component inside an invisible div or an unselected tabpanel is
+    listed too. On EE, client render on demand ships those containers as empty placeholders,
+    so the groupboxes inside them have no DOM element and a DOM scan dropped them -- the same
+    page then listed different components on CE and EE. Read from the widget tree, both
+    editions list all of them."""
+    code, out, _, _ = render(FIXTURES / "hidden-collapsible-state.zul")
+    fails = []
+    if code != 0:
+        fails.append(f"hidden-collapsible-state: expected exit 0, got {code}\n{out}")
+    found = state_entries(out)
+    expected = {"groupbox#gbShown": "open", "groupbox#gbHidden": "closed",
+                "groupbox#gbInHidden": "open", "groupbox#gbInTab2": "closed",
+                "nav#navHidden": "open"}
+    for locator, state in expected.items():
+        hit = [e for e in found if e.endswith(locator)]
+        if not hit:
+            fails.append(f"hidden-collapsible-state: {locator} was not enumerated:\n{found}")
+        elif not hit[0].startswith(state):
+            fails.append(f"hidden-collapsible-state: {locator} reported as {hit[0]!r}, "
+                         f"expected {state}")
+    if len(found) != len(expected):
+        fails.append(f"hidden-collapsible-state: expected exactly {len(expected)} items, "
+                     f"got {len(found)}:\n{found}")
     return fails
 
 
@@ -1100,6 +1133,7 @@ CHECKS = [
     ("A25 setModel literals", check_a25_setmodel_is_seen_only_when_the_controller_runs),
     ("A26 collapsible state", check_a26_collapsible_state_is_enumerated),
     ("A26b no state block  ", check_a26b_a_page_without_one_has_no_state_block),
+    ("A26c no-DOM state    ", check_a26c_state_lists_components_with_no_dom),
     ("A27 hidden at paint  ", check_a27_hidden_at_first_paint_is_listed),
 ]
 

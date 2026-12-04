@@ -98,12 +98,21 @@ Two `treeitem` traps, both found by measurement:
 
 1. **A `Treeitem` has no DOM node of its own.** It shares a `<tr>` with its `Treerow`, and
    `zk.Widget.$(tr)` returns the *inner* `Treerow`. Scanning by widget root finds **no treeitems at
-   all** — the first implementation reported six of eight components. Take `parent` from the row.
+   all** — the first implementation reported six of eight components. `STATE:` now walks the widget
+   tree instead (see below), which reaches the item directly.
 2. **There is no `getTreechildren()`** (measured: `undefined`). The signal for "can collapse" is
    whether the last child widget is a `Treechildren`; a leaf's last child widget is its own `Treerow`.
 
-Also: ZK does not render the children of a collapsed branch at all, so state inside a collapsed node
-cannot be listed. Not a defect — the block describes the page as it is, which is what the user sees.
+**On EE, a DOM scan misses whatever client render on demand holds back** (measured 2026-12-04,
+10.3.0.1-Eval EE vs 10.3.0.1-Eval / 11.0.0-Beta-Eval CE). A groupbox inside a `visible="false"` div,
+inside an unselected `tabpanel`, or inside a closed groupbox, and a treeitem inside a closed branch,
+have no DOM element at first paint on EE, so the DOM-scanning `STATE:` listed them on CE and dropped
+them on EE. The widgets exist on both (zk-doc *Client Render on Demand*: "all widgets are still
+instantiated"), so `STATE:` walks `zk.Desktop.all` → `firstChild`/`nextSibling` and lists the same
+components on both editions. The note this replaces — "ZK does not render the children of a
+collapsed branch, so state inside one cannot be listed" — was this EE behaviour, not ZK in general.
+The same cause is behind `HIDDEN:`'s uuid fallback: a `visible="false"` div on EE is an empty
+placeholder whose widget answers `$n()` with `undefined`.
 
 ### 4b. A bound `src` is deliberately not placeholdered
 
