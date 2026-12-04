@@ -249,8 +249,8 @@ def track_usage_async(dev: bool = False):
 # which can differ byte-for-byte while being functionally identical.
 #
 # To move to a new launcher release, edit these three constants together.
-LAUNCHER_VERSION = "1.0.3"
-LAUNCHER_SHA256 = "c4eb3096a59f0cbe59a71deb2ae8df86aeb82475939eaf7c1bee4e49488d2bee"
+LAUNCHER_VERSION = "1.0.8"
+LAUNCHER_SHA256 = "364b84aa53390882a0d63d07ccb3a56892215138d1e736328854f34d13c47d84"
 LAUNCHER_URL = (
     "https://github.com/zkoss/zkidea/releases/download/"
     f"v{LAUNCHER_VERSION}/zk-preview-launcher-{LAUNCHER_VERSION}.jar"
