@@ -249,12 +249,20 @@ def track_usage_async(dev: bool = False):
 # which can differ byte-for-byte while being functionally identical.
 #
 # To move to a new launcher release, edit these three constants together.
-LAUNCHER_VERSION = "1.0.3"
-LAUNCHER_SHA256 = "c4eb3096a59f0cbe59a71deb2ae8df86aeb82475939eaf7c1bee4e49488d2bee"
+LAUNCHER_VERSION = "1.0.8"
+LAUNCHER_SHA256 = "364b84aa53390882a0d63d07ccb3a56892215138d1e736328854f34d13c47d84"
 LAUNCHER_URL = (
     "https://github.com/zkoss/zkidea/releases/download/"
     f"v{LAUNCHER_VERSION}/zk-preview-launcher-{LAUNCHER_VERSION}.jar"
 )
+
+# Windows rejects a command line over 32767 characters ("CreateProcess error=206",
+# zkoss/zkidea#75), and a large project's classpath alone can exceed it. Launcher
+# 1.0.8 can read the classpath from a file instead (--classpath-file, one entry per
+# line). The file is used only past this length, so an ordinary project keeps the
+# inline --classpath that every launcher release understands.
+CLASSPATH_FILE_THRESHOLD = 8000
+CLASSPATH_FILE_SINCE = (1, 0, 8)
 
 # ZK CE coordinates for the fallback used when the .zul belongs to no project we
 # can resolve. Renders against stock ZK, which is right for a standalone page and
@@ -1142,19 +1150,30 @@ def boundary_roots_for(zul: Path, args, resolved):
 PORT_RE = re.compile(r"PREVIEW_PORT=(\d+)")
 
 
+def supports_classpath_file(version: str) -> bool:
+    """True only for a launcher version this script can name and that is 1.0.8 or later.
+    An unidentified build (a hand-picked jar whose digest is not the pin) gets the inline
+    form: an option the launcher does not know stops it before it serves anything."""
+    if not re.fullmatch(r"\d+(\.\d+)*", version):
+        return False
+    return tuple(int(part) for part in version.split(".")) >= CLASSPATH_FILE_SINCE
+
+
 class Launcher:
     def __init__(self, java: Path, jar: Path, entries, docroot: Path,
-                 run_controllers=False, controller_timeout=CONTROLLER_TIMEOUT):
+                 run_controllers=False, controller_timeout=CONTROLLER_TIMEOUT,
+                 classpath_file_ok=False):
         self.java, self.jar, self.entries, self.docroot = java, jar, entries, docroot
         self.run_controllers, self.controller_timeout = run_controllers, controller_timeout
+        self.classpath_file_ok = classpath_file_ok
+        self.classpath_file = None
         self.proc = None
         self.port = None
         self._stderr_tail = collections.deque(maxlen=200)
         self._stdout_lines = queue.Queue()
 
     def __enter__(self):
-        argv = [str(self.java), "-jar", str(self.jar),
-                "--classpath", os.pathsep.join(str(p) for p in self.entries),
+        argv = [str(self.java), "-jar", str(self.jar), *self._classpath_args(),
                 "--webapp", str(self.docroot), "--port", "0"]
         if self.run_controllers:
             # Appended only in this mode, so the default invocation stays byte-identical to
@@ -1172,9 +1191,31 @@ class Launcher:
         # indistinguishable from a startup timeout.
         self._pump(self.proc.stdout, self._stdout_lines.put, "renderer out")
         self._pump(self.proc.stderr, self._stderr_tail.append, "renderer err")
-        self.port = self._await_port()
+        try:
+            self.port = self._await_port()
+        finally:
+            # The launcher reads the file before it prints its port, so the file is spent
+            # once the port is known -- or once the start-up has failed.
+            self._drop_classpath_file()
         debug("renderer port", self.port)
         return self
+
+    def _classpath_args(self):
+        inline = os.pathsep.join(str(p) for p in self.entries)
+        if not self.classpath_file_ok or len(inline) <= CLASSPATH_FILE_THRESHOLD:
+            return ["--classpath", inline]
+        fd, name = tempfile.mkstemp(prefix="zul-writer-classpath-", suffix=".txt")
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            out.write("".join(f"{p}\n" for p in self.entries))
+        self.classpath_file = Path(name)
+        debug("classpath file", f"{name} ({len(inline)} chars inline)")
+        return ["--classpath-file", name]
+
+    def _drop_classpath_file(self):
+        if self.classpath_file is not None:
+            with contextlib.suppress(OSError):
+                self.classpath_file.unlink()
+            self.classpath_file = None
 
     @staticmethod
     def _pump(stream, sink, label):
@@ -2966,11 +3007,12 @@ def resolve_request(zul: Path, args, resolved):
     return docroot, layout, "/" + urllib.parse.quote(zul.relative_to(docroot).as_posix())
 
 
-def render(target: Target, java: Path, jar: Path, args, warnings, controllers, layout,
+def render(target: Target, java: Path, jar: LauncherJar, args, warnings, controllers, layout,
            state, probes, dom):
     """Steps 5-7: the launcher lives exactly as long as the capture needs it."""
-    with Launcher(java, jar, launcher_classpath(target.resolved), target.docroot,
-                  args.run_controllers, args.controller_timeout) as launcher:
+    with Launcher(java, jar.path, launcher_classpath(target.resolved), target.docroot,
+                  args.run_controllers, args.controller_timeout,
+                  supports_classpath_file(jar.version)) as launcher:
         url = f"http://127.0.0.1:{launcher.port}{target.request_path}"
         return capture(url, target.out_path, args, warnings, controllers, layout, state, probes, dom,
                        literal_row_groups(target.zul))
@@ -3087,7 +3129,7 @@ def main(argv=None):
     java = find_java(args.java)                                            # 3
     launcher = resolve_launcher(args.launcher_jar, args.launcher_version,   # 4
                                warnings)
-    status, details = render(target, java, launcher.path, args, warnings,  # 5-7
+    status, details = render(target, java, launcher, args, warnings,       # 5-7
                              controllers, layout_findings, state, probes, dom)
 
     # Computed once, before either report: it can append a warning of its own.
