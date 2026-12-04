@@ -144,6 +144,9 @@ whenever the result was not what you expected:
   full output of any that failed — not the three-line summary the normal report shows;
 - the JVM chosen and the version banner of every candidate rejected;
 - the launcher jar's path and whether it was cached, downloaded or overridden;
+- the renderer's command line. A classpath over 8000 characters reaches launcher 1.0.8+ as
+  `--classpath-file <temp file>` (one entry per line, deleted once the renderer is up) instead of
+  inline, because Windows rejects a command line over 32767 characters;
 - the renderer's **complete** stdout/stderr, rather than the 6-line tail a failure report carries;
 - the docroot rule, the exact URL requested, the HTTP status, whether ZK's client engine reported
   itself mounted, and the PNG's size on disk.
