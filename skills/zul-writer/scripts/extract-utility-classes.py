@@ -41,7 +41,6 @@ Usage:
 """
 
 import argparse
-import importlib.util
 import json
 import re
 import shutil
@@ -63,27 +62,29 @@ DOWNLOAD_TIMEOUT = 120
 ZUL_JAR = re.compile(r"^zul-(\d.*)\.jar$")
 
 
-def load_preview_module():
+def load_preview_modules():
     """preview-zul.py owns Maven/Gradle classpath resolution and its cache. Reusing
-    it keeps one resolver, so this script finds the same jar a render would use."""
-    spec = importlib.util.spec_from_file_location("preview_zul", SCRIPTS_DIR / "preview-zul.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    it keeps one resolver, so this script finds the same jar a render would use.
+    The code lives in the `preview` package beside it; the explicit path entry keeps
+    the import working under PYTHONSAFEPATH=1 / python -P, as in preview-zul.py."""
+    if str(SCRIPTS_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS_DIR))
+    from preview import classpath, common
+    return classpath, common
 
 
 def jar_from_project(project: Path, zk_version: str | None):
     """(jar, kind) from the project's resolved classpath, or (None, reason)."""
-    preview = load_preview_module()
-    if preview._nearest(project, preview.BUILD_FILES) is None:
+    classpath, common = load_preview_modules()
+    if classpath._nearest(project, classpath.BUILD_FILES) is None:
         return None, "no pom.xml or build.gradle"
     args = types.SimpleNamespace(classpath=None, project=str(project), refresh=False,
-                                 zk_version=zk_version or preview.DEFAULT_ZK_VERSION)
+                                 zk_version=zk_version or common.DEFAULT_ZK_VERSION)
     try:
         # The .zul path only scopes a Gradle multi-project lookup; any name under
         # the project directory selects the project itself.
-        resolved = preview.resolve_classpath(project / "page.zul", args, [])
-    except preview.Skipped as skipped:
+        resolved = classpath.resolve_classpath(project / "page.zul", args, [])
+    except common.Skipped as skipped:
         return None, str(skipped)
     if resolved["kind"].startswith("probe"):
         # The project did not resolve and preview fell back to stock ZK. That jar

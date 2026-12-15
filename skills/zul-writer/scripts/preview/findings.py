@@ -1,0 +1,254 @@
+"""Literal-row, collapsible-state and hidden-at-first-paint findings."""
+
+import re
+import xml.etree.ElementTree as ElementTree
+from pathlib import Path
+
+from .common import debug, debug_lines, read_js
+from .emit import emit
+
+
+# --- Literal rows a model discarded --------------------------------------
+# The one LAYOUT rule that cannot be answered from the DOM alone, because the defect is
+# something the page does NOT contain. Setting a model on a mesh component discards the
+# rows spelled out in the markup -- measured on ZK 10.3: a listbox and a grid, under a
+# bound model and under a Composer's setModel(), with a full model and with an empty one.
+# Four configurations, four times the literal rows were gone, STATUS: ok and not one
+# warning. So the page renders correctly while its source keeps rows that claim to show
+# data they never show, and whoever edits those rows next will change nothing and not
+# know why. Step 5 is a look at the render, and a render is structurally incapable of
+# showing this.
+#
+# Two detectors, because the two halves leave different evidence:
+#
+#   A  the ZUL carries both `model=` and literal rows. Self-contained, exact, and it
+#      fires under isolation too -- the defect is in the source either way.
+#   B  the ZUL has literal rows, no `model=`, and not one of those strings reached the
+#      page. That is a Composer's setModel(), which lives in a .java file this script
+#      never opens. Needs the render, and needs the guards below.
+#
+# The guards come from measuring what else can legitimately keep a literal row off the
+# page (see doc/zk-measured-behaviour.md for the run):
+#
+#   mold="paging"          only the first pageSize rows render     -> caught by ANY_PRESENT
+#   a collapsed tree node  its children do not render               -> caught by ANY_PRESENT
+#   an unselected tabpanel its whole subtree is absent from the DOM -> caught by IN_DOM
+#   a long scrolling list  renders in full; ZK has no render-on-demand without a model
+#
+# Detector B additionally requires an `id`, which is not a hedge: setModel() reaches the
+# component through @Wire, and @Wire matches the ZUL id. Without one there is nothing to
+# look up and nothing to say, so the rule stays quiet rather than guessing.
+
+MESH_ITEMS = {"listbox": {"listitem"}, "grid": {"row"}, "tree": {"treeitem"}}
+LITERAL_TEXT_CAP = 20       # per component, in document order -- see below
+# Document order matters more than the number: paging shows the FIRST pageSize rows, so
+# taking the first N is exactly the slice that proves the literals survived.
+
+_BINDING = re.compile(r"^\s*@\w+\s*\(")     # @load(...), @bind(...), @init(...)
+_EL_EXPR = re.compile(r"\$\{")
+
+
+def _tag(el) -> str:
+    """ZUL's default namespace makes every tag `{http://...}listbox` once parsed."""
+    return el.tag.rsplit("}", 1)[-1] if isinstance(el.tag, str) and "}" in el.tag else str(el.tag)
+
+
+def _literal_strings(item, out):
+    """Every fixed string this row would display, skipping any nested mesh component
+    (its rows are its own component's business) and any binding or EL expression."""
+    for attr in ("label", "value"):
+        text = item.get(attr)
+        if text and not _BINDING.match(text) and not _EL_EXPR.search(text):
+            if text.strip():
+                out.append(text.strip())
+    if item.text and item.text.strip():
+        out.append(item.text.strip())
+    for child in item:
+        if _tag(child) in MESH_ITEMS:
+            continue
+        _literal_strings(child, out)
+
+
+def _literal_rows(component, item_tags):
+    """The component's own literal rows, in document order. `<template>` is skipped: the
+    rows inside it are the model's renderer, not data."""
+    found = []
+
+    def walk(node):
+        for child in node:
+            tag = _tag(child)
+            if tag == "template" or tag in MESH_ITEMS:
+                continue
+            if tag in item_tags:
+                found.append(child)      # not descended into: _literal_strings covers the
+                continue                 # nested treeitems of a tree under their ancestor
+            walk(child)
+
+    walk(component)
+    return found
+
+
+def literal_row_groups(zul: Path):
+    """One entry per mesh component that spells its rows out in the markup.
+
+    Parsing is best-effort by design: a .zul this cannot parse is one validate-zul.py
+    would have failed at Layer 1, and a render must never be lost to a rule that only
+    adds a finding."""
+    try:
+        root = ElementTree.parse(str(zul)).getroot()
+    except Exception as failure:
+        debug("literal rows", f"not parsed: {failure}")
+        return []
+    groups = []
+    for component in root.iter():
+        item_tags = MESH_ITEMS.get(_tag(component))
+        if not item_tags:
+            continue
+        strings = []
+        for row in _literal_rows(component, item_tags):
+            _literal_strings(row, strings)
+            if len(strings) >= LITERAL_TEXT_CAP:
+                break
+        if not strings:
+            continue
+        groups.append({
+            "tag": _tag(component),
+            "id": component.get("id") or "",
+            "sclass": component.get("sclass") or "",
+            "rows": len(_literal_rows(component, item_tags)),
+            "item": sorted(item_tags)[0],
+            "model": component.get("model") or "",
+            "texts": strings[:LITERAL_TEXT_CAP],
+        })
+    debug_lines("literal rows", [f"{g['tag']}#{g['id'] or '-'}: {g['rows']} row(s), "
+                                 f"model={g['model'] or '-'}" for g in groups])
+    return groups
+
+
+# Answers exactly two questions per group, both about presence rather than geometry:
+# is the component in the document at all, and did any of its literal strings reach it.
+# textContent, not innerText, on purpose -- a component hidden by `visible="false"` still
+# holds its text, and "hidden" is not "discarded".
+LITERAL_ROWS_JS = read_js("literal-rows.js")
+
+
+def literal_row_findings(groups, verdicts):
+    """The two detectors, applied to what the page reported back."""
+    findings = []
+    for group, verdict in zip(groups, verdicts):
+        locator = group["tag"]
+        if group["id"]:
+            locator += "#" + group["id"]
+        elif group["sclass"]:
+            locator += "." + group["sclass"].split()[0]
+        rows = f"{group['rows']} literal <{group['item']}>" + ("" if group["rows"] == 1 else "s")
+        if group["model"]:
+            findings.append({
+                "rule": "literal-rows-discarded", "locator": locator,
+                "detail": f'{rows} under model="{group["model"]}" — the model replaces them, '
+                          f"so they never render. Delete them.",
+                "measured": {"rows": group["rows"], "detector": "model-attribute"},
+            })
+        elif verdict.get("inDom") and not verdict.get("anyPresent"):
+            findings.append({
+                "rule": "literal-rows-discarded", "locator": locator,
+                "detail": f"{rows} are written here but none of them reached the page — a "
+                          f"controller set a model, which discards them. Delete them.",
+                "measured": {"rows": group["rows"], "detector": "absent-from-dom"},
+            })
+    return findings
+
+
+# --- Collapsible state ---------------------------------------------------
+# Not findings, and deliberately not in the LAYOUT block: nothing here is wrong. A
+# groupbox that ships closed is either exactly what the mockup showed or the opposite
+# of it, and no measurement can tell those apart — the intended state exists only in
+# the design. So the render ENUMERATES and the comparison stays with whoever holds the
+# mockup. That turns "spot the difference against a PNG", which is the check an agent
+# quietly skips, into "compare two short lists", which is the one it does not.
+#
+# Four components, ruled in rather than derived: groupbox, nav, detail, treeitem. Every
+# other way a ZK page hides content — an unselected tab, a paged grid, a scrolled region
+# — hides it as part of doing its job, and listing those would bury the four that
+# genuinely ship in the wrong state.
+#
+# The state is read from the ZK widget rather than from the DOM, because these four mark
+# themselves four different ways. Measured on preview-fixtures/collapsible-state.zul
+# against ZK 10.3:
+#   groupbox   `z-groupbox-collapsed` on the root when CLOSED, no marker when open
+#   nav        `z-nav-open` when OPEN, no marker when closed
+#   detail     `z-detail-open` on `.z-detail-outer`, which is not the widget root
+#   treeitem   `z-tree-open` / `z-tree-close` on the toggle ICON, not on the item
+# One property replaces four conventions, and a theme cannot rename a property.
+STATE_PRINT_CAP = 20        # same truthful-tail rule as the LAYOUT block
+STATE_COLLECT_CAP = 200     # bounds one payload crossing the CDP boundary; `total` stays exact
+
+STATE_JS = read_js("state.js")
+
+
+def emit_state(state):
+    """Omitted entirely when the page has no collapsible components, so a page without
+    one prints exactly what it printed before this block existed."""
+    items = state.get("items") or []
+    if not items:
+        return
+    total = state.get("total", len(items))
+    opened = state.get("open", sum(1 for i in items if i["state"] == "open"))
+    emit("STATE", f"{total} collapsible ({opened} open, {total - opened} closed)")
+    shown = items[:STATE_PRINT_CAP]
+    for item in shown:
+        print(f"  - {item['state'].ljust(6)} | {item['locator']}")
+    # Never a silent truncation: the header counts every one, so the difference is stated.
+    if total > len(shown):
+        print(f"  ... and {total - len(shown)} more")
+
+
+# --- Hidden at first paint -------------------------------------------------
+# A region shown only once something happens -- a detail pane gated on a selection, a
+# "no results" message, a step-2 panel -- is not in the image at all, and nothing about a
+# good-looking first paint says so. SKILL.md used to ask the reader to remember that and
+# arrange a second render; this block states which components the image is missing, so
+# the decision starts from a list instead of from memory.
+#
+# Read from the widget (isVisible), outermost only: a hidden pane's children are hidden
+# with it and would only repeat it. A `visible` expression is quoted from the .zul when
+# the component has an id there, because that expression is what a second render has to
+# make true.
+HIDDEN_PRINT_CAP = 20
+HIDDEN_COLLECT_CAP = 200
+
+HIDDEN_JS = read_js("hidden.js")
+
+
+def _zul_visible_expressions(zul: Path) -> dict:
+    """id -> the `visible` attribute as written in the .zul, for the ids that have one."""
+    try:
+        text = zul.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return {}
+    found = {}
+    for tag in re.finditer(r"<[\w:]+\s[^>]*>", re.sub(r"<!--.*?-->", "", text, flags=re.S)):
+        ident = re.search(r'\bid\s*=\s*"([^"]+)"', tag.group(0))
+        visible = re.search(r'\bvisible\s*=\s*"([^"]*)"', tag.group(0))
+        if ident and visible:
+            found[ident.group(1)] = visible.group(1)
+    return found
+
+
+def emit_hidden(state, zul: Path):
+    """Omitted entirely when nothing is hidden, so most pages print what they always did."""
+    hidden = state.get("hidden") or {}
+    items = hidden.get("items") or []
+    if not items:
+        return
+    total = hidden.get("total", len(items))
+    expressions = _zul_visible_expressions(zul)
+    emit("HIDDEN", f"{total} component(s) hidden at first paint -- this image does not show "
+                   f"them; render the state that shows them before judging that layout")
+    for item in items[:HIDDEN_PRINT_CAP]:
+        locator = (f"{item['tag']}#{item['id']}" if item["id"]
+                   else f'{item["tag"]} "{item["text"]}"' if item.get("text") else item["tag"])
+        expression = expressions.get(item["id"]) if item["id"] else None
+        print(f"  - {locator}" + (f' | visible="{expression}"' if expression is not None else ""))
+    if total > min(len(items), HIDDEN_PRINT_CAP):
+        print(f"  ... and {total - min(len(items), HIDDEN_PRINT_CAP)} more")

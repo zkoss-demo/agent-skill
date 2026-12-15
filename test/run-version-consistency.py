@@ -93,7 +93,8 @@ def main() -> int:
     else:
         print(f"ok     scripts resolve {resolved} at runtime")
 
-    for script in sorted(SCRIPTS_DIR.glob("*.py")):
+    # rglob, not glob: preview-zul.py's code lives in the scripts/preview/ package.
+    for script in sorted(SCRIPTS_DIR.rglob("*.py")):
         if script.name == "_skill_meta.py":
             continue
         if HARDCODED.search(script.read_text(encoding="utf-8")):

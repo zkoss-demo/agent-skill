@@ -1,0 +1,522 @@
+(collectCap) => {
+  const zk = window.zk;
+  const findings = [], seen = new Set(), claimed = new Set();
+  let total = 0;
+  const px = (v) => Math.round(v);
+  const all = Array.prototype.slice.call(document.querySelectorAll('body *'));
+  // getComputedStyle is the audit's hot call and the ancestor walks re-ask for the same
+  // elements over and over; memoizing it is what keeps a 12-finding page inside the budget.
+  const styles = new WeakMap();
+  const style = (el) => {
+    if (styles.has(el)) return styles.get(el);
+    let cs = null;
+    try { cs = getComputedStyle(el); } catch (e) { cs = null; }
+    styles.set(el, cs);
+    return cs;
+  };
+
+  // display:none gives a subtree no boxes at all, so every descendant would measure
+  // 0x0. A deliberately hidden region is not a layout defect.
+  const hiddenCache = new WeakMap();
+  const hiddenSomewhere = (el) => {
+    if (hiddenCache.has(el)) return hiddenCache.get(el);
+    let hidden = false;
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      if (n.hasAttribute && n.hasAttribute('hidden')) { hidden = true; break; }
+      const cs = style(n);
+      if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) { hidden = true; break; }
+    }
+    hiddenCache.set(el, hidden);
+    return hidden;
+  };
+
+  const ownTextNodes = (el) => {
+    const out = [];
+    for (let i = 0; i < el.childNodes.length; i++) {
+      const n = el.childNodes[i];
+      if (n.nodeType === 3 && n.nodeValue && n.nodeValue.trim()) out.push(n);
+    }
+    return out;
+  };
+  const ownText = (el) => ownTextNodes(el).map((n) => n.nodeValue).join(' ')
+                                          .replace(/\s+/g, ' ').trim();
+
+  // --- locator -----------------------------------------------------------
+  // `div#zk_comp_37` is useless to whoever has to fix the page, so every finding is
+  // resolved back to the ZK widget that OWNS the node. No $n()===el test here on
+  // purpose: the text-bearing node is often ZK's inner chrome, and the owning widget
+  // is the answer the reader needs (`listheader[label="Done"]`, not `div "Done"`).
+  const widgetOf = (el) => {
+    try { return (zk && zk.Widget && zk.Widget.$) ? zk.Widget.$(el) : null; } catch (e) { return null; }
+  };
+  const isWidgetRoot = (el, w) => { try { return !!w && w.$n() === el; } catch (e) { return false; } };
+  const zulTag = (w) => {
+    const cls = String(w.className || w.widgetName || '');
+    const last = cls.substring(cls.lastIndexOf('.') + 1);
+    return last ? last.toLowerCase() : 'widget';
+  };
+  // Client-side widget state lives behind a generated getter with the value in `_name`,
+  // so both are tried before giving up on an attribute.
+  const prop = (w, name) => {
+    const getter = 'get' + name.charAt(0).toUpperCase() + name.slice(1);
+    try {
+      if (typeof w[getter] === 'function') {
+        const v = w[getter]();
+        if (v != null && String(v) !== '') return String(v);
+      }
+      const f = w['_' + name];
+      if (f != null && String(f) !== '') return String(f);
+    } catch (e) {}
+    return '';
+  };
+  const snip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '\u2026' : s);
+  const cssClass = (el) => {
+    const list = (el.className && el.className.split) ? el.className.split(/\s+/).filter(Boolean) : [];
+    for (const c of list) if (c.indexOf('z-') !== 0) return '.' + c;
+    return list.length ? '.' + list[0] : '';
+  };
+  const locator = (el) => {
+    const w = widgetOf(el);
+    if (w) {
+      const tag = zulTag(w);
+      // w.id is the ZUL id and stays empty unless the author wrote one; the generated
+      // id lives in w.uuid, and ZK copies it into id for a few widgets — hence the
+      // inequality test. `label#pQr51` would be worse than no locator at all.
+      if (w.id && w.id !== w.uuid) return tag + '#' + w.id;
+      const attrs = ['label', 'value', 'title', 'placeholder'];
+      for (let i = 0; i < attrs.length; i++) {
+        const v = prop(w, attrs[i]);
+        if (v) return tag + '[' + attrs[i] + '="' + snip(v, 40) + '"]';
+      }
+      const t = ownText(el);
+      return tag + cssClass(el) + (t ? ' "' + snip(t, 30) + '"' : '');
+    }
+    const t = ownText(el);
+    return el.tagName.toLowerCase() + cssClass(el) + (t ? ' "' + snip(t, 30) + '"' : '');
+  };
+
+  const record = (rule, el, detail, measured) => {
+    const loc = locator(el);
+    // Claim the node BEFORE the dedupe return: a second element sharing a locator is
+    // still a node this rule matched, so it must not fall through to a later rule.
+    // Two identical collapsed <a label="Settings"/> otherwise print one zero-size line
+    // and one clipped-text line for what is one defect repeated.
+    claimed.add(el);
+    const key = rule + '|' + loc;
+    if (seen.has(key)) return;      // dedupe by (rule, locator), insertion order kept
+    seen.add(key);
+    total += 1;
+    if (findings.length < collectCap) {
+      findings.push({rule: rule, locator: loc, detail: detail, measured: measured || {}});
+    }
+  };
+
+  // Only `hidden` and `clip` count as clipping.
+  // `auto` and `scroll` are deliberately NOT clippers: a scrollable region reaches
+  // its content, so it is not a layout defect — and ZK's Grid/Listbox bodies are
+  // overflow:auto, so the spec's literal "overflow is not visible" would fire on
+  // every row of every data table in the corpus.
+  const HARD = {hidden: 1, clip: 1};
+  // EVERY clipping ancestor, intersected, and per axis -- not just the nearest one. What a text
+  // run is actually visible inside is the intersection: a roomy overflow:hidden box nested in a
+  // narrow one shows only what the narrow one allows, so stopping at the first clipper found
+  // reported plainly cut text as fully visible. That was a false negative in the direction this
+  // rule can least afford, because the LAYOUT block is documented to the agent as the browser's
+  // own measurement -- an author who trusts it stops looking.
+  //
+  // Per axis because `overflow-x: hidden; overflow-y: auto` is real and common -- ZK's own mesh
+  // bodies are built that way -- and folding it into one rectangle would clip vertically where
+  // the browser actually scrolls, inventing a finding on every data table in the corpus.
+  //
+  // The walk narrows once it crosses an out-of-flow box: an absolutely positioned element is
+  // clipped only by ancestors in its containing-block chain, and a fixed one by almost nothing,
+  // so both are handled by dropping ancestors rather than by keeping them. Reaching further up
+  // is only safe while it stays on the under-reporting side of the line.
+  const clipRegionOf = (el) => {
+    let left = -Infinity, right = Infinity, top = -Infinity, bottom = Infinity;
+    let nearest = null, count = 0, needsPositioned = false;
+    for (let n = el; n && n.nodeType === 1 && n !== document.documentElement; n = n.parentElement) {
+      const cs = style(n);
+      if (!cs) continue;
+      // Not text-overflow:ellipsis on its own: CSS gives that property no effect at all
+      // while overflow is visible, so a box that really elides its text is already a
+      // hidden|clip box and is caught here.
+      const clips = HARD[cs.overflowX] || HARD[cs.overflowY];
+      if (clips && (n === el || !needsPositioned || cs.position !== 'static')) {
+        const box = paddingBox(n, cs);
+        if (HARD[cs.overflowX]) {
+          left = Math.max(left, box.left); right = Math.min(right, box.right);
+        }
+        if (HARD[cs.overflowY]) {
+          top = Math.max(top, box.top); bottom = Math.min(bottom, box.bottom);
+        }
+        if (!nearest) nearest = {el: n, cs: cs};
+        count += 1;
+      }
+      // Its own overflow has already been applied above; what stops here is the claim that
+      // anything ABOVE a fixed box still clips it.
+      if (cs.position === 'fixed') break;
+      if (cs.position === 'absolute') needsPositioned = true;
+    }
+    return nearest ? {left: left, right: right, top: top, bottom: bottom,
+                      nearest: nearest, count: count} : null;
+  };
+  const hasBoxInside = (el) => {
+    const kids = el.querySelectorAll('*');
+    for (let i = 0; i < kids.length; i++) {
+      const r = kids[i].getBoundingClientRect();
+      if (r.width > 0.5 && r.height > 0.5) return true;
+    }
+    return false;
+  };
+  // The PADDING box, and this is the single most important measurement in the audit:
+  // `overflow: hidden` clips to the padding box, not to the content box, so text may
+  // spill out of the content box into the padding and still be fully visible. Measured:
+  // ZK's div.z-listheader-content is 60px wide with 16px padding either side, so a 38px
+  // "Done" overflows its 28px content box while the browser clips at 60px and the header
+  // renders in full. Comparing against the content box reported it as truncated.
+  // It is also what spec P1-3 asks escapes-parent to compare against.
+  const paddingBox = (el, cs) => {
+    const r = el.getBoundingClientRect();
+    const n = (k) => parseFloat(cs.getPropertyValue(k)) || 0;
+    return {
+      left: r.left + n('border-left-width'),
+      right: r.right - n('border-right-width'),
+      top: r.top + n('border-top-width'),
+      bottom: r.bottom - n('border-bottom-width'),
+    };
+  };
+
+  // --- ink ---------------------------------------------------------------
+  // Does anything RENDERABLE fall inside a rectangle? This is what separates a box whose edge
+  // pokes out of its clipping parent from content the reader actually loses, and rule 3 needs
+  // the distinction: measured on a status bar built as `hlayout` > inline-block dot + label
+  // inside a borderlayout south, the hlayout's box overflows the region by a constant while
+  // every pixel it contains stays visible, because the line box is taller than its own content.
+  // That finding was reported identically at south heights 34, 52 and 64 -- an agent told to
+  // trust the list has no way to act on a number that does not move.
+  const TRANSPARENT = /^rgba\(.*,\s*0(\.0+)?\)$/;
+  const paints = (el, cs) => {
+    if (!cs) return false;
+    const bg = cs.backgroundColor;
+    if (bg && bg !== 'transparent' && !TRANSPARENT.test(bg)) return true;
+    if (cs.backgroundImage && cs.backgroundImage !== 'none') return true;
+    const edges = ['Top', 'Right', 'Bottom', 'Left'];
+    for (let i = 0; i < edges.length; i++) {
+      if (cs['border' + edges[i] + 'Style'] !== 'none' &&
+          parseFloat(cs['border' + edges[i] + 'Width']) > 0) return true;
+    }
+    return false;
+  };
+  // More than a hairline of real overlap, so a box that merely touches the strip edge does not
+  // count as falling inside it.
+  const overlaps = (r, s) => (Math.min(r.right, s.right) - Math.max(r.left, s.left) > 1) &&
+                             (Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top) > 1);
+  const inkInside = (el, strip) => {
+    if (paints(el, style(el))) return true;
+    const nodes = ownTextNodes(el);
+    if (nodes.length) {
+      const range = document.createRange();
+      range.setStartBefore(nodes[0]);
+      range.setEndAfter(nodes[nodes.length - 1]);
+      if (overlaps(range.getBoundingClientRect(), strip)) return true;
+    }
+    // Only reached for a candidate finding, which is rare, so the subtree walk is affordable.
+    const kids = el.querySelectorAll('*');
+    for (let i = 0; i < kids.length; i++) {
+      const kid = kids[i];
+      if (hiddenSomewhere(kid)) continue;
+      if (!overlaps(kid.getBoundingClientRect(), strip)) continue;
+      if (ownText(kid) || paints(kid, style(kid))) return true;
+    }
+    return false;
+  };
+
+  // --- rule 1: zero-size -------------------------------------------------
+  // ZK WIDGET ROOTS ONLY. ZK's own chrome legitimately measures 0x0 — div.z-hlayout-inner
+  // around an empty label does — and without this restriction a correct page reports
+  // that chrome as a defect.
+  // Rect-based, not clientWidth-based: clientWidth is 0 by CSS definition on
+  // display:inline boxes, which is exactly what ZK renders <label> and <a> as, so the
+  // spec's literal `clientWidth === 0` reported a plainly visible 14.9x20 icon link.
+  for (let i = 0; i < all.length; i++) {
+    const el = all[i];
+    // Cheapest test first: zk.Widget.$() walks the DOM upwards, so it is only worth
+    // asking about the handful of elements that actually measure zero.
+    const r = el.getBoundingClientRect();
+    if (r.width > 0.5 && r.height > 0.5) continue;
+    if (hiddenSomewhere(el)) continue;
+    if (!isWidgetRoot(el, widgetOf(el))) continue;
+    const text = ownText(el);
+    // Renderable content is text OR children, not the spec's `childElementCount > 0`:
+    // a collapsed <a label="Settings"/> has zero element children, and it is the very
+    // defect this rule is cited for.
+    if (!text && el.childElementCount === 0) continue;
+    // A widget root that does not clip and whose subtree still has a real box has not
+    // vanished — the box simply lives one level down. Measured: every ZK borderlayout
+    // region root (zul.layout.North and friends) is a class-less wrapper at 1270x0 whose
+    // child div.z-north is 1270x60 and plainly visible. Without this test a correct
+    // borderlayout page reports four findings. The clipping case is kept, because a
+    // 0x0 overflow:hidden box really does erase whatever measures inside it.
+    const cs = style(el);
+    if (!(cs && (HARD[cs.overflowX] || HARD[cs.overflowY])) && hasBoxInside(el)) continue;
+    record('zero-size', el,
+           px(r.width) + 'x' + px(r.height) +
+             (text ? ' with text but no box' : ' with ' + el.childElementCount + ' children'),
+           {width: r.width, height: r.height, textLength: text.length,
+            children: el.childElementCount});
+  }
+
+  // --- rule 2: clipped-text ----------------------------------------------
+  // Measured on the nearest CLIPPING box, not on the text element itself: ZK renders
+  // <label> and <a> as display:inline, where clientWidth and scrollWidth are both 0,
+  // so the spec's `scrollWidth > clientWidth + 1` can never fire on a clipped brand
+  // name (measured: label[value="GovPortal"] at clientWidth 0, rect 90x23). CSS
+  // overflow does not apply to inline non-replaced boxes either, so the clipping box
+  // always has real scrollWidth/clientWidth numbers — both are carried in `measured`.
+  for (let i = 0; i < all.length; i++) {
+    const el = all[i];
+    if (claimed.has(el)) continue;
+    const nodes = ownTextNodes(el);
+    if (!nodes.length || hiddenSomewhere(el)) continue;
+    const clip = clipRegionOf(el);
+    if (!clip) continue;
+    // A Range measures the text run exactly where it already is — no node inserted,
+    // no style written. That is what keeps the audit non-mutating.
+    const range = document.createRange();
+    range.setStartBefore(nodes[0]);
+    range.setEndAfter(nodes[nodes.length - 1]);
+    const t = range.getBoundingClientRect();
+    if (t.width <= 0.5 && t.height <= 0.5) continue;
+    const boxW = clip.right - clip.left, boxH = clip.bottom - clip.top;
+    // Edge by edge against the clip rectangle, with a 1px tolerance for sub-pixel text
+    // metrics. Position matters as much as size: a run narrower than the box is still cut
+    // when it starts inside the padding and ends past the far edge, which is exactly how
+    // a listcell truncates its own label. An axis nobody clips stays infinite here, so its
+    // two edges evaluate to -Infinity and can never win the `cut` comparison below.
+    const past = {left: clip.left - t.left, right: t.right - clip.right,
+                  top: clip.top - t.top, bottom: t.bottom - clip.bottom};
+    let side = '', cut = 0;
+    for (const edge in past) if (past[edge] > cut) { side = edge; cut = past[edge]; }
+    if (cut <= 1) continue;
+    const vertical = (side === 'top' || side === 'bottom');
+    const need = vertical ? t.height : t.width;
+    const boxSize = vertical ? boxH : boxW;
+    record('clipped-text', el,
+           need > boxSize + 1
+             ? 'text needs ' + px(need) + 'px, box is ' + px(boxSize) + 'px'
+             : 'text is ' + px(cut) + 'px past the ' + side + ' edge of the ' +
+               px(boxSize) + 'px box',
+           {axis: vertical ? 'y' : 'x', side: side, cut: cut,
+            textWidth: t.width, textHeight: t.height,
+            // null, not Infinity, on an axis nobody clips: `measured` is serialised into the
+            // --report JSON, and Infinity has no representation there.
+            boxWidth: isFinite(boxW) ? boxW : null, boxHeight: isFinite(boxH) ? boxH : null,
+            clippers: clip.count,
+            clipperScrollWidth: clip.nearest.el.scrollWidth,
+            clipperClientWidth: clip.nearest.el.clientWidth});
+  }
+
+  // --- rule 3: escapes-parent --------------------------------------------
+  // offsetParent skips statically-positioned ancestors, so this rule systematically
+  // under-reports rather than over-reports. Under-reporting is the safe direction for
+  // a list an agent is told to trust.
+  for (let i = 0; i < all.length; i++) {
+    const el = all[i];
+    if (claimed.has(el) || hiddenSomewhere(el)) continue;
+    let op = null;
+    try { op = el.offsetParent; } catch (e) { op = null; }
+    if (!op || op === document.body || op === document.documentElement) continue;
+    const cs = style(op);
+    if (!cs || !(HARD[cs.overflowX] || HARD[cs.overflowY])) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0.5 && r.height <= 0.5) continue;
+    const box = paddingBox(op, cs);
+    const sides = [['left', box.left - r.left], ['right', r.right - box.right],
+                   ['top', box.top - r.top], ['bottom', r.bottom - box.bottom]];
+    let side = '', over = 0;
+    for (let k = 0; k < sides.length; k++) if (sides[k][1] > over) { side = sides[k][0]; over = sides[k][1]; }
+    if (over <= 2) continue;
+    // The strip that the parent cuts away, and the judgement call this rule turns on: report it
+    // only when something is rendered in there. A bare box edge crossing the boundary costs the
+    // reader nothing and cannot be fixed by the one move the message invites -- give the parent
+    // more room -- because the child's box grows with it and the number never changes. Silence
+    // here is the same under-reporting bias the offsetParent walk already accepts.
+    const strip = {left: r.left, right: r.right, top: r.top, bottom: r.bottom};
+    if (side === 'bottom') strip.top = box.bottom;
+    else if (side === 'top') strip.bottom = box.top;
+    else if (side === 'right') strip.left = box.right;
+    else strip.right = box.left;
+    if (!inkInside(el, strip)) continue;
+    record('escapes-parent', el,
+           'escapes clipping parent ' + locator(op) + ' by ' + px(over) + 'px on the ' + side,
+           {side: side, overflow: over, parent: locator(op)});
+  }
+
+  // --- rule 5: icon-not-rendered -----------------------------------------
+  // A font icon that renders as an empty box, decided by measurement rather than by markup.
+  // The mechanism: an icon is a Private Use Area codepoint in ::before, and it only draws if
+  // the font stack the browser resolved for that pseudo-element actually reaches the icon
+  // webfont. Measured on ZK's four carriers of the SAME class, all four ask for U+F0F3 and
+  // only one misses the font:
+  //   <span>, <div>, button iconSclass  ->  ::before font-family "ZK85Icons, FontAwesome"
+  //   <label>                           ->  ::before font-family "Helvetica Neue", ...
+  // The empty box that follows was misdiagnosed three separate ways in the zul-writer
+  // evaluation -- built-in font lacks the glyph, webfont 404, and once not noticed at all --
+  // and one of those pages shipped with every icon on it blank. None of the three readings is
+  // available to a screenshot, which is why this has to be a measurement and not advice.
+  //
+  // Deliberately framework-agnostic: nothing here knows the name ZK85Icons, or that <label> is
+  // the carrier that fails. It asks whether the resolved stack reaches ANY @font-face family,
+  // so it holds for Font Awesome, Material Icons or a house icon font equally.
+  const webfonts = new Set();
+  try {
+    // Declared, NOT `status === 'loaded'`. A face is 'unloaded' until something on the page
+    // uses it, so a page whose every icon is broken -- exactly the page that shipped -- would
+    // present an empty set and silence the rule on the one case it exists for. A declared face
+    // whose file 404s is a different defect, and the WARNINGS block reports that one by URL.
+    document.fonts.forEach((ff) => {
+      const fam = String(ff.family || '').trim().replace(/^['"]|['"]$/g, '').toLowerCase();
+      if (fam) webfonts.add(fam);
+    });
+  } catch (e) { /* no FontFaceSet: leave the set empty and skip below, never guess */ }
+  // No webfonts at all means no icon font could be reaching anything, so every PUA glyph
+  // would report. Under-reporting is the only safe direction for a rule the agent is told
+  // to trust as the browser's own measurement.
+  if (webfonts.size) {
+    // A single Private Use Area codepoint. Three ranges, because Material Symbols and some
+    // house fonts sit in the supplementary planes rather than in U+E000-F8FF.
+    const puaGlyph = (raw) => {
+      if (!raw) return null;
+      const s = String(raw).trim();
+      if (s === 'none' || s === 'normal' || s === '""' || s === "''") return null;
+      // Only a quoted string is a glyph: counter(), attr() and url() forms are not.
+      const m = s.match(/^(?:"([^"]*)"|'([^']*)')$/);
+      if (!m) return null;
+      const text = m[1] !== undefined ? m[1] : m[2];
+      const chars = Array.from(text);
+      if (chars.length !== 1) return null;      // an icon is exactly one glyph
+      const cp = chars[0].codePointAt(0);
+      const pua = (cp >= 0xE000 && cp <= 0xF8FF) ||
+                  (cp >= 0xF0000 && cp <= 0xFFFFD) ||
+                  (cp >= 0x100000 && cp <= 0x10FFFD);
+      return pua ? cp : null;
+    };
+    // Whether the font that resolved for this pseudo-element actually SUPPLIES the codepoint,
+    // decided by rasterising it twice. Checking the declaration instead is not enough, and the
+    // tempting version of that check is worse than none:
+    //
+    //   A page asked for `.z-icon-money-bill-wave` and got an empty box. The resolved stack was
+    //   "ZK85Icons, FontAwesome" -- a declared webfont, so a family test passes -- but ZK's base
+    //   rule `font: normal normal normal 14px/1 FontAwesome` is a shorthand that resets weight to
+    //   400, and ZK declares family FontAwesome at BOTH 900 (fa-solid) and 400 (fa-regular). The
+    //   browser selected the regular face, which carries a handful of legacy glyphs and none of
+    //   the solid-only ones. Family right, weight right for the face that exists, glyph absent.
+    //
+    // Comparing the computed weight against the declared weight would report that -- and would
+    // also report every correct page that uses a single-weight icon font at another weight, which
+    // is most of them: CSS font matching never fails to pick a face, so Material Icons declared
+    // at 400 inside a bold heading still renders from the 400 face. That is a false positive on a
+    // rule the agent is told to trust, the one direction this rule must not fail in.
+    //
+    // Coverage is not in `document.fonts` at all, so measure it: rasterise the codepoint with the
+    // element's own computed font, rasterise a codepoint no font can supply with the SAME font,
+    // and compare the pixels. Identical means the stack drew its "I have no such glyph" mark
+    // either way.
+    //
+    // The comparison has to hold the font constant. Comparing against a different stack
+    // (monospace, say) looks equivalent and is not: when no family in a list supplies a
+    // character, the mark comes from the FIRST family in that list, so two different lists
+    // disagree even when both are missing the glyph -- which reads as "supplied" and silences the
+    // rule. Measured: that version stayed silent on the very page this was written for.
+    //
+    // This also subsumes the original wrong-carrier case -- a <label> whose stack is
+    // "Helvetica Neue, ..." has no such glyph either -- so it replaces the family test rather
+    // than joining it.
+    const PROBE_PX = 32;
+    // A permanent noncharacter. Unicode guarantees it will never be assigned, so no font maps it
+    // and every stack answers it with the same mark it uses for any glyph it does not have.
+    const NO_SUCH_GLYPH = 0x10FFFF;
+    const inkCache = new Map();
+    let ictx = null;
+    try {
+      const probe = document.createElement('canvas');
+      probe.width = PROBE_PX * 2;
+      probe.height = PROBE_PX * 2;
+      ictx = probe.getContext('2d', {willReadFrequently: true});
+    } catch (e) { ictx = null; }
+
+    const inkOf = (cp, font) => {
+      const key = cp + '@' + font;
+      if (inkCache.has(key)) return inkCache.get(key);
+      ictx.clearRect(0, 0, ictx.canvas.width, ictx.canvas.height);
+      ictx.font = font;
+      ictx.textBaseline = 'top';
+      ictx.fillStyle = '#000';
+      ictx.fillText(String.fromCodePoint(cp), 4, 4);
+      const data = ictx.getImageData(0, 0, ictx.canvas.width, ictx.canvas.height).data;
+      let h = 5381;
+      for (let i = 3; i < data.length; i += 4) h = ((h * 33) ^ data[i]) >>> 0;
+      inkCache.set(key, h);
+      return h;
+    };
+
+    const suppliesGlyph = (cp, cs) => {
+      // Every failure to measure returns true: no canvas, no stack, a font string the canvas
+      // refuses. Silence beats accusing a page on the strength of a broken probe.
+      if (!ictx) return true;
+      const stack = String(cs.fontFamily || '').trim();
+      if (!stack) return true;
+      const font = (cs.fontStyle || 'normal') + ' ' + (cs.fontWeight || 'normal') + ' ' +
+                   PROBE_PX + 'px ' + stack;
+      try {
+        return inkOf(cp, font) !== inkOf(NO_SUCH_GLYPH, font);
+      } catch (e) { return true; }
+    };
+    for (let i = 0; i < all.length; i++) {
+      const el = all[i];
+      if (claimed.has(el) || hiddenSomewhere(el)) continue;
+      for (const pseudo of ['::before', '::after']) {
+        let cs = null;
+        try { cs = getComputedStyle(el, pseudo); } catch (e) { cs = null; }
+        if (!cs) continue;
+        const cp = puaGlyph(cs.content);
+        if (cp === null) continue;
+        if (suppliesGlyph(cp, cs)) continue;
+        const hex = 'U+' + cp.toString(16).toUpperCase();
+        const weight = String(cs.fontWeight || 'normal');
+        record('icon-not-rendered', el,
+               pseudo + ' glyph ' + hex + ' draws nothing: no font in ' +
+                 snip(String(cs.fontFamily || '(none)'), 60) + ' supplies it at weight ' + weight,
+               {pseudo: pseudo, codepoint: hex, fontFamily: cs.fontFamily || null,
+                fontWeight: weight});
+        break;      // one finding per element: both pseudos share the one broken stack
+      }
+    }
+  }
+
+  // --- rule 4: viewport-overflow -----------------------------------------
+  // One finding for the whole document, naming the widest element whose right edge
+  // passes the viewport — that is the element to fix, and it is what turns "there is a
+  // horizontal scrollbar" into an address.
+  const de = document.documentElement;
+  if (de.scrollWidth > window.innerWidth + 1) {
+    let widest = null, widestW = 0;
+    for (let i = 0; i < all.length; i++) {
+      const el = all[i];
+      if (hiddenSomewhere(el)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.right <= window.innerWidth + 1) continue;
+      if (r.width > widestW) { widestW = r.width; widest = el; }
+    }
+    if (widest) {
+      record('viewport-overflow', widest,
+             'page scrollWidth ' + de.scrollWidth + ' > viewport ' + window.innerWidth +
+               '; widest offender ' + px(widestW) + 'px',
+             {scrollWidth: de.scrollWidth, viewportWidth: window.innerWidth, widest: widestW});
+    }
+  }
+
+  return {total: total, findings: findings,
+          viewport: {w: window.innerWidth, h: window.innerHeight}};
+}

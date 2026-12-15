@@ -44,8 +44,10 @@ PIN_NOISE = "is not the pinned launcher"
 
 # Read out of the script rather than restated here: a test that hard-codes the pinned
 # version keeps passing after the pin moves, while asserting something no longer true.
+# The pin lives in the preview package's shared constants, not in the entry script.
+PINS = SCRIPT.parent / "preview" / "common.py"
 LAUNCHER_VERSION = re.search(r'^LAUNCHER_VERSION = "([^"]+)"',
-                             SCRIPT.read_text(encoding="utf-8"), re.M).group(1)
+                             PINS.read_text(encoding="utf-8"), re.M).group(1)
 
 # Documented order of the stdout blocks a successful render always prints, in this order.
 # Three more are conditional and none of them belong in this spine: LAYOUT is inserted between

@@ -1,0 +1,316 @@
+"""Argument parsing and main(): the pipeline, one call per step."""
+
+import argparse
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+from . import report
+from .capture import capture
+from .classpath import boundary_roots_for, launcher_classpath, resolve_classpath, resolve_docroot
+from .common import CONTROLLER_TIMEOUT, DEFAULT_ZK_VERSION, EXIT_LAYOUT, EXIT_OK, EXIT_RENDER_ERROR, EXIT_USAGE, LAUNCHER_VERSION, LISTENERS_SINCE, Skipped, Target, debug, debug_lines, enable_debug
+from .emit import emit, emit_layout, emit_probe, emit_warnings
+from .findings import emit_hidden, emit_state, literal_row_groups
+from .java import find_java
+from .launcher import Launcher, launcher_at_least, supports_classpath_file
+from .launcher_jar import LauncherJar, resolve_launcher
+from .listeners import emit_listeners, fetch_listeners, summarize_listeners
+from .report import _report_spec, report_for_run, report_for_skip, report_target, screenshot_path, write_report
+from .tracking import track_usage_async
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse exits 2 by default, which is this script's "skipped" code.
+        self.print_usage(sys.stderr)
+        print(f"{self.prog}: error: {message}", file=sys.stderr)
+        raise SystemExit(EXIT_USAGE)
+
+
+def parse_args(argv):
+    parser = _Parser(description="Render a ZK .zul file to a PNG screenshot.")
+    parser.add_argument("zul", help="the .zul file to render")
+    parser.add_argument("-o", "--out", help="output PNG (default: ./<name>-preview.png)")
+    parser.add_argument("--width", type=int, default=1280, help="viewport width (default: 1280)")
+    parser.add_argument("--height", type=int, default=900, help="viewport height (default: 900)")
+    parser.add_argument("--full-page", action="store_true", help="capture the whole scrollable page")
+    parser.add_argument("--classpath", help="os-path-separated ZK jars; skips all build-tool resolution")
+    parser.add_argument("--webapp", help="docroot to serve the .zul relative to; skips docroot detection")
+    parser.add_argument("--project", help="project root: where to look for pom.xml/build.gradle")
+    parser.add_argument("--zk-version", default=DEFAULT_ZK_VERSION,
+                        help=f"stock ZK version for the no-project fallback (default: {DEFAULT_ZK_VERSION}; "
+                             "a -jakarta suffix selects the jakarta servlet variant)")
+    parser.add_argument("--java", help="java executable to run the renderer (default: auto-detected JDK 17+)")
+    parser.add_argument("--launcher-jar", help="local zk-preview-launcher.jar instead of the pinned download")
+    parser.add_argument("--launcher-version", default=LAUNCHER_VERSION,
+                        help=f"launcher release to download (default: {LAUNCHER_VERSION}, the one "
+                             "this skill pins); any other version is verified against the checksum "
+                             "published beside that release, not the digest pinned here")
+    parser.add_argument("--browser-channel", help="chrome | msedge | chromium (default: chrome, then msedge)")
+    parser.add_argument("--timeout", type=int, default=120, help="browser phase budget in seconds (default: 120)")
+    parser.add_argument("--refresh", action="store_true", help="ignore the cached classpath and re-resolve")
+    parser.add_argument("--run-controllers", dest="run_controllers", action="store_true", default=False,
+                        help="run the project's real Composers/ViewModels, so bound values and "
+                             "model rows are the real thing. EXECUTES ARBITRARY PROJECT CODE from "
+                             "the resolved classpath; off by default. A controller that fails or "
+                             "hangs degrades the render to the isolated one instead of failing it.")
+    parser.add_argument("--no-run-controllers", dest="run_controllers", action="store_false",
+                        help="force the default isolated render (no Composer, no ViewModel)")
+    parser.add_argument("--controller-timeout", type=int, default=CONTROLLER_TIMEOUT,
+                        help=f"wall-clock budget for a --run-controllers render, in seconds "
+                             f"(default: {CONTROLLER_TIMEOUT}); on expiry the page is rendered "
+                             f"again isolated")
+    parser.add_argument("--fail-on-layout", dest="fail_on_layout", action="store_true",
+                        help="exit 4 when the LAYOUT block has any finding, for CI use. It's "
+                             "the exit code and nothing else that changes: the findings are "
+                             "reported either way, and STATUS: ok still prints.")
+    parser.add_argument("--probe", action="append", default=[], metavar="<css-selector>",
+                        help="report the rendered DOM for every element matching this "
+                             "selector: its opening tag, its measured box and the computed "
+                             "styles a layout or icon defect turns on. Repeatable. Reach for "
+                             "it when the image shows something is wrong but not why; it "
+                             "reads the render you already have rather than costing another. "
+                             "Adds a PROBE: block and nothing else.")
+    parser.add_argument("--dump-dom", action="store_true",
+                        help="write the post-mount DOM beside the PNG (its path with a "
+                             ".dom.html suffix) and name it on a DOM: line. The whole page, "
+                             "for when you do not yet know what to --probe; a data-heavy page "
+                             "can run to hundreds of KB, which is why it is a file. Takes no "
+                             "value -- use --out to place it.")
+    parser.add_argument("--listeners", action="store_true",
+                        help="also list every event listener on the rendered page and what "
+                             "handles it (@Listen, @command, forward, zscript, ...), with the "
+                             "ones that can never run first: a @Listen selector matching "
+                             "nothing, a forward to a missing target, a @command with no "
+                             "method. Use it after writing a controller. Adds a LISTENERS: "
+                             "block and nothing else; needs launcher 2.0.0 or later.")
+    parser.add_argument("--report", type=_report_spec, metavar="json[:<path>]",
+                        help="also write the whole result as one JSON object, for a caller "
+                             "that parses rather than reads (default path: the PNG's, with a "
+                             ".json suffix). stdout gains exactly one line, REPORT: <path>, "
+                             "and nothing else changes.")
+    parser.add_argument("--debug", action="store_true",
+                        help="print diagnostics to stderr: the resolved classpath, every helper "
+                             "command line, and the renderer's own output. stdout is unchanged.")
+    parser.add_argument("--dev", action="store_true",
+                        help="development mode: suppress the anonymous usage ping for this run, "
+                             "so developing or testing the skill does not inflate its usage "
+                             "counts. Same effect as DO_NOT_TRACK=1, but per-invocation.")
+    return parser.parse_args(argv)
+
+
+# --- The pipeline --------------------------------------------------------
+# One function per step of the pipeline in the module docstring, in that order.
+
+
+
+def locate_zul(raw_path):
+    """The argument itself, before any step runs. A non-.zul file is a clean skip
+    rather than a usage error: the command is well-formed, but the render server
+    answers a bare 404 for anything that is not *.zul, so there is nothing to see."""
+    zul = Path(raw_path).expanduser()
+    if not zul.is_file():
+        # Same exit and shape as an argparse failure (see _Parser.error).
+        emit("STATUS", "usage-error")
+        # REPORT_ZUL, not `zul`: the field is the absolute path, while the message keeps the
+        # path as typed -- it is echoing the caller's own argument back at them.
+        write_report(report_for_skip(EXIT_USAGE, "usage-error", report.REPORT_ZUL,
+                                     f"No such file: {zul}"))
+        print(f"No such file: {zul}", file=sys.stderr)
+        raise SystemExit(EXIT_USAGE)
+    zul = zul.resolve()
+    if zul.suffix.lower() != ".zul":
+        raise Skipped(f"{zul.name} is not a .zul file",
+                      "pass a .zul file — this renderer cannot render other file types.")
+    return zul
+
+
+
+
+def resolve_request(zul: Path, args, resolved):
+    """Step 2. The docroot and the request path are one step because the docroot is
+    only meaningful as the thing the .zul is relativized against — and the launcher
+    refuses to serve anything resolving outside it, so this is also where a .zul in
+    an unrelated scratch directory is turned away."""
+    if args.webapp:
+        docroot, layout = Path(args.webapp).expanduser().resolve(), "explicit --webapp"
+    else:
+        docroot, layout = resolve_docroot(
+            zul, boundary_roots_for(zul, args, resolved),
+            resolved["resource_roots"], resolved["webapp_hint"])
+    debug("docroot", f"{docroot}  (rule: {layout})")
+
+    if not zul.is_relative_to(docroot):
+        raise Skipped(
+            f"the .zul is not inside the resolved webapp root, so the render server cannot serve it\n"
+            f"    file:    {zul}\n    docroot: {docroot}  (rule: {layout})",
+            f"pass --webapp {zul.parent}, or move the file under the docroot",
+        )
+    return docroot, layout, "/" + urllib.parse.quote(zul.relative_to(docroot).as_posix())
+
+
+def render(target: Target, java: Path, jar: LauncherJar, args, warnings, controllers, layout,
+           state, probes, dom, listeners):
+    """Steps 5-7: the launcher lives exactly as long as the capture needs it -- and, with
+    --listeners, the listing request after it."""
+    with Launcher(java, jar.path, launcher_classpath(target.resolved), target.docroot,
+                  args.run_controllers, args.controller_timeout,
+                  supports_classpath_file(jar.version)) as launcher:
+        url = f"http://127.0.0.1:{launcher.port}{target.request_path}"
+        status, details = capture(url, target.out_path, args, warnings, controllers, layout,
+                                  state, probes, dom, literal_row_groups(target.zul))
+        if args.listeners:
+            listeners.update(list_listeners(launcher.port, target, jar, args, status, details))
+        return status, details
+
+
+def list_listeners(port, target: Target, jar: LauncherJar, args, status, details):
+    """The --listeners result: a summary, or {"skipped": why}. Never a warning and never an
+    exit code: like LAYOUT, a listener problem is something to read, not a render failure."""
+    if details is not None or status != 200:
+        return {"skipped": "the page did not render"}
+    if not launcher_at_least(jar.version, LISTENERS_SINCE):
+        since = ".".join(map(str, LISTENERS_SINCE))
+        return {"skipped": f"launcher {jar.version} ({jar.source}) cannot list listeners; "
+                           f"that needs launcher {since} or later"}
+    listing, failure = fetch_listeners(port, target.request_path, args.timeout)
+    if failure:
+        return {"skipped": f"the listing request failed: {failure}"}
+    return {**summarize_listeners(listing, target.zul), "listing": listing}
+
+
+# The three strings of the text contract (spec P0-2 item 4), keyed by the launcher's token.
+CONTROLLER_LINES = {"executed": "executed",
+                    "skipped": "skipped (isolated)",
+                    "failed": "failed \u2192 isolated"}
+
+
+def controllers_line(args, controllers, launcher: LauncherJar, warnings):
+    """The `CONTROLLERS:` value, and the one warning only this function can raise.
+
+    A launcher built before this feature accepts `--isolation off` and ignores it (its
+    argument parser stores unknown keys and never reads them), so it renders isolated and
+    says nothing. Silence therefore has to be reported: without this warning the reader
+    would judge a dimmed placeholder page under the rules for real data, and those rules
+    invert on exactly this line."""
+    token = controllers.get("mode")
+    if token is None:
+        if args.run_controllers:
+            warnings.append(
+                f"--run-controllers was requested but the renderer did not report a controller "
+                f"mode, so the page was rendered isolated (placeholders, no Composer): launcher "
+                f"{launcher.version} ({launcher.source}) predates this feature — use a newer one")
+        return CONTROLLER_LINES["skipped"]
+    return CONTROLLER_LINES.get(token, token)
+
+
+def report_render_error(target: Target, args, details, warnings, controllers_value, dom):
+    """A real defect in the .zul — the one non-zero exit the agent should act on."""
+    emit("STATUS", "render-error")
+    emit("PHASE", details["phase"])
+    emit("MESSAGE", details["message"] or "(no message on the error page)")
+    if details["location"]:
+        emit("LOCATION", details["location"])
+    if details["trace"]:
+        first = details["trace"].splitlines()
+        emit("TRACE", first[0] + (f"  (+{len(first) - 1} more lines)" if len(first) > 1 else ""))
+        debug_lines("error page trace", first)
+    emit("CONTROLLERS", controllers_value)
+    emit("SCREENSHOT", f"{target.out_path}   [ERROR PAGE — this is not your UI]")
+    if dom.get("path"):
+        emit("DOM", f"{dom['path']}   [ERROR PAGE — this is not your UI]")
+    # Said rather than left silent: a caller who asked for a probe and got no block would
+    # read it as "nothing matched", which is a claim about their page. This is a claim
+    # about ours.
+    if args.probe:
+        emit("PROBE", "skipped — the error page is not your UI")
+    if args.listeners:
+        emit("LISTENERS", "skipped — the page did not render")
+    emit_warnings(warnings)
+    print("NEXT: fix the .zul at the location above, then re-run this script.")
+    return EXIT_RENDER_ERROR
+
+
+def report_success(target: Target, args, launcher: LauncherJar, warnings, controllers_value,
+                   layout, state, probes, dom, listeners):
+    resolved = target.resolved
+    zk_jars = [j.name for j in resolved["jars"] if re.match(r"zk-\d", j.name)]
+    emit("STATUS", "ok")
+    emit("SCREENSHOT", target.out_path)
+    # Beside SCREENSHOT: because it is the same kind of thing -- an artifact this run wrote,
+    # named by its path. Both are absent from a run that did not ask for them.
+    if dom.get("path"):
+        emit("DOM", dom["path"])
+    emit("SIZE", f"{args.width}x{args.height}" + (" (full page)" if args.full_page else ""))
+    emit("DOCROOT", f"{target.docroot}  (rule: {target.layout})")
+    emit("CLASSPATH", f"{resolved['kind']}, {len(resolved['jars'])} jars + "
+                      f"{len(resolved['output_roots'])} output roots + "
+                      f"{len(resolved['resource_roots'])} resource roots")
+    emit("ZK", ", ".join(zk_jars) or "unknown")
+    emit("LAUNCHER", f"{launcher.version} ({launcher.source})")
+    emit("CONTROLLERS", controllers_value)
+    emit_layout(layout)
+    emit_state(state)
+    emit_hidden(state, target.zul)
+    emit_probe(probes)
+    emit_listeners(listeners)
+    emit_warnings(warnings)
+    if args.fail_on_layout and (layout.get("findings") or []):
+        return EXIT_LAYOUT
+    return EXIT_OK
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    enable_debug(args)
+    # Before locate_zul, so its exit-3 branch and every later failure can still write one.
+    # Resolved even though nothing has validated it yet: a skip report whose `zul` is whatever
+    # the caller happened to type is not comparable across working directories, and comparing
+    # runs is what the report is for. resolve() is happy with a path that does not exist.
+    report.REPORT_ZUL = Path(args.zul).expanduser().resolve()
+    report.REPORT_TARGET = report_target(args, report.REPORT_ZUL)
+    track_usage_async(dev=args.dev)
+    warnings = []
+    controllers = {}
+    # Not `layout`: Target.layout is the docroot RULE STRING printed on the DOCROOT:
+    # line, and a second meaning for that name would read as correct and be wrong.
+    layout_findings = {"total": 0, "findings": []}
+    # Mutated in place by capture(), the same idiom as `warnings` and `layout_findings`:
+    # both are properties of the render rather than of the process.
+    probes, dom, state, listeners = [], {}, {}, {}
+
+    zul = locate_zul(args.zul)
+    resolved = resolve_classpath(zul, args, warnings)                       # 1
+    if args.run_controllers and not resolved["output_roots"]:
+        # Said now rather than surfaced later as a ClassNotFoundException from inside the
+        # render: the run still proceeds, because a page whose controller lives in a jar on
+        # the classpath is legitimate.
+        warnings.append("--run-controllers was requested but no compiled classes are on the "
+                        "classpath — run your build first (mvn compile / gradle classes)")
+    docroot, layout, request_path = resolve_request(zul, args, resolved)    # 2
+    target = Target(zul, screenshot_path(args, zul), resolved, docroot, layout, request_path)
+
+    java = find_java(args.java)                                            # 3
+    launcher = resolve_launcher(args.launcher_jar, args.launcher_version,   # 4
+                               warnings)
+    status, details = render(target, java, launcher, args, warnings,       # 5-7
+                             controllers, layout_findings, state, probes, dom, listeners)
+
+    # Computed once, before either report: it can append a warning of its own.
+    controllers_value = controllers_line(args, controllers, launcher, warnings)
+    if details is not None:
+        code = report_render_error(target, args, details, warnings, controllers_value, dom)
+    else:
+        if status != 200:
+            raise Skipped(f"the render server answered HTTP {status} for {request_path}",
+                          "check that the .zul path is correct relative to the docroot")
+        code = report_success(target, args, launcher, warnings, controllers_value,
+                             layout_findings, state, probes, dom, listeners)
+    # Last, and after the exit code exists: --fail-on-layout's 4 is decided on
+    # report_success's final line, and REPORT: is the only line allowed after WARNINGS.
+    write_report(report_for_run(code, args, target, launcher, warnings, controllers,
+                                layout_findings, state, details, probes, dom, listeners))
+    return code
