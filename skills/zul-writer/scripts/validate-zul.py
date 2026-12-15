@@ -953,6 +953,7 @@ WIRE_FIELD = re.compile(
     r'(?:(?:private|protected|public|static|final|transient|volatile)\s+)*'
     r'([A-Za-z_][\w.]*)\s+([A-Za-z_]\w*)\s*(?:=[^;]*)?;'
 )
+WIRE_LISTEN = re.compile(r'@Listen\s*\(\s*"([^"]*)"\s*\)')
 
 
 def _top_level_body_span(source: str) -> tuple[int, int] | None:
@@ -1004,9 +1005,10 @@ def validate_controller_wiring(zul_path: Path, controller_path: Path,
     """
     Layer 7: cross-check @Wire fields in a controller against the ZUL's ids.
 
-    Reports two things it can establish from the two files alone:
+    Reports three things it can establish from the two files alone:
       - a wired id that no component in the ZUL declares (the field stays null)
       - a field whose type is a different concrete component than the one it names
+      - a @Listen #id selector that no component declares (the handler never fires)
 
     Everything it cannot establish, it stays silent about: see WIRE_AMBIGUOUS_FAMILIES
     and WIRE_OPAQUE_TAGS.
@@ -1048,24 +1050,30 @@ def validate_controller_wiring(zul_path: Path, controller_path: Path,
         body = _top_level_body_span(_blank_literals(source))
         nesting = _blank_literals(source)
 
+        def in_top_level_class(pos: int) -> bool:
+            # Only the outermost class is wired against this ZUL. A member of a nested
+            # class belongs to that class's own component tree, so nothing true can be
+            # said about it here.
+            if body is None:
+                return True
+            start, end = body
+            return start <= pos < end and nesting.count('{', start, pos) == nesting.count('}', start, pos)
+
         for match in WIRE_FIELD.finditer(source):
             selector, field_type, field_name = match.groups()
-            # Anchor on the type token, not on @Wire: the type is what has to change,
-            # and the annotation is usually on the line above it.
+            # Anchor on the token that has to change: the type for a type mismatch, the
+            # selector (or the field name it defaults to) for an id nothing declares. The
+            # annotation is usually on the line above the type, so the two differ.
             line = source.count('\n', 0, match.start(2)) + 1
+            id_line = source.count('\n', 0, match.start(1) if selector is not None
+                                   else match.start(3)) + 1
 
             # Generics and arrays are collections of components, not one component.
             if '<' in field_type or '[' in field_type:
                 continue
 
-            # Only the outermost class is wired against this ZUL. A field inside a
-            # nested class belongs to that class's own component tree, so neither
-            # half of this check can say anything true about it.
-            if body is not None:
-                start, end = body
-                pos = match.start(2)
-                if not (start <= pos < end) or nesting.count('{', start, pos) != nesting.count('}', start, pos):
-                    continue
+            if not in_top_level_class(match.start(2)):
+                continue
 
             if selector is None:
                 target_id = field_name
@@ -1084,7 +1092,7 @@ def validate_controller_wiring(zul_path: Path, controller_path: Path,
                     # never shows, so absence proves nothing here.
                     continue
                 errors.append(
-                    f"Line {line}: @Wire {simple_type} {field_name} names id '{target_id}', which "
+                    f"Line {id_line}: @Wire {simple_type} {field_name} names id '{target_id}', which "
                     f"no component in {zul_path.name} declares. The field stays null and the first "
                     f"use throws NullPointerException."
                 )
@@ -1105,6 +1113,28 @@ def validate_controller_wiring(zul_path: Path, controller_path: Path,
                     f"but ZK skips a component of the wrong type and leaves the field null, so its "
                     f"first use throws NullPointerException. Change the field type to {expected}."
                 )
+
+        # @Listen("onClick = #save; onOK = #query") registers each handler on whatever its
+        # selector matches when the composer is applied. A selector that matches nothing
+        # registers nothing and says nothing: the page renders and the event does nothing.
+        # Only a bare #id is judged, for the same reason as @Wire above.
+        if not opaque:
+            for match in WIRE_LISTEN.finditer(source):
+                if not in_top_level_class(match.start()):
+                    continue
+                line = source.count('\n', 0, match.start(1)) + 1
+                for clause in match.group(1).split(';'):
+                    event, _, selectors = clause.partition('=')
+                    for selector in selectors.split(','):
+                        selector = selector.strip()
+                        if not re.fullmatch(r'#[A-Za-z_][\w-]*', selector):
+                            continue
+                        if selector[1:] not in id_to_tag:
+                            errors.append(
+                                f"Line {line}: @Listen(\"{clause.strip()}\") names id "
+                                f"'{selector[1:]}', which no component in {zul_path.name} declares. "
+                                f"The handler is never registered, so {event.strip() or 'the event'} "
+                                f"does nothing.")
 
         return len(errors) == 0, errors
 

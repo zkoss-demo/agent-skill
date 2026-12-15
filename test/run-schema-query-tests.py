@@ -412,9 +412,10 @@ INCLUDING_PAGE = ('<zk>\n  <window apply="Ctrl">\n    <include src="/part.zul"/>
 
 def ctrl(body):
     # Every controller gets one handler, so the "handles no event" advisory stays out
-    # of checks that are about wiring.
+    # of checks that are about wiring. Its selector is a tag, which the @Listen check
+    # never judges, so it cannot fail a page that lacks some id.
     return "package demo;\nimport org.zkoss.zk.ui.select.annotation.Wire;\n" \
-           "public class Ctrl {\n" + body + "\n  @Listen(\"onClick = #go\")\n  public void go() {}\n}\n"
+           "public class Ctrl {\n" + body + "\n  @Listen(\"onCreate = window\")\n  public void go() {}\n}\n"
 
 
 def check_layer_7_is_absent_without_the_flag():
@@ -511,6 +512,37 @@ def check_a_class_selector_is_declined():
                          controller_text=ctrl('  @Wire(".some-class")\n  Label many;'))
     assert "Layer 7: Controller Cross-Check... ✓ PASS" in out, out
 
+
+
+def check_a_missing_selector_id_reports_the_selector_line():
+    """The id is what has to change, and it sits in the annotation on the line above
+    the field. Reporting the field's line sent an evaluation agent one line off (C2)."""
+    out, _ = validate(WIRED_PAGE, controller_text=ctrl('  @Wire("#detial")\n  A detail;'))
+    # ctrl() puts 3 lines before the body, so the annotation is line 4.
+    assert "Line 4: @Wire A detail names id 'detial'" in out, out
+
+
+def check_a_listen_selector_matching_nothing_fails():
+    """C9: @Listen("onClick = #submitButton") on a page whose button is submitBtn
+    rendered fine and the click did nothing; Layer 7 used to PASS it."""
+    body = '  @Listen("onClick = #submitButton")\n  public void submit() {}'
+    out, code = validate(WIRED_PAGE, controller_text=ctrl(body))
+    assert "Layer 7: Controller Cross-Check... ✗ FAIL" in out, out
+    assert "Line 4: @Listen(\"onClick = #submitButton\") names id 'submitButton'" in out, out
+    assert code == 1, code
+
+
+def check_a_listen_selector_that_matches_passes():
+    body = ('  @Listen("onClick = #detail; onCreate = window")\n  public void a() {}\n'
+            '  @Listen("onClick = .any, a")\n  public void b() {}')
+    out, _ = validate(WIRED_PAGE, controller_text=ctrl(body))
+    assert "Layer 7: Controller Cross-Check... ✓ PASS" in out, out
+
+
+def check_an_include_silences_the_listen_rule():
+    body = '  @Listen("onClick = #elsewhere")\n  public void a() {}'
+    out, _ = validate(INCLUDING_PAGE, controller_text=ctrl(body))
+    assert "Layer 7: Controller Cross-Check... ✓ PASS" in out, out
 
 NESTED_WIRE = """package x;
 import org.zkoss.zk.ui.select.annotation.Wire;
@@ -787,6 +819,10 @@ CHECKS = [
     ("L7: collection field       ", check_a_collection_field_is_skipped),
     ("L7: #id selector honoured  ", check_an_id_selector_is_honoured),
     ("L7: .class selector declined", check_a_class_selector_is_declined),
+    ("L7: missing id -> selector line", check_a_missing_selector_id_reports_the_selector_line),
+    ("L7: @Listen #id matches none", check_a_listen_selector_matching_nothing_fails),
+    ("L7: @Listen that matches    ", check_a_listen_selector_that_matches_passes),
+    ("L7: include silences @Listen", check_an_include_silences_the_listen_rule),
     ("L7: nested class skipped   ", check_a_nested_class_field_is_skipped),
     ("L7: brace in a string      ", check_a_brace_inside_a_string_does_not_hide_a_field),
     ("xsd: ZK 11 component       ", check_a_zk11_component_follows_the_target),
