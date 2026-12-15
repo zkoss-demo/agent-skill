@@ -27,8 +27,9 @@ one, so the layer says nothing about it at all.
 It reports two defects that **nothing else in this workflow can see** — not the other layers, not
 the Step 5 render:
 - a `@Wire` field whose type is a different component than the id it names. This compiles, passes
-  every validation layer, renders correctly, and then throws `ClassCastException` the first time
-  the field is used. An earlier run shipped `@Wire Label` on an `<a>` and only caught it by
+  every validation layer and renders correctly, but ZK's wiring skips a component of the wrong
+  type and leaves the field null, so the first use throws `NullPointerException` (verified on
+  ZK 10.3.0.1-Eval, `Selectors.injectComponent`). An earlier run shipped `@Wire Label` on an `<a>` and only caught it by
   re-reading its own composer.
 - a `@Wire` field naming an id no component in the ZUL declares. The field stays null and the
   first use throws `NullPointerException`.
