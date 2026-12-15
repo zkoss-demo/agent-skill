@@ -427,11 +427,13 @@ def check_layer_7_is_absent_without_the_flag():
 
 
 def check_a_wrong_field_type_is_flagged():
-    """The observed defect: @Wire Label on an <a>. Compiles, validates, renders,
-    then throws ClassCastException at first use."""
+    """The observed defect: @Wire Label on an <a>. Compiles, validates, renders;
+    ZK's wiring skips a component of the wrong type and injects null, so the first
+    use throws NullPointerException, not ClassCastException."""
     out, code = validate(WIRED_PAGE, controller_text=ctrl("  @Wire\n  Label detail;"))
     assert "Layer 7: Controller Cross-Check... ✗ FAIL" in out, out
-    assert "ClassCastException" in out, out
+    assert "NullPointerException" in out, out
+    assert "ClassCastException" not in out, out
     assert "Change the field type to A." in out, out
     assert code == 1, code
 
@@ -501,7 +503,7 @@ def check_an_id_selector_is_honoured():
     out, code = validate(WIRED_PAGE,
                          controller_text=ctrl('  @Wire("#detail")\n  Label renamed;'))
     assert "Layer 7: Controller Cross-Check... ✗ FAIL" in out, out
-    assert "ClassCastException" in out, out
+    assert "NullPointerException" in out, out
 
 
 def check_a_class_selector_is_declined():

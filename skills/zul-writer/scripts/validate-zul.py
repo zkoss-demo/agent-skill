@@ -19,8 +19,9 @@ Validates ZUL files for:
            still throws while the page is being built (a literal selectedIndex
            pointing past the items that exist)
   Layer 7: Controller cross-check (only with --controller) - @Wire fields against
-           the ZUL's ids: a wrong id leaves the field null, a wrong field type
-           throws ClassCastException at first use
+           the ZUL's ids: a wrong id or a wrong field type leaves the field null
+           (ZK skips a component of the wrong type), so its first use throws
+           NullPointerException
            -- plus @command names the ViewModel lacks, and doAfterCompose without super
   Layer 8: Marble utility classes (ZK 11+ only, advisory) - z-* names in sclass
            that the target version's utility-classes.json does not list, so they
@@ -918,8 +919,9 @@ def validate_runtime_semantics(file_path: Path) -> tuple[bool, list[str]]:
 
 # --- Layer 7: controller cross-check --------------------------------------
 # @Wire binds a Java field to a ZUL id. A wrong type compiles, validates, renders
-# fine, and throws ClassCastException only when the field is first used; a wrong id
-# leaves the field null. Neither the validator nor the render can see either one,
+# fine, and leaves the field null: ZK's Selectors.injectComponent skips a matched
+# component that is not an instance of the field type and injects null, so the
+# first use throws NullPointerException. A wrong id leaves the field null too. Neither the validator nor the render can see either one,
 # which is what puts this in reach of a source check and nothing else.
 
 # Families where one element-named class inherits from another, so a field typed as
@@ -1100,8 +1102,8 @@ def validate_controller_wiring(zul_path: Path, controller_path: Path,
                 errors.append(
                     f"Line {line}: @Wire {simple_type} {field_name} is wired to <{zul_tag} "
                     f"id=\"{target_id}\">, which is {article} {expected}. This compiles and renders, "
-                    f"then throws ClassCastException the first time the field is used. Change the "
-                    f"field type to {expected}."
+                    f"but ZK skips a component of the wrong type and leaves the field null, so its "
+                    f"first use throws NullPointerException. Change the field type to {expected}."
                 )
 
         return len(errors) == 0, errors
@@ -2088,8 +2090,8 @@ def main():
         type=Path,
         metavar="PATH",
         help="Path to the Composer or ViewModel for this page. Enables Layer 7, which cross-checks "
-             "@Wire fields against the ZUL's ids: a wrong id leaves the field null, and a wrong "
-             "field type throws ClassCastException at first use. Neither is visible to the other "
+             "@Wire fields against the ZUL's ids: a wrong id or a wrong field type leaves the "
+             "field null, so its first use throws NullPointerException. Neither is visible to the other "
              "layers or to a render."
     )
     parser.add_argument(

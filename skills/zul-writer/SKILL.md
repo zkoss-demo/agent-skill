@@ -393,7 +393,7 @@ model-driven page* in [references/model-driven-pages.md](references/model-driven
    ```
 
    It reports defects that **nothing else in this workflow can see**: a `@Wire` field whose type is
-   a different component than the id it names (`ClassCastException` on first use), one naming an id
+   a different component than the id it names (ZK leaves it null: `NullPointerException` on first use), one naming an id
    no component declares (`NullPointerException`), an `@command('x')` the ViewModel declares no
    command for, and a `doAfterCompose` that never calls `super`. **A silent Layer 7 is not a
    guarantee of correct wiring** — see [references/validation-layers.md](references/validation-layers.md)
