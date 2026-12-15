@@ -2512,6 +2512,12 @@ def capture(url, out_path: Path, args, warnings, controllers, layout, state, pro
                     # page.on("response") handler below, with the real URL and advice.
                     if text.startswith("Failed to load resource:"):
                         return
+                    # ZK 10 and earlier register a window 'unload' listener in zk.wpd, which
+                    # current Chrome reports on every page; ZK 11 replaced it (ZK-6149). It is
+                    # the framework's noise, not the page's, so only that origin is dropped.
+                    if (text.startswith("Permissions policy violation: unload")
+                            and origin.endswith("/js/zk.wpd")):
+                        return
                     console_seen[(msg.type, text)] = None
 
             page.on("console", _on_console)
