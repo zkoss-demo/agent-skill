@@ -156,7 +156,9 @@ def check_an_ordinary_element_still_judges():
 
 
 PASS_THROUGH_PAGE = (
-    '<zk>\n  <include src="inner.zul" type="x"/>\n'
+    # src names the page itself: validate() writes only page.zul, and Layer 9 fails an
+    # include whose target does not exist.
+    '<zk>\n  <include src="page.zul" type="x"/>\n'
     '  <button label="Go">\n    <attribute name="onClick">doIt();</attribute>\n'
     '  </button>\n</zk>\n')
 MISPLACED_ATTRIBUTE_PAGE = '<zk>\n  <charts sclass="x"/>\n</zk>\n'
@@ -785,6 +787,82 @@ def check_explicit_version_wins():
     assert "ZK version:" not in out, out
 
 
+
+# --- debug eval C3, C4, C7, C8 ---------------------------------------------
+
+VM_PAGE = ('<zk>\n  <window viewModel="@id(\'vm\') @init(\'demo.Ctrl\')">\n'
+           '    <label value="@load(vm.custmer.name)"/>\n'
+           '    <label value="@load(vm.customer.name)"/>\n'
+           '    <label value="@load(vm.URL)"/>\n'
+           '    <label value="@load(vm.format(vm.customer))"/>\n'
+           '    <button onClick="@command(\'save\')"/>\n  </window>\n</zk>\n')
+VM_CLASS = ("package demo;\npublic class Ctrl {\n"
+            "  public Customer getCustomer() { return null; }\n"
+            "  public String getURL() { return null; }\n"
+            "  public String format(Object o) { return null; }\n"
+            "  @Command public void save() {}\n}\n")
+
+
+def check_l7_unknown_vm_property_is_advisory():
+    """C3: @load(vm.custmer.name) threw PropertyNotFoundException at render."""
+    out, code = validate(VM_PAGE, controller_text=VM_CLASS)
+    assert "page.zul line 3: vm.custmer" in out, out
+    assert "(advisory)" in out, out
+    # getCustomer, getURL (JavaBeans keeps URL) and the format() call are all known.
+    for known in ("vm.customer ", "vm.URL", "vm.format"):
+        assert known not in out, (known, out)
+    assert code == 0, code
+
+
+def check_l7_vm_paths_skip_another_class_and_lombok():
+    # The controller is not the class viewModel names: nothing to judge.
+    out, _ = validate(VM_PAGE.replace("demo.Ctrl", "demo.Other"), controller_text=VM_CLASS)
+    assert "vm.custmer" not in out, out
+    out, _ = validate(VM_PAGE, controller_text=VM_CLASS.replace("public class", "@Data public class"))
+    assert "vm.custmer" not in out, out
+
+
+def check_l9_include_of_a_missing_page_fails():
+    """C7: include src="order-sumary.zul" while the file is order-summary.zul."""
+    out, code = validate('<zk>\n  <include src="order-sumary.zul"/>\n</zk>\n')
+    assert "Layer 9: Authoring Rules... ✗ FAIL" in out, out
+    assert '<include src="order-sumary.zul">' in out, out
+    assert code == 1, code
+
+
+def check_l9_include_rule_skips_what_it_cannot_resolve():
+    page = ('<zk>\n  <include src="page.zul?x=1"/>\n  <include src="/sales-report?region=X"/>\n'
+            '  <include src="${p}.zul"/>\n  <include src="~./zul/a.zul"/>\n'
+            '  <include src="/abs/nowhere.zul"/>\n</zk>\n')
+    out, _ = validate(page)
+    # page.zul is the file itself; the servlet has no page suffix; EL and ~./ are run-time;
+    # an absolute path with no WEB-INF or webapp folder above has no known root.
+    assert "<include src=" not in out, out
+
+
+def check_l9_model_without_a_model_template_is_advisory():
+    """C4: <template name="modle"> left the listbox on its default renderer."""
+    page = ('<zk>\n  <listbox model="${m}">\n    <template name="modle">\n'
+            '      <listitem label="${each}"/>\n    </template>\n  </listbox>\n</zk>\n')
+    out, _ = validate(page)
+    assert 'no template named "model"' in out, out
+    assert "Layer 9: Authoring Rules... ⚠" in out, out  # advisory, not a failure (D4)
+    for ok in ('<template name="model">', '<template name="model:group">'):
+        out, _ = validate(page.replace('<template name="modle">', ok))
+        assert 'no template named "model"' not in out, (ok, out)
+    out, _ = validate(page.replace('model="${m}"', 'model="@init(vm.m) @template(\'modle\')"'))
+    assert 'no template named "model"' not in out, out
+
+
+def check_l9_flex_child_of_min_parent_is_advisory():
+    """C8: hflex="1" children inside <hbox hflex="min"> could not grow."""
+    page = '<zk>\n  <hbox hflex="min">\n    <textbox hflex="1"/>\n  </hbox>\n</zk>\n'
+    out, code = validate(page)
+    assert '<textbox> hflex="1" inside <hbox hflex="min">' in out, out
+    assert code == 0, code
+    out, _ = validate(page.replace('hflex="min"', 'hflex="1"'))
+    assert 'inside <hbox' not in out, out
+
 CHECKS = [
     ("describe: charts/sclass    ", check_the_charts_sclass_case),
     ("describe: unknown component", check_a_component_that_does_not_exist),
@@ -852,6 +930,12 @@ CHECKS = [
     ("L9: MVC template var       ", check_l9_template_var_in_mvc_is_advisory),
     ("L9: mixed patterns         ", check_l9_mixed_patterns_are_advisory),
     ("L9: style / native table   ", check_l9_style_and_native_table_are_advisory),
+    ("L7: unknown vm property    ", check_l7_unknown_vm_property_is_advisory),
+    ("L7: vm paths skipped       ", check_l7_vm_paths_skip_another_class_and_lombok),
+    ("L9: missing include fails  ", check_l9_include_of_a_missing_page_fails),
+    ("L9: include unresolvable   ", check_l9_include_rule_skips_what_it_cannot_resolve),
+    ("L9: no model template      ", check_l9_model_without_a_model_template_is_advisory),
+    ("L9: flex child of min      ", check_l9_flex_child_of_min_parent_is_advisory),
 ]
 
 

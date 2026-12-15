@@ -1156,6 +1156,13 @@ def _strip_java_comments(source: str) -> str:
     return re.sub(r'//[^\n]*', blank, source)
 
 
+def _decapitalize(name: str) -> str:
+    """java.beans.Introspector.decapitalize: getURL() is property URL, getName() is name."""
+    if len(name) > 1 and name[0].isupper() and name[1].isupper():
+        return name
+    return name[:1].lower() + name[1:]
+
+
 def check_controller_contract(zul_path: Path, controller_path: Path) -> tuple[list[str], list[str]]:
     """
     Layer 7, second half: what the controller must provide for the page to work.
@@ -1171,6 +1178,12 @@ def check_controller_contract(zul_path: Path, controller_path: Path) -> tuple[li
         Composer's own wiring and event listening are what the super call performs,
         so every @Wire field stays null and no @Listen fires.
     Advisory:
+      - vm.xxx in a @load/@bind/@save/@init binding that the ViewModel has no getter,
+        public field or public method for. The binder throws PropertyNotFoundException
+        when it evaluates the binding (debug eval C3). Only the first segment after the
+        ViewModel id is judged, under the same conditions as @command, and not at all when
+        the class uses Lombok or implements Map. Advisory until it has run without false
+        positives for a while (D4).
       - a controller with no event handler at all (no @Command, @GlobalCommand,
         @Listen, onXxx method or addEventListener, and no @bind/@save in the ZUL) --
         SKILL.md Step 4 asks for at least one.
@@ -1215,6 +1228,38 @@ def check_controller_contract(zul_path: Path, controller_path: Path) -> tuple[li
                     f"{zul_path.name} line {line}: @command('{name}') -- {controller_path.name} "
                     f"declares no command named '{name}', so the event runs nothing. Add "
                     f"@Command public void {name}() to the ViewModel, or fix the name in the ZUL.")
+
+    vm_id = re.search(r'viewModel\s*=\s*"[^"]*@id\s*\(\s*\'(\w+)\'', zul_text)
+    # The controller may be the page's Composer while the viewModel is another class.
+    names_this_class = re.search(r'viewModel\s*=\s*"[^"]*\b' + re.escape(controller_path.stem)
+                                 + r'\b', zul_text)
+    judge_paths = (vm_id and names_this_class and view_models == 1 and not own_base
+                   and not re.search(r'@(Data|Getter|Value)\b|\bimplements\s+[^{]*\bMap\b', source))
+    if judge_paths:
+        properties = {_decapitalize(m.group(2)) for m in re.finditer(
+            r'\bpublic\s+[\w<>\[\],.?\s]+?\s+(get|is)([A-Z]\w*)\s*\(\s*\)', source)}
+        fields = set(re.findall(r'\bpublic\s+(?!class\b)[\w<>\[\],.?\s]+?\s+([A-Za-z_]\w*)\s*[;=]', source))
+        reference = re.compile(r'(?<![\w.])' + vm_id.group(1) + r'\.([A-Za-z_]\w*)(\s*\()?')
+        for attr in re.finditer(r'\s[\w:.-]+\s*=\s*"([^"]*)"', zul_text):
+            value = attr.group(1)
+            if not re.search(r'@\s*(load|bind|save|init)\s*\(', value):
+                continue
+            value = re.sub(r"'[^']*'", lambda m: ' ' * len(m.group(0)), value)
+            line = zul_text.count('\n', 0, attr.start(1)) + 1
+            for ref in reference.finditer(value):
+                name, call = ref.group(1), ref.group(2)
+                known = declared if call else properties | fields
+                if name in known:
+                    continue
+                if call:
+                    missing = f"no public method {name}()"
+                else:
+                    cap = name[:1].upper() + name[1:]
+                    missing = f"no getter get{cap}() / is{cap}() and no public field {name}"
+                advisories.append(
+                    f"{zul_path.name} line {line}: {vm_id.group(1)}.{name} -- {controller_path.name} "
+                    f"has {missing}, so the binding throws PropertyNotFoundException. Fix the name "
+                    f"in the ZUL, or add the getter to the ViewModel.")
 
     override = re.search(r'\bvoid\s+doAfterCompose\s*\(', source)
     if override and not own_base and 'super.doAfterCompose' not in source:
@@ -1589,6 +1634,11 @@ LITERAL_ROW_PATHS = {"listbox": [("listitem",)], "grid": [("rows", "row")],
                      "tree": [("treechildren", "treeitem")]}
 NATIVE_REPLACEMENTS = {"table": "<grid> or <listbox>", "select": "<combobox>, <listbox mold=\"select\"> or <selectbox>"}
 CONDITIONAL_ATTRS = ("if", "unless", "forEach")
+# <include src> is judged only when it names a page file by a literal path: anything with an
+# EL, a binding, a ~ prefix, a scheme or a locale wildcard is resolved at run time, and a
+# path without a page extension may be a servlet (zkbooks: src="/sales-report?region=X").
+INCLUDE_PAGE_SUFFIXES = (".zul", ".zhtml", ".html", ".htm", ".jsp", ".xhtml")
+INCLUDE_DYNAMIC = re.compile(r'\$\{|@|~|://|\*')
 
 
 def _split_tag(tag: str) -> tuple[str, str]:
@@ -1609,6 +1659,34 @@ def _is_mvvm_scope(attrs: dict) -> bool:
     return "viewModel" in attrs or "BindComposer" in apply or bool(DYNAMIC_CLASS_VALUE.search(apply))
 
 
+def _web_root(file_path: Path) -> Path | None:
+    """The directory an absolute include path is resolved against: the nearest ancestor
+    that holds WEB-INF or is a Maven/Gradle `webapp` folder. None when neither exists,
+    because then the file's place in the application is unknown."""
+    for parent in file_path.resolve().parents:
+        if (parent / "WEB-INF").is_dir() or parent.name == "webapp":
+            return parent
+    return None
+
+
+def _missing_include_target(file_path: Path, src: str) -> Path | None:
+    """The file an <include src> names when it can be resolved and does not exist."""
+    src = src.strip()
+    if not src or INCLUDE_DYNAMIC.search(src):
+        return None
+    path = src.split('?', 1)[0].split('#', 1)[0]
+    if not path.lower().endswith(INCLUDE_PAGE_SUFFIXES):
+        return None
+    if path.startswith('/'):
+        root = _web_root(file_path)
+        if root is None:
+            return None
+        target = root / path.lstrip('/')
+    else:
+        target = file_path.resolve().parent / path
+    return None if target.exists() else target
+
+
 def check_authoring_rules(file_path: Path) -> tuple[list[str], list[str]]:
     """
     Layer 9: rules about how the page is written that the markup alone decides.
@@ -1621,6 +1699,8 @@ def check_authoring_rules(file_path: Path) -> tuple[list[str], list[str]]:
       - literal rows beside a `model` on listbox/grid/tree: setting the model discards
         them, so they are markup that displays nothing. MVC's setModel() lives in Java
         and is invisible here; preview-zul.py's literal-rows-discarded covers that (D18)
+      - <include src="..."> naming a page file that does not exist: the include shows an
+        error instead of the page (debug eval C7)
     Advisories are conventions or cases a parent page can legitimately change:
       - a binding with no viewModel above it (evaluates to nothing, silently -- unless
         the file is <include>d into a page that has one)
@@ -1628,6 +1708,11 @@ def check_authoring_rules(file_path: Path) -> tuple[list[str], list[str]]:
       - <?style ?>, more than one <style> element
       - <n:table>/<n:select> where a ZK component exists
       - <template var="..."> outside MVVM, where var is ignored and the variable is `each`
+      - a component with a model and templates, none named `model` (or model:*) and no
+        @template(...) choosing one: the default renderer prints toString (debug eval C4).
+        Java may set a renderer of its own, so this stays advisory
+      - hflex="<n>" on a child of hflex="min": the parent sizes to its children's own
+        widths, so the child gets no room to grow (debug eval C8, measured 633px of 834px)
     """
     errors: list[str] = []
     advisories: list[str] = []
@@ -1698,6 +1783,36 @@ def check_authoring_rules(file_path: Path) -> tuple[list[str], list[str]]:
                             f'{len(level)} literal <{path[-1]}> -- setting a model discards them, so '
                             f'they never display. Delete the literal rows; render the items with a '
                             f'<template name="model"> instead.')
+            # R9: include of a page file that does not exist
+            if tag == "include":
+                missing = _missing_include_target(file_path, attrs.get("src") or "")
+                if missing is not None:
+                    errors.append(
+                        f'{where(elem)}<include src="{attrs["src"]}">: {missing} does not exist, so '
+                        f'the include shows an error instead of the page. Fix the path (relative to '
+                        f'this file, or to the web root when it starts with /).')
+            # R10: templates beside a model, none of which the model will use
+            model_attr = attrs.get("model", "")
+            if model_attr.strip() and "@template" not in model_attr.replace(" ", ""):
+                names = [_local_attrs(c).get("name", "") for c in elem
+                         if isinstance(c.tag, str) and _split_tag(c.tag)[1] == "template"]
+                if names and not any(n == "model" or n.startswith("model:") for n in names):
+                    advisories.append(
+                        f'{where(elem)}{locate(tag, attrs)} has a model and <template name='
+                        f'"{names[0]}">, but no template named "model": the default renderer prints '
+                        f'each item\'s toString(). Rename it to name="model", or pick it with '
+                        f'@template(\'{names[0]}\') in the model binding.')
+            # R11: a flexible child inside a parent that sizes to its children
+            parent = elem.getparent() if hasattr(elem, "getparent") else None
+            child_flex = (attrs.get("hflex") or "").strip()
+            if (parent is not None and isinstance(parent.tag, str)
+                    and (_local_attrs(parent).get("hflex") or "").strip() == "min"
+                    and re.fullmatch(r'[1-9]\d*|true', child_flex)):
+                advisories.append(
+                    f'{where(elem)}{locate(tag, attrs)} hflex="{child_flex}" inside '
+                    f'<{_split_tag(parent.tag)[1]} hflex="min">: the parent sizes to its children\'s '
+                    f'own widths, so this child gets no room to grow. Give the parent a width or '
+                    f'hflex="1", or give the child a fixed width.')
             # R6: template var outside MVVM
             if tag == "template" and attrs.get("var") and not mvvm and not in_template:
                 template_vars.append(

@@ -32,7 +32,10 @@ the Step 5 render:
   ZK 10.3.0.1-Eval, `Selectors.injectComponent`). An earlier run shipped `@Wire Label` on an `<a>` and only caught it by
   re-reading its own composer.
 - a `@Wire` field naming an id no component in the ZUL declares. The field stays null and the
-  first use throws `NullPointerException`.
+  first use throws `NullPointerException`. The line reported is the selector's, which is what has
+  to change.
+- a `@Listen("onClick = #id")` whose `#id` no component declares. The handler is never registered:
+  the page renders and the event does nothing.
 - an `@command('x')` in the ZUL that the ViewModel declares no command for — neither a method
   named `x` nor `@Command("x")`. The event runs nothing. Silent when the class has a
   `@DefaultCommand`, extends a class of its own (the command may live there), or the page has more
@@ -43,6 +46,11 @@ the Step 5 render:
 
 It also advises when the controller handles no event at all — no `@Command`, `@Listen`, `onXxx`
 method or `addEventListener`, and no `@bind`/`@save` in the ZUL — since Step 4 asks for at least one.
+It also advises on `vm.xxx` in a `@load`/`@bind`/`@save`/`@init` binding when the ViewModel has no
+getter, public field or (for `vm.xxx(...)`) public method by that name: the binder throws
+`PropertyNotFoundException`. Only the first segment is judged, only when `--controller` is the class
+the page's single `viewModel` names, and not when the class extends one of its own, uses Lombok or
+implements `Map`.
 
 Layer 7 stays silent wherever it cannot be certain — component families where one class inherits
 from another (`Textbox`/`Combobox`, `Checkbox`/`Radio`, `Box`/`Hbox`, `Row`/`Group`,
@@ -59,6 +67,9 @@ Rules that used to be prose in SKILL.md and that the markup alone decides. Every
 | `z-icon-*` in a `<label>`'s `sclass` | fail | `.z-label`'s font-family outranks the icon font: the glyph draws as an empty box (*Icons* in [ui-to-component-mapping.md](ui-to-component-mapping.md)) |
 | the same `id` twice in one ID space | fail | `UiException: Not unique in ID space` while the page is composed. `<window>` and `<idspace>` open a new space; ids under `if`/`unless`/`forEach` or inside a `<template>` are not judged |
 | literal `<listitem>`/`<row>`/`<treeitem>` beside a `model` on listbox/grid/tree | fail | setting the model discards them, so they never display. MVC's `setModel()` is in Java, out of sight here — the preview's `literal-rows-discarded` covers that case |
+| `<include src>` naming a page file (`.zul`, `.html`, `.jsp`, …) that does not exist | fail | the include shows an error instead of the page. A relative path resolves against the file, a `/` path against the folder holding `WEB-INF` (or named `webapp`); EL, bindings, `~` prefixes, URLs and paths without a page suffix (servlets) are not judged |
+| a component with a `model` and `<template>` children, none named `model` or `model:*`, and no `@template(...)` | advisory | the default renderer looks only for `model`, so each item prints its `toString()`. Advisory because Java may set a renderer of its own |
+| `hflex="<n>"` on a child of a `hflex="min"` parent | advisory | the parent sizes to its children's own widths, so the child gets no room to grow |
 | a binding (`@load`, `@bind`, `@command`, …) with no `viewModel` above it | advisory | evaluates to nothing, silently. Not judged in a file that declares no controller at all (an included part), nor inside a `<template>`, whose scope is where it is applied |
 | `viewModel` and a non-binder `apply` composer on one page | advisory | two patterns: no single answer to where a value comes from |
 | `<template var="…">` outside a `viewModel` | advisory | without a binder `var` is ignored; the variable is always `each` |
