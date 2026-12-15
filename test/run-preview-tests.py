@@ -1157,6 +1157,121 @@ def check_a28_a_long_classpath_travels_in_a_file():
     return fails
 
 
+def listener_lines(stdout, marker):
+    """The LISTENERS block's entries of one kind: `!` problems, `?` undetermined, `-` rows."""
+    lines, inside = [], False
+    for line in stdout.splitlines():
+        if line.startswith("LISTENERS: "):
+            inside = True
+            continue
+        if inside and not line.startswith("  "):
+            break
+        if inside and line.startswith(f"  {marker} "):
+            lines.append(line[4:])
+    return lines
+
+
+def check_a29_listeners_mvc():
+    """A29: --listeners wires a @Listen to its handler and puts what can never run first.
+
+    #ghost is a @Listen selector the page does not have and missingTarget a forward target
+    that does not exist; both are the launcher's own warnings. #save is the control: wired,
+    with the line found from its id, because ZK records no line for an MVC start tag."""
+    code, out, _, _ = render(FIXTURES / "listeners-mvc.zul", "--listeners")
+    fails = []
+    if code != 0:
+        return [f"listeners-mvc: expected exit 0 (a listener problem is not a render failure), "
+                f"got {code}\n{out}"]
+    problems, rows = listener_lines(out, "!"), listener_lines(out, "-")
+    if not any("#ghost" in p and "never runs" in p for p in problems):
+        fails.append(f"listeners-mvc: no problem names the @Listen(\"#ghost\") that matches "
+                     f"nothing; problems: {problems}")
+    if not any("missingTarget" in p for p in problems):
+        fails.append(f"listeners-mvc: no problem names the missing forward target; "
+                     f"problems: {problems}")
+    if not any(r.startswith("button#save line 9 ") and "ListenersComposer#save" in r
+               for r in rows):
+        fails.append(f"listeners-mvc: #save is not listed as wired, with line 9; rows: {rows}")
+    if not any("zscript (line 11)" in r for r in rows):
+        fails.append(f"listeners-mvc: the zscript onClick is missing; rows: {rows}")
+    return fails
+
+
+def check_a29b_listeners_mvvm():
+    """A29b: a @command with no ViewModel method is a problem, and placeholder rows collapse.
+
+    'sav' is not a method of ListenersViewModel; the launcher lists it without a handler and
+    without a warning, so the problem line is this script's own judgement. The template's
+    button is rendered once per placeholder row (three, isolated) and must be one row."""
+    code, out, _, _ = render(FIXTURES / "listeners-mvvm.zul", "--listeners")
+    fails = []
+    if code != 0:
+        return [f"listeners-mvvm: expected exit 0, got {code}\n{out}"]
+    problems, rows = listener_lines(out, "!"), listener_lines(out, "-")
+    if not any("@command('sav')" in p and "line 11" in p for p in problems):
+        fails.append(f"listeners-mvvm: no problem for @command('sav') at line 11; "
+                     f"problems: {problems}")
+    if any("'save'" in p or "'pick'" in p for p in problems):
+        fails.append(f"listeners-mvvm: a wired command was reported as a problem: {problems}")
+    picks = [r for r in rows if "@command('pick')" in r]
+    if len(picks) != 1 or "×3" not in picks[0]:
+        fails.append(f"listeners-mvvm: the template's button should be one row marked ×3; "
+                     f"got {picks}")
+    return fails
+
+
+def check_a29c_listeners_is_additive():
+    """A29c: without --listeners nothing changes; with it, only the LISTENERS block is added,
+    and the JSON report carries it (null when the flag was not passed)."""
+    import json
+    fails = []
+    fixture = str(FIXTURES / "listeners-mvc.zul")
+    with tempfile.TemporaryDirectory() as tmp:
+        png, report = Path(tmp) / "out.png", Path(tmp) / "r.json"
+        _, plain, _ = cli("--launcher-jar", JAR, "--out", str(png),
+                          "--report", f"json:{report}", fixture)
+        plain_report = json.loads(report.read_text())
+        _, out, _ = cli("--launcher-jar", JAR, "--out", str(png), "--listeners",
+                        "--report", f"json:{report}", fixture)
+        listed_report = json.loads(report.read_text())
+    if "LISTENERS" in blocks(plain):
+        fails.append("a run without --listeners printed a LISTENERS block")
+    if without_block(out, "LISTENERS").strip() != plain.strip():
+        fails.append("--listeners changed stdout beyond adding the LISTENERS block")
+    if plain_report.get("listeners") is not None:
+        fails.append(f"report.listeners should be null without the flag, got "
+                     f"{plain_report.get('listeners')!r}")
+    listed = listed_report.get("listeners") or {}
+    if len(listed.get("problems") or []) != 2 or not listed.get("listing"):
+        fails.append(f"report.listeners should carry the 2 problems and the launcher's listing; "
+                     f"got keys {sorted(listed)}")
+    return fails
+
+
+def check_a29d_listeners_says_why_it_did_not_list():
+    """A29d: when there is nothing to ask, the block says so instead of going silent.
+
+    A launcher this script cannot name (the A23 jar: same entries, different bytes) may
+    predate the endpoint, so it is not asked; and an error page has no listeners to list."""
+    fails = []
+    with tempfile.TemporaryDirectory() as tmp:
+        altered = Path(tmp) / "zk-preview-launcher.jar"
+        altered.write_bytes(Path(JAR).read_bytes())
+        with zipfile.ZipFile(altered, "a") as z:
+            z.comment = b"contract-test: same entries, different bytes"
+        code, out, _, _ = render(FIXTURES / "listeners-mvc.zul", "--listeners", jar=str(altered))
+    listing = value(out, "LISTENERS") or ""
+    if code != 0 or not listing.startswith("skipped") or "launcher" not in listing:
+        fails.append(f"unidentified launcher: expected exit 0 and 'LISTENERS: skipped — "
+                     f"launcher ...', got {code} / {listing!r}")
+    code, out, _, _ = render(FIXTURES / "render-error.zul", "--listeners")
+    listing = value(out, "LISTENERS") or ""
+    if code != 1 or "did not render" not in listing:
+        fails.append(f"render error: expected exit 1 and 'LISTENERS: skipped — the page did "
+                     f"not render', got {code} / {listing!r}")
+    return fails
+
+
 CHECKS = [
     ("usage/no-args        ", check_usage_no_args),
     ("skip/missing-jar     ", check_skip_missing_jar),
@@ -1196,6 +1311,10 @@ CHECKS = [
     ("A26c no-DOM state    ", check_a26c_state_lists_components_with_no_dom),
     ("A27 hidden at paint  ", check_a27_hidden_at_first_paint_is_listed),
     ("A28 classpath file   ", check_a28_a_long_classpath_travels_in_a_file),
+    ("A29 listeners MVC    ", check_a29_listeners_mvc),
+    ("A29b listeners MVVM  ", check_a29b_listeners_mvvm),
+    ("A29c listeners additive", check_a29c_listeners_is_additive),
+    ("A29d listeners skipped", check_a29d_listeners_says_why_it_did_not_list),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

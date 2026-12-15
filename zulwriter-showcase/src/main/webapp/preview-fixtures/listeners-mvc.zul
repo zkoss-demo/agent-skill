@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The listeners fixture, MVC half. One listener of each kind a reader must be able to
+  trust or distrust: a wired @Listen (#save), a @Listen whose selector matches nothing
+  (#ghost, in the composer), a forward to a component that does not exist, and a zscript.
+-->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <window id="win" apply="zwriter.previewfixtures.ListenersComposer">
+        <button id="save" label="Save"/>
+        <button label="Lost" forward="onClick=missingTarget.onLost"/>
+        <button label="Script" onClick='self.setLabel("clicked")'/>
+    </window>
+</zk>

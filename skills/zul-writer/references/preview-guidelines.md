@@ -578,6 +578,47 @@ not yet know what to probe, then grep the file. It is a file rather than a block
 measured, a typical generated page is ~24 KB of DOM but a 200-row grid is **231 KB**, and data
 tables are exactly what this skill generates.
 
+## Event listeners (`--listeners`)
+
+Layer 7 reads the controller and the ZUL as text. `--listeners` asks the rendered page instead:
+after the screenshot, the launcher renders the page again in the same mode and lists every
+listener on the component tree it built, so templates, includes and `if`/`forEach` are already
+expanded, and `@Listen` selectors are matched by ZK's own selector engine. Composer and ViewModel
+classes are read as class files, never run, unless `--run-controllers` is also passed (then they
+run a second time, for the listing). Needs launcher 2.0.0 or later.
+
+Reach for it after writing a controller, to prove each button, input and menu item reaches a
+handler. A clean `LISTENERS:` header with `0 problems` is that proof; Layer 7 staying quiet is not.
+
+```
+LISTENERS: 5 listeners on 5 components, 1 problem, 0 undetermined
+  ! @command('sav') on button /div[0]/button[1] line 11 has no @Command method in the ViewModel, so onClick does nothing
+  - button /div[0]/button[0] line 10 | onClick: @command('save') → zwriter.previewfixtures.ListenersViewModel#save (line 21)
+  - button /div[0]/listbox[2]/listitem[0]/listcell[0]/button[0] line 16 | onClick: @command('pick') → …#pick (line 25)  (×3, same listener on 3 components)
+```
+
+| Line | Meaning | What to do |
+|---|---|---|
+| `! @Listen("…") matches no component` | the handler is never registered | fix the selector or the id |
+| `! forward target "…" does not exist` | the forwarded event goes nowhere | fix the target id |
+| `! @command('…') … has no @Command method` | clicking does nothing | add the method or fix the name |
+| `? <reason>: …` | the launcher could not look (a class not on the classpath, a computed `@command(vm.x)` name, a composer calling `addEventListener`) | not a defect by itself; compile first, or check that handler by hand |
+| `- <component> \| <event>: <listener> → <handler>` | one wired listener | nothing |
+
+- **Component names.** `tag#id` when the component has an id, otherwise its tree path (0-based
+  index among all component children, from the page root).
+- **Line numbers.** ZK records a start tag's line only next to a binding annotation, so the line
+  comes from the launcher on an MVVM component, and from the `.zul` text when the component's id
+  occurs exactly once. An id-less MVC component gets no line: a tree path cannot be mapped back to
+  the source once `forEach`, templates or includes have reshaped the tree. The handler's line is
+  the first line of the method's code.
+- **`×N` rows.** Rows that differ only in tree-path indices collapse into one. Under isolation a
+  model-bound grid or listbox renders three placeholder rows, so a template's button appears once
+  with `×3`; two real sibling components with the same listener collapse the same way.
+- **Skipped.** `LISTENERS: skipped — <why>` when the page did not render (exit 1) or the launcher
+  cannot be shown to be 2.0.0 or later (an unpinned `--launcher-jar`). The exit code never depends
+  on this block.
+
 ## The JSON report (`--report json`)
 
 `--report json` writes the whole run as one JSON object beside the PNG — the screenshot's path with
@@ -616,6 +657,11 @@ and it is always the last line printed.
                            "rect": {"x": 25, "y": 20, "w": 8, "h": 18},
                            "styles": {"fontFamily": "…", "display": "…"},
                            "before": {"content": "\uf0f3", "fontFamily": "…"}}]}],
+  "listeners": {"components": 5, "listeners": 5,                      // null unless --listeners was passed;
+                "problems": [{"kind": "commandHasNoHandler", "count": 1, "message": "…"}],   // {"skipped": "…"} when it could not list
+                "undetermined": [], "rows": [{"component": "button#save", "line": 9, "event": "onClick",
+                                              "listener": {…}, "count": 1, "treePaths": ["/window[0]/button[0]"], "text": "…"}],
+                "controllers": "skipped", "listing": {…}},                // listing: the launcher's JSON, verbatim
   "domDump": "/abs/page.dom.html",                                    // null unless --dump-dom was passed
   "warnings": ["console error: boom"],                                // the WARNINGS: entries, verbatim
   "error": null                                                       // see the table below

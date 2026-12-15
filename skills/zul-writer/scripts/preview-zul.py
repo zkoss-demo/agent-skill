@@ -54,6 +54,11 @@ OPTIONS worth knowing, and when to reach for one
                    instead of costing another one.
   --dump-dom       write the whole post-mount DOM beside the PNG (its path with a
                    .dom.html suffix), for when you do not yet know what to --probe
+  --listeners      every event listener on the rendered page and the handler it reaches,
+                   problems first: a @Listen selector that matches nothing, a forward
+                   to a missing target, a @command with no ViewModel method. Reach for
+                   it after writing a controller, to prove every button is wired.
+                   Adds a LISTENERS: block; the exit code never changes.
   --report json[:<path>]
                    also write this whole run as one JSON object, for a caller that parses
                    rather than reads (default path: the PNG's, with a .json suffix). The
@@ -87,6 +92,13 @@ every groupbox, nav, detail and tree branch that can collapse, with the state it
 shipped in, because whether a collapsed component is correct lives in the mockup and not
 in the page. Compare the list against the design; a mismatch is a one-attribute fix
 (`open`). Omitted when the page has nothing collapsible.
+
+LISTENERS: (only with --listeners) lists one row per component and event, `! ` lines
+first for listeners that can never run, `? ` lines where the launcher could not look (a
+class not on the classpath, a computed @command name). A line number appears when ZK
+recorded one or the component's id occurs once in the .zul. Rows that differ only in
+their position collapse into one with a count -- under isolation a model-bound grid
+renders three placeholder rows, so its template's listeners would otherwise repeat.
 
 PROBE: and DOM: are the rendered DOM, and they exist because the served response is not
 it: ZK sends a `zkmx([...])` bootstrap that restates the .zul, and the client engine builds
@@ -163,6 +175,7 @@ import tempfile
 import threading
 import time
 import traceback
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ElementTree
@@ -264,6 +277,8 @@ LAUNCHER_URL = (
 # inline --classpath that every launcher release understands.
 CLASSPATH_FILE_THRESHOLD = 8000
 CLASSPATH_FILE_SINCE = (1, 0, 8)
+# `GET /<path>.zul?listeners=json` (--listeners) first shipped in launcher 2.0.0.
+LISTENERS_SINCE = (2, 0, 0)
 
 # ZK CE coordinates for the fallback used when the .zul belongs to no project we
 # can resolve. Renders against stock ZK, which is right for a standalone page and
@@ -1163,9 +1178,14 @@ def supports_classpath_file(version: str) -> bool:
     """True only for a launcher version this script can name and that is 1.0.8 or later.
     An unidentified build (a hand-picked jar whose digest is not the pin) gets the inline
     form: an option the launcher does not know stops it before it serves anything."""
+    return launcher_at_least(version, CLASSPATH_FILE_SINCE)
+
+
+def launcher_at_least(version: str, since) -> bool:
+    """False for an unidentified build: its version is a digest, not a number."""
     if not re.fullmatch(r"\d+(\.\d+)*", version):
         return False
-    return tuple(int(part) for part in version.split(".")) >= CLASSPATH_FILE_SINCE
+    return tuple(int(part) for part in version.split(".")) >= since
 
 
 class Launcher:
@@ -2841,6 +2861,182 @@ def emit_layout(layout):
         print(f"  ... and {total - len(shown)} more")
 
 
+# --- The listener listing (--listeners) ----------------------------------
+# The launcher answers "what runs when this component fires an event?" from the same kind of
+# render the screenshot came from (see its README, "Listener listing"). This section only
+# fetches that JSON and turns it into the LISTENERS: block; it adds one judgement of its own,
+# the command with no handler, because the launcher leaves that to the reader by design.
+
+LISTENERS_PRINT_CAP = 40    # listener rows; problems and undetermined entries are never capped
+COMMAND_SOURCES = {"command": "@command", "global-command": "@global-command"}
+
+
+def fetch_listeners(port, request_path, timeout):
+    """(listing, None) or (None, why). A second request to the running launcher, which renders
+    the page again in the same mode, so --run-controllers runs the controllers a second time.
+    No proxy: the launcher only listens on 127.0.0.1, and an HTTP_PROXY in the environment
+    would otherwise receive the request."""
+    url = f"http://127.0.0.1:{port}{request_path}?listeners=json"
+    debug("GET", url)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(url, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8")), None
+    except urllib.error.HTTPError as failure:
+        return None, f"the launcher answered HTTP {failure.code}"
+    except (OSError, ValueError) as failure:
+        return None, f"{type(failure).__name__}: {failure}"
+
+
+def _unique_id_lines(zul: Path):
+    """id -> line, for every id declared exactly once in the .zul text. The launcher gives a
+    component's line only next to a binding annotation (a ZK limit), so an MVC page would have
+    no line at all. An id declared twice (two ID spaces) or not at all (it came from an include)
+    gets no line rather than a guess; so does every id-less component, because a tree path cannot
+    be mapped back to the source once forEach, if, templates and includes have reshaped it."""
+    try:
+        text = zul.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    seen = collections.defaultdict(list)
+    for match in re.finditer(r"""(?<![\w:.-])id\s*=\s*(["'])([^"'$@{}]+)\1""", text):
+        seen[match.group(2)].append(text.count("\n", 0, match.start()) + 1)
+    return {ident: lines[0] for ident, lines in seen.items() if len(lines) == 1}
+
+
+def _listener_text(listener, undetermined=False):
+    source, detail = listener.get("source"), listener.get("detail") or ""
+    if source == "zscript":
+        where = f" (line {listener['line']})" if listener.get("line") else ""
+        return f"zscript{where}: {_one_line(detail, 80)}"
+    if source == "client":
+        return f"client script: {_one_line(detail, 80)}"
+    if source == "forward":
+        return f"forward to {listener.get('target') or detail}"
+    if source == "code":
+        return f"listener added in code by {detail}"
+    if source == "listen":
+        label = f'@Listen("{detail}")'
+    elif source in COMMAND_SOURCES:
+        label = f"{COMMAND_SOURCES[source]}('{detail}')"
+    else:
+        label = source or "listener"
+    handler = listener.get("handler")
+    if not handler:
+        # Under an undetermined entry the launcher did not look, which is not "none found".
+        return f"{label} → not determined" if undetermined else f"{label} → no handler"
+    line = f" (line {listener['handlerLine']})" if listener.get("handlerLine") else ""
+    return f"{label} → {handler}{line}"
+
+
+def summarize_listeners(listing, zul: Path):
+    """The listing as rows and problems. Rows that differ only in the indices of their tree
+    path collapse into one with a count: under isolation a model-bound grid renders three
+    placeholder rows, so a template's button would otherwise be listed -- and, if broken,
+    reported -- three times."""
+    components = listing.get("components") or []
+    undetermined = listing.get("undetermined") or []
+    id_lines = _unique_id_lines(zul)
+    by_path = {c.get("treePath"): c for c in components}
+
+    def locate(component):
+        if component.get("id"):
+            name = f"{component.get('tag')}#{component['id']}"
+        else:
+            name = f"{component.get('tag')} {component.get('treePath')}"
+        line = component.get("line") or id_lines.get(component.get("id"))
+        return name, line
+
+    def located(component):
+        name, line = locate(component)
+        return f"{name} line {line}" if line else name
+
+    # An undetermined entry means the launcher could not look, so a missing handler under it
+    # is not evidence of anything. No `on` = page-wide.
+    blocked = [u.get("on") for u in undetermined]
+
+    def covered(tree_path):
+        return any(on is None or tree_path == on or tree_path.startswith(on + "/")
+                   for on in blocked)
+
+    groups = collections.OrderedDict()
+    for component in components:
+        tree_path = component.get("treePath") or ""
+        for listener in component.get("listeners") or []:
+            key = (component.get("tag"), component.get("id"), component.get("line"),
+                   re.sub(r"\[\d+\]", "[]", tree_path), json.dumps(listener, sort_keys=True))
+            groups.setdefault(key, []).append(component)
+
+    rows, problems = [], []
+    for key, members in groups.items():
+        first, listener = members[0], json.loads(key[-1])
+        name, line = locate(first)
+        unknown = covered(first.get("treePath") or "")
+        rows.append({"component": name, "line": line, "event": listener.get("event"),
+                     "listener": listener, "count": len(members),
+                     "treePaths": [m.get("treePath") for m in members],
+                     "text": f"{located(first)} | {listener.get('event')}: "
+                             f"{_listener_text(listener, unknown)}"})
+        source = listener.get("source")
+        if source in COMMAND_SOURCES and not listener.get("handler") and not unknown:
+            annotation = "@GlobalCommand" if source == "global-command" else "@Command"
+            problems.append({
+                "kind": "commandHasNoHandler", "count": len(members),
+                "message": f"{COMMAND_SOURCES[source]}('{listener.get('detail')}') on "
+                           f"{located(first)} has no {annotation} method in the ViewModel, so "
+                           f"{listener.get('event')} does nothing"})
+
+    for warning in listing.get("warnings") or []:
+        kind, detail, subject = (warning.get("kind"), warning.get("detail"),
+                                 warning.get("subject"))
+        if kind == "listenSelectorMatchesNothing":
+            message = f'@Listen("{detail}") matches no component, so {subject} never runs'
+        elif kind == "forwardTargetNotFound":
+            on = located(by_path[subject]) if subject in by_path else subject
+            message = f'forward target "{detail}" does not exist (declared on {on})'
+        else:
+            message = f"{kind}: {detail} ({subject})"
+        problems.append({"kind": kind, "count": 1, "message": message})
+
+    return {"controllers": listing.get("controllers"),
+            "components": len(components),
+            "listeners": sum(row["count"] for row in rows),
+            "problems": problems,
+            "undetermined": [
+                {**u, "text": f"{u.get('reason')}: {u.get('detail')} — on "
+                              f"{located(by_path[u['on']]) if u.get('on') in by_path else (u.get('on') or 'the whole page')}"}
+                for u in undetermined],
+            "rows": rows}
+
+
+def emit_listeners(listeners):
+    """Omitted when --listeners was not passed. Otherwise always printed, even with nothing to
+    list: "0 listeners" answers the question, silence does not."""
+    if not listeners:
+        return
+    if listeners.get("skipped"):
+        emit("LISTENERS", f"skipped — {listeners['skipped']}")
+        return
+    problems, undetermined, rows = (listeners["problems"], listeners["undetermined"],
+                                    listeners["rows"])
+    def count(n, noun):
+        return f"{n} {noun}{'' if n == 1 else 's'}"
+    emit("LISTENERS", f"{count(listeners['listeners'], 'listener')} on "
+                      f"{count(listeners['components'], 'component')}, "
+                      f"{count(len(problems), 'problem')}, {len(undetermined)} undetermined")
+    for problem in problems:
+        times = f"  (×{problem['count']})" if problem["count"] > 1 else ""
+        print(f"  ! {problem['message']}{times}")
+    for entry in undetermined:
+        print(f"  ? {entry['text']}")
+    for row in rows[:LISTENERS_PRINT_CAP]:
+        times = (f"  (×{row['count']}, same listener on {row['count']} components)"
+                 if row["count"] > 1 else "")
+        print(f"  - {row['text']}{times}")
+    if len(rows) > LISTENERS_PRINT_CAP:
+        print(f"  ... and {len(rows) - LISTENERS_PRINT_CAP} more")
+
+
 # --- The JSON report -----------------------------------------------------
 # Everything below serializes state the pipeline already holds; it measures nothing of its
 # own, so the text block and the JSON cannot disagree about a run.
@@ -2871,7 +3067,7 @@ def report_skeleton():
     than the work, and `warnings` is always an array."""
     return {"status": None, "exitCode": None, "zul": None, "screenshot": None, "size": None,
             "docroot": None, "classpath": None, "zk": None, "launcher": None,
-            "controllers": None, "layout": None, "state": None, "hidden": None, "probe": None, "domDump": None,
+            "controllers": None, "layout": None, "state": None, "hidden": None, "probe": None, "listeners": None, "domDump": None,
             "warnings": [], "error": None}
 
 
@@ -2892,7 +3088,7 @@ def write_report(obj):
 
 
 def report_for_run(exit_code, args, target: "Target", launcher, warnings, controllers,
-                   layout, state, details, probes, dom):
+                   layout, state, details, probes, dom, listeners):
     """Exits 0, 1 and 4 — every one of them a render that reached the browser. Built from the
     same objects report_success/report_render_error print from, so text and JSON cannot drift.
     Called from main() and not from those two, because exit 4 is only known after the LAYOUT
@@ -2942,6 +3138,9 @@ def report_for_run(exit_code, args, target: "Target", launcher, warnings, contro
         # Same null/empty distinction as `state`.
         hidden=((state.get("hidden") or {"total": 0, "items": []}) if state else None),
         probe=list(probes) if args.probe else None,
+        # Null without --listeners; {"skipped": why} when it was asked and could not be
+        # answered; otherwise every row, uncapped, plus the launcher's own listing verbatim.
+        listeners=(listeners or None) if args.listeners else None,
         domDump=dom.get("path"),
         warnings=list(warnings),
     )
@@ -3035,6 +3234,13 @@ def parse_args(argv):
                              "for when you do not yet know what to --probe; a data-heavy page "
                              "can run to hundreds of KB, which is why it is a file. Takes no "
                              "value -- use --out to place it.")
+    parser.add_argument("--listeners", action="store_true",
+                        help="also list every event listener on the rendered page and what "
+                             "handles it (@Listen, @command, forward, zscript, ...), with the "
+                             "ones that can never run first: a @Listen selector matching "
+                             "nothing, a forward to a missing target, a @command with no "
+                             "method. Use it after writing a controller. Adds a LISTENERS: "
+                             "block and nothing else; needs launcher 2.0.0 or later.")
     parser.add_argument("--report", type=_report_spec, metavar="json[:<path>]",
                         help="also write the whole result as one JSON object, for a caller "
                              "that parses rather than reads (default path: the PNG's, with a "
@@ -3111,14 +3317,33 @@ def resolve_request(zul: Path, args, resolved):
 
 
 def render(target: Target, java: Path, jar: LauncherJar, args, warnings, controllers, layout,
-           state, probes, dom):
-    """Steps 5-7: the launcher lives exactly as long as the capture needs it."""
+           state, probes, dom, listeners):
+    """Steps 5-7: the launcher lives exactly as long as the capture needs it -- and, with
+    --listeners, the listing request after it."""
     with Launcher(java, jar.path, launcher_classpath(target.resolved), target.docroot,
                   args.run_controllers, args.controller_timeout,
                   supports_classpath_file(jar.version)) as launcher:
         url = f"http://127.0.0.1:{launcher.port}{target.request_path}"
-        return capture(url, target.out_path, args, warnings, controllers, layout, state, probes, dom,
-                       literal_row_groups(target.zul))
+        status, details = capture(url, target.out_path, args, warnings, controllers, layout,
+                                  state, probes, dom, literal_row_groups(target.zul))
+        if args.listeners:
+            listeners.update(list_listeners(launcher.port, target, jar, args, status, details))
+        return status, details
+
+
+def list_listeners(port, target: Target, jar: LauncherJar, args, status, details):
+    """The --listeners result: a summary, or {"skipped": why}. Never a warning and never an
+    exit code: like LAYOUT, a listener problem is something to read, not a render failure."""
+    if details is not None or status != 200:
+        return {"skipped": "the page did not render"}
+    if not launcher_at_least(jar.version, LISTENERS_SINCE):
+        since = ".".join(map(str, LISTENERS_SINCE))
+        return {"skipped": f"launcher {jar.version} ({jar.source}) cannot list listeners; "
+                           f"that needs launcher {since} or later"}
+    listing, failure = fetch_listeners(port, target.request_path, args.timeout)
+    if failure:
+        return {"skipped": f"the listing request failed: {failure}"}
+    return {**summarize_listeners(listing, target.zul), "listing": listing}
 
 
 # The three strings of the text contract (spec P0-2 item 4), keyed by the launcher's token.
@@ -3166,13 +3391,15 @@ def report_render_error(target: Target, args, details, warnings, controllers_val
     # about ours.
     if args.probe:
         emit("PROBE", "skipped — the error page is not your UI")
+    if args.listeners:
+        emit("LISTENERS", "skipped — the page did not render")
     emit_warnings(warnings)
     print("NEXT: fix the .zul at the location above, then re-run this script.")
     return EXIT_RENDER_ERROR
 
 
 def report_success(target: Target, args, launcher: LauncherJar, warnings, controllers_value,
-                   layout, state, probes, dom):
+                   layout, state, probes, dom, listeners):
     resolved = target.resolved
     zk_jars = [j.name for j in resolved["jars"] if re.match(r"zk-\d", j.name)]
     emit("STATUS", "ok")
@@ -3193,6 +3420,7 @@ def report_success(target: Target, args, launcher: LauncherJar, warnings, contro
     emit_state(state)
     emit_hidden(state, target.zul)
     emit_probe(probes)
+    emit_listeners(listeners)
     emit_warnings(warnings)
     if args.fail_on_layout and (layout.get("findings") or []):
         return EXIT_LAYOUT
@@ -3217,7 +3445,7 @@ def main(argv=None):
     layout_findings = {"total": 0, "findings": []}
     # Mutated in place by capture(), the same idiom as `warnings` and `layout_findings`:
     # both are properties of the render rather than of the process.
-    probes, dom, state = [], {}, {}
+    probes, dom, state, listeners = [], {}, {}, {}
 
     zul = locate_zul(args.zul)
     resolved = resolve_classpath(zul, args, warnings)                       # 1
@@ -3234,7 +3462,7 @@ def main(argv=None):
     launcher = resolve_launcher(args.launcher_jar, args.launcher_version,   # 4
                                warnings)
     status, details = render(target, java, launcher, args, warnings,       # 5-7
-                             controllers, layout_findings, state, probes, dom)
+                             controllers, layout_findings, state, probes, dom, listeners)
 
     # Computed once, before either report: it can append a warning of its own.
     controllers_value = controllers_line(args, controllers, launcher, warnings)
@@ -3245,11 +3473,11 @@ def main(argv=None):
             raise Skipped(f"the render server answered HTTP {status} for {request_path}",
                           "check that the .zul path is correct relative to the docroot")
         code = report_success(target, args, launcher, warnings, controllers_value,
-                             layout_findings, state, probes, dom)
+                             layout_findings, state, probes, dom, listeners)
     # Last, and after the exit code exists: --fail-on-layout's 4 is decided on
     # report_success's final line, and REPORT: is the only line allowed after WARNINGS.
     write_report(report_for_run(code, args, target, launcher, warnings, controllers,
-                                layout_findings, state, details, probes, dom))
+                                layout_findings, state, details, probes, dom, listeners))
     return code
 
 

@@ -398,6 +398,10 @@ model-driven page* in [references/model-driven-pages.md](references/model-driven
    command for, and a `doAfterCompose` that never calls `super`. **A silent Layer 7 is not a
    guarantee of correct wiring** — see [references/validation-layers.md](references/validation-layers.md)
    for where it deliberately stays quiet.
+4. **Then confirm it on the rendered page.** When you render in Step 5, add `--listeners`: it lists
+   what every component's events actually reach, with the ones that can never run first (a
+   `@Listen` selector matching nothing, a `forward` to a missing id, a `@command` with no method).
+   See *Event listeners* in [references/preview-guidelines.md](references/preview-guidelines.md).
 
 #### MVC Pattern - Composer Class
 [assets/MyComposer.java](assets/MyComposer.java)

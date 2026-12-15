@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The listeners fixture, MVVM half: a wired @command, a @command naming a method the
+  ViewModel does not have ('sav'), and a button inside a model template. Isolated, the
+  listbox renders placeholder rows, so the template's listener must be listed once, with a
+  count, not once per row.
+-->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <div viewModel="@id('vm') @init('zwriter.previewfixtures.ListenersViewModel')">
+        <button label="Save" onClick="@command('save')"/>
+        <button label="Typo" onClick="@command('sav')"/>
+        <listbox model="@init(vm.items)">
+            <template name="model">
+                <listitem>
+                    <listcell>
+                        <button label="Pick" onClick="@command('pick')"/>
+                    </listcell>
+                </listitem>
+            </template>
+        </listbox>
+    </div>
+</zk>
