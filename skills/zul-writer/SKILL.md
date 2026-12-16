@@ -502,6 +502,8 @@ Never describe a screenshot you did not see, and never let a skipped preview sta
 
 The `NEXT:` line says what would enable a preview. If that looks fixable from here, spend **one** retry on it — appending `--debug` prints the resolved classpath, every helper command line and the renderer's own output to stderr (stdout is unchanged), which is usually enough to see why. Then stop and report the skip either way.
 
+A render that completes but warns the page never finished mounting is a slow page, not a skip: raise `--timeout` (seconds, default 120). `--browser-channel chrome|msedge|chromium` picks the browser when the default one misbehaves. The other environment flags (`--classpath`, `--webapp`, `--project`, `--java`, `--launcher-jar`, `--refresh`) are paired with the skip reason they fix in [references/preview-guidelines.md](references/preview-guidelines.md).
+
 ### Read the `CONTROLLERS:` line first
 
 It is one line in the output, and the judging rules below **invert** on it:
