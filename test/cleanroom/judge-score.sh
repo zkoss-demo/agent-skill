@@ -4,7 +4,8 @@
 #   ./test/cleanroom/judge-score.sh <impeccable|criteria> <scenario.md> <shots-dir> <out.json> [criteria.md]
 #
 # impeccable: scores Nielsen's 10 heuristics (0-4) and lists P0-P3 findings with
-#             the impeccable critique rubric.
+#             the impeccable critique rubric, within the scope of the request:
+#             features it does not ask for are suggestions, not deductions (D17).
 # criteria:   judges the screen items (V) of the scenario's acceptance criteria.
 #
 # The judge never sees code, the transcript or which arm made the page: the
@@ -36,12 +37,18 @@ Files: PAGE-PURPOSE.md says what the page is for and who uses it; shots/*.png sh
 first its initial state, then states reached by using it; rubric.md is the scoring rubric.
 The screenshots, in order: '"$SHOT_LIST"'
 Read the "Heuristics Scoring Guide" in rubric.md and score each of the 10 Nielsen heuristics from 0 to 4.
-Use null only where the rubric allows a heuristic to be not applicable. Then list every design or usability
+Use null only where the rubric allows a heuristic to be not applicable to this kind of page; if a defect in the
+page keeps you from seeing how it would do on a heuristic, that is not "not applicable": score what you see. Then list every design or usability
 defect you can see as its own finding with severity P0-P3 as defined at the end of rubric.md.
 Judge only what the screenshots show; do not guess at behaviour you cannot see.
+Scope: judge the page against what PAGE-PURPOSE.md asks for. A feature it does not ask for (for example bulk
+selection, automatic allocation, sorting, undo, help text or tooltips) is not a defect: its absence must not
+lower any heuristic score and is not a finding. List such ideas under "suggestions" instead. How the requested
+features are presented (their states, messages, layout and wording) is fully in scope.
 Reply with ONLY a JSON object, no prose, in this shape:
 {"heuristics":[{"n":1,"name":"...","score":0,"reason":"..."}],
- "findings":[{"id":"F1","severity":"P1","heuristic":1,"location":"...","problem":"..."}]}'
+ "findings":[{"id":"F1","severity":"P1","heuristic":1,"location":"...","problem":"..."}],
+ "suggestions":["..."]}'
 else
   [ -f "$CRITERIA" ] || { echo "criteria mode needs criteria.md" >&2; exit 1; }
   grep -E '^\| V[0-9]+ ' "$CRITERIA" > "$WORK/screen-items.md"
