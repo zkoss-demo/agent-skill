@@ -1,4 +1,4 @@
-"""Literal-row, collapsible-state and hidden-at-first-paint findings."""
+"""Literal-row, collapsible-state and first-paint findings (hidden, disabled, empty)."""
 
 import re
 import xml.etree.ElementTree as ElementTree
@@ -255,3 +255,55 @@ def emit_hidden(state, zul: Path, clicked=False):
         print(f"  - {locator}" + (f' | visible="{expression}"' if expression is not None else ""))
     if total > min(len(items), HIDDEN_PRINT_CAP):
         print(f"  ... and {total - min(len(items), HIDDEN_PRINT_CAP)} more")
+
+
+# --- Disabled and empty at first paint ---------------------------------------
+# Two more facts the first paint cannot show on its own: an action that looks like a button
+# but does nothing until something else happens, and a list that is blank because it has no
+# rows rather than because it is broken. Facts only -- whether either is a defect depends on
+# the design, which is the reader's to compare.
+DISABLED_PRINT_CAP = 20
+DISABLED_COLLECT_CAP = 200
+EMPTY_PRINT_CAP = 20
+EMPTY_COLLECT_CAP = 200
+
+DISABLED_JS = read_js("disabled.js")
+EMPTY_JS = read_js("empty.js")
+
+
+def _when(clicked):
+    return "after the clicks" if clicked else "at first paint"
+
+
+def emit_disabled(state, clicked=False):
+    """Omitted entirely when nothing is disabled. A locator built from the id does not carry the
+    label, so the label is added there; a locator built from the label already says it."""
+    disabled = state.get("disabled") or {}
+    items = disabled.get("items") or []
+    if not items:
+        return
+    total = disabled.get("total", len(items))
+    emit("DISABLED", f"{total} control(s) disabled {_when(clicked)}")
+    shown = items[:DISABLED_PRINT_CAP]
+    for item in shown:
+        label = f' | label="{item["label"]}"' if item["label"] and "[label=" not in item["locator"] else ""
+        print(f"  - {item['locator']}{label}")
+    if total > len(shown):
+        print(f"  ... and {total - len(shown)} more")
+
+
+def emit_empty(state, clicked=False):
+    """Omitted entirely when every grid, listbox and tree has rows."""
+    empty = state.get("empty") or {}
+    items = empty.get("items") or []
+    if not items:
+        return
+    total = empty.get("total", len(items))
+    emit("EMPTY", f"{total} grid/listbox/tree with no rows {_when(clicked)}")
+    shown = items[:EMPTY_PRINT_CAP]
+    for item in shown:
+        locator = f"{item['tag']}#{item['id']}" if item["id"] else item["tag"]
+        message = f'emptyMessage="{item["message"]}"' if item["message"] else "no empty message"
+        print(f"  - {locator} | {message}")
+    if total > len(shown):
+        print(f"  ... and {total - len(shown)} more")

@@ -1,0 +1,17 @@
+<zk>
+  <!-- A32: DISABLED lists the disabled button (an enabled one and a disabled one inside a hidden
+       pane are not listed); EMPTY lists the row-less listbox with its emptyMessage, and the
+       listbox that has rows is not. -->
+  <vlayout>
+    <button id="allocate" label="Allocate" disabled="true"/>
+    <button label="Save"/>
+    <div visible="false"><button label="Hidden action" disabled="true"/></div>
+    <listbox id="payments" emptyMessage="No payments for this customer" width="400px">
+      <listhead><listheader label="Payment"/></listhead>
+    </listbox>
+    <listbox id="filled" width="400px">
+      <listhead><listheader label="Name"/></listhead>
+      <listitem label="One"/>
+    </listbox>
+  </vlayout>
+</zk>

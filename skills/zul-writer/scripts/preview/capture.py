@@ -7,7 +7,8 @@ from pathlib import Path
 
 from .common import Skipped, debug, read_js
 from .emit import zul_id_hint
-from .findings import HIDDEN_COLLECT_CAP, HIDDEN_JS, LITERAL_ROWS_JS, STATE_COLLECT_CAP, STATE_JS, literal_row_findings
+from .findings import (DISABLED_COLLECT_CAP, DISABLED_JS, EMPTY_COLLECT_CAP, EMPTY_JS, HIDDEN_COLLECT_CAP,
+                       HIDDEN_JS, LITERAL_ROWS_JS, STATE_COLLECT_CAP, STATE_JS, literal_row_findings)
 
 
 # --- Probing the rendered DOM --------------------------------------------
@@ -545,6 +546,12 @@ def _measure(page, args, layout, state, probes, client_errors, literal_groups):
     with contextlib.suppress(Exception):
         state["hidden"] = page.evaluate(HIDDEN_JS, HIDDEN_COLLECT_CAP)
         debug("hidden", f"{state['hidden']['total']} component(s)")
+    with contextlib.suppress(Exception):
+        state["disabled"] = page.evaluate(DISABLED_JS, DISABLED_COLLECT_CAP)
+        debug("disabled", f"{state['disabled']['total']} control(s)")
+    with contextlib.suppress(Exception):
+        state["empty"] = page.evaluate(EMPTY_JS, EMPTY_COLLECT_CAP)
+        debug("empty", f"{state['empty']['total']} component(s)")
 
     # After the screenshot for the same reason as the audit above — the PNG is
     # already on disk, so nothing evaluated here can alter the image it explains.

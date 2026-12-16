@@ -1,0 +1,11 @@
+<zk>
+  <!-- A31: the control for rows-out-of-view. A long list in a fixed height is meant to scroll,
+       so many rows are out of view and nothing is reported. -->
+  <listbox id="longList" height="150px" width="400px">
+    <listhead><listheader label="Payment"/></listhead>
+    <listitem label="Payment 01"/><listitem label="Payment 02"/><listitem label="Payment 03"/>
+    <listitem label="Payment 04"/><listitem label="Payment 05"/><listitem label="Payment 06"/>
+    <listitem label="Payment 07"/><listitem label="Payment 08"/><listitem label="Payment 09"/>
+    <listitem label="Payment 10"/><listitem label="Payment 11"/><listitem label="Payment 12"/>
+  </listbox>
+</zk>

@@ -1142,6 +1142,70 @@ def check_a27_hidden_at_first_paint_is_listed():
     return fails
 
 
+def check_a31_rows_out_of_view_needs_a_short_cut_no_scrollbar_shows():
+    """A31: a fixed-height list that cuts one row off a short list is reported, naming the
+    component and how many rows show; a long list that is meant to scroll is not. Same height
+    and width in both, so the only difference is how many rows fall outside it."""
+    fails = []
+    code, out, _, _ = render(FIXTURES / "layout-rows-out-of-view.zul")
+    if code != 0:
+        fails.append(f"layout-rows-out-of-view: expected exit 0, got {code}\n{out}")
+    cut = [e for e in layout_entries(out) if e.startswith("rows-out-of-view")]
+    if len(cut) != 1 or "listbox#shortCut" not in cut[0] or "2 of 3 rows in view; no scrollbar drawn" not in cut[0]:
+        fails.append(f"layout-rows-out-of-view: expected one finding for listbox#shortCut reading "
+                     f"'2 of 3 rows in view; no scrollbar drawn', got {cut}\n{out}")
+    code, out, _, _ = render(FIXTURES / "layout-long-list-scrolls.zul")
+    if code != 0:
+        fails.append(f"layout-long-list-scrolls: expected exit 0, got {code}\n{out}")
+    if any(e.startswith("rows-out-of-view") for e in layout_entries(out)):
+        fails.append(f"layout-long-list-scrolls: a list that scrolls was reported:\n{out}")
+    return fails
+
+
+def check_a32_disabled_and_empty_are_listed_after_hidden():
+    """A32: DISABLED names a button disabled at first paint and EMPTY a listbox with no rows
+    and its emptyMessage, both in --report json too. An enabled button, a disabled one inside
+    a hidden pane (HIDDEN's business) and a listbox with a row are not listed, and a page with
+    none of them prints neither block."""
+    import json
+    fails = []
+    with tempfile.TemporaryDirectory() as tmp:
+        report = Path(tmp) / "r.json"
+        code, out, _ = cli("--launcher-jar", JAR, "--out", str(Path(tmp) / "out.png"),
+                           "--report", f"json:{report}", str(FIXTURES / "disabled-and-empty.zul"))
+        if code != 0:
+            fails.append(f"disabled-and-empty: expected exit 0, got {code}\n{out}")
+        if not (value(out, "DISABLED") or "").startswith("1 control(s) disabled at first paint"):
+            fails.append(f"disabled-and-empty: expected a DISABLED header counting 1:\n{out}")
+        if not (value(out, "EMPTY") or "").startswith("1 grid/listbox/tree with no rows at first paint"):
+            fails.append(f"disabled-and-empty: expected an EMPTY header counting 1:\n{out}")
+        for expected in ('- button#allocate | label="Allocate"',
+                         '- listbox#payments | emptyMessage="No payments for this customer"'):
+            if expected not in out:
+                fails.append(f"disabled-and-empty: missing {expected!r}:\n{out}")
+        for unexpected in ("Save", "Hidden action", "filled"):
+            if unexpected in out.split("DISABLED:", 1)[-1]:
+                fails.append(f"disabled-and-empty: listed {unexpected!r}, which must not be:\n{out}")
+        printed = blocks(out)
+        if "DISABLED" in printed and "EMPTY" in printed and "HIDDEN" in printed:
+            if not printed.index("HIDDEN") < printed.index("DISABLED") < printed.index("EMPTY"):
+                fails.append(f"disabled-and-empty: blocks out of order: {printed}")
+        try:
+            data = json.loads(report.read_text())
+        except Exception as exc:
+            return fails + [f"disabled-and-empty: the JSON report does not parse: {exc}"]
+        if [i["locator"] for i in (data.get("disabled") or {}).get("items", [])] != ["button#allocate"]:
+            fails.append(f"disabled-and-empty: report.disabled is {data.get('disabled')}")
+        if [(i["id"], i["message"]) for i in (data.get("empty") or {}).get("items", [])] != \
+                [("payments", "No payments for this customer")]:
+            fails.append(f"disabled-and-empty: report.empty is {data.get('empty')}")
+    code, out, _, _ = render(GOLDEN)
+    for block in ("DISABLED", "EMPTY"):
+        if block in blocks(out):
+            fails.append(f"the golden page has no such state but printed a {block} block:\n{out}")
+    return fails
+
+
 def check_a30_click_runs_client_side_and_names_server_events():
     """A30: --click opens what the first paint hides, client-side, and says so per selector:
     `ok` for a tab and a dropdown, `server event` for a button whose handler the preview never
@@ -1403,6 +1467,8 @@ CHECKS = [
     ("A29c listeners additive", check_a29c_listeners_is_additive),
     ("A29d listeners skipped", check_a29d_listeners_says_why_it_did_not_list),
     ("A30 --click          ", check_a30_click_runs_client_side_and_names_server_events),
+    ("A31 rows out of view ", check_a31_rows_out_of_view_needs_a_short_cut_no_scrollbar_shows),
+    ("A32 disabled + empty ", check_a32_disabled_and_empty_are_listed_after_hidden),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

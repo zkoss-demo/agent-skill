@@ -267,6 +267,56 @@
             children: el.childElementCount});
   }
 
+  // --- rule 6: rows-out-of-view (runs before rule 2) ------------------------------------------
+  // A grid, listbox or tree body with a fixed or limited height that cuts rows off the bottom
+  // of a short list. Measured on ZK 11 Marble: a listbox with height="180px" and 3 rows has a
+  // body scrollHeight of 158 against a clientHeight of 125, 2 rows fully inside it, and
+  // offsetWidth - clientWidth = 0, because Marble's scrollbars are overlays that only appear
+  // on hover. The third payment is simply not on the page, and nothing in the picture says so.
+  //
+  // Not every cut is a defect: a long list in a fixed-height body is meant to scroll, and the
+  // reader sees at once that rows run off the edge. What the reader does NOT see is a list that
+  // looks complete -- one, two rows short of it. So the rule fires only for a SHORT cut, and
+  // only when no scrollbar is drawn (a classic scrollbar announces the missing rows itself).
+  // Two rows is the line: it is the largest cut that still looks like "the list ends here"
+  // (the measured case loses one). A longer cut is where a list reads as scrollable, so
+  // silence is the under-reporting side this audit is built to err on. Calibrated against the
+  // fixtures and showcase pages: the only body that fires is a deliberately cut one.
+  //
+  // Runs before clipped-text and claims the cut rows' contents: the text of a row that is
+  // cut off also measures as clipped, and printing both would report one defect twice.
+  const MAX_UNNOTICED_CUT_ROWS = 2;
+  const BODY_ROWS = {'z-grid-body': '.z-row', 'z-listbox-body': '.z-listitem',
+                     'z-tree-body': '.z-treerow'};
+  const bodies = document.querySelectorAll('.z-grid-body, .z-listbox-body, .z-tree-body');
+  for (let i = 0; i < bodies.length; i++) {
+    const body = bodies[i];
+    if (claimed.has(body) || hiddenSomewhere(body)) continue;
+    if (body.scrollHeight <= body.clientHeight + 1) continue;
+    if (body.offsetWidth - body.clientWidth > 0) continue;       // a scrollbar is drawn
+    let rowSelector = '';
+    for (const cls in BODY_ROWS) if (body.classList.contains(cls)) rowSelector = BODY_ROWS[cls];
+    const rows = Array.prototype.filter.call(body.querySelectorAll(rowSelector), (row) => {
+      const r = row.getBoundingClientRect();
+      return r.width > 0.5 && r.height > 0.5;
+    });
+    const viewTop = body.getBoundingClientRect().top + body.clientTop;
+    const viewBottom = viewTop + body.clientHeight;
+    const inView = rows.filter((row) =>
+      row.getBoundingClientRect().bottom <= viewBottom + 1).length;
+    const cut = rows.length - inView;
+    if (cut < 1 || cut > MAX_UNNOTICED_CUT_ROWS) continue;
+    const cutRows = rows.slice(inView);
+    record('rows-out-of-view', body,
+           inView + ' of ' + rows.length + ' rows in view; no scrollbar drawn',
+           {rowsInView: inView, rows: rows.length, scrollHeight: body.scrollHeight,
+            clientHeight: body.clientHeight});
+    cutRows.forEach((row) => {
+      claimed.add(row);
+      row.querySelectorAll('*').forEach((inner) => claimed.add(inner));
+    });
+  }
+
   // --- rule 2: clipped-text ----------------------------------------------
   // Measured on the nearest CLIPPING box, not on the text element itself: ZK renders
   // <label> and <a> as display:inline, where clientWidth and scrollWidth are both 0,

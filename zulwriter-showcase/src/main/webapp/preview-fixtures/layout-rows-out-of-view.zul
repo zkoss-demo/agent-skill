@@ -1,0 +1,10 @@
+<zk>
+  <!-- A31: a short list whose fixed height cuts one row, with no scrollbar drawn (Marble's are
+       overlays). Rows are literal so the page needs no controller. -->
+  <listbox id="shortCut" height="150px" width="400px">
+    <listhead><listheader label="Payment"/></listhead>
+    <listitem label="Payment one"/>
+    <listitem label="Payment two"/>
+    <listitem label="Payment three"/>
+  </listbox>
+</zk>

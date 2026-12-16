@@ -295,9 +295,13 @@ only, with its `visible` expression from the `.zul` when it has an id. Component
 this render did not reach. When that state opens client-side, `--click` reaches it (see *Clicking
 before the capture*); a selected row, as here, is server state and needs the second render below.
 
-Arranging the second render costs one line in the controller: start with a row selected
-(`selectedItem = items.get(0)` in `@Init`), render, then put it back. Do the same for a page whose
-list can come back empty, a wizard past step 1, or a panel that starts collapsed. Judge the pane's
+Arranging the second render costs one line in the controller: start with a row selected, render,
+then put it back. Select the row with the most data behind it (`items.stream().max(...)`), not
+`items.get(0)`: sample data usually starts with its smallest record, and a fixed-height list only
+shows that it cuts rows off when there are enough of them. In one measured run, a page preselected
+its first customer (2 payments), rendered clean, and shipped a payment list that hid the third row
+of another customer's 3. Do the same for a page whose list can come back empty, a wizard past step
+1, or a panel that starts collapsed. Judge the pane's
 *geometry* across the two, not just its contents — `--probe` on the container reports the width, and
 a width that moves between the states is the defect.
 
@@ -314,6 +318,7 @@ the audit existed.
 | `zero-size` | a ZK widget root measures 0 in width or height while it has text or children, and nothing inside it has a box either | a missing `height`/`vflex`, or a `width: 0` rule |
 | `escapes-parent` | an element's border box exceeds its `offsetParent`'s padding box by more than 2px while that parent clips, **and something is actually rendered in the strip that gets cut** | give the parent room, or stop the child overflowing |
 | `viewport-overflow` | `documentElement.scrollWidth` exceeds the viewport width; one finding for the page, naming the widest element whose right edge passes the viewport | drop the fixed width on the named element |
+| `rows-out-of-view` | a grid, listbox or tree body has a fixed or limited height whose content is taller than the body (`scrollHeight` > `clientHeight`), **no scrollbar is drawn** (`offsetWidth` = `clientWidth` — Marble's scrollbars are hover-only overlays), and **one or two rows** fall outside it. The line reads `2 of 3 rows in view; no scrollbar drawn`. A longer cut is not reported: a list that loses many rows reads as scrollable, while one that loses a row or two looks complete | give the component room for its rows (`rows`, `vflex`, or a taller `height`), or make the list long enough that it plainly scrolls |
 | `icon-not-rendered` | an element's `::before`/`::after` content is a single Private Use Area codepoint — an icon glyph — and the font stack resolved for that pseudo-element reaches no `@font-face` family, so the browser will draw a fallback box | move the icon class to a carrier that keeps the icon font (`iconSclass`, or a plain container), or raise the icon rule's specificity over whatever set the element's own `font-family` |
 | `literal-rows-discarded` | a mesh component spells rows out in the markup while a model supplies its rows — either a `model` attribute in the same file, or a `setModel()` the render proves ran | delete the literal `<listitem>`/`<row>`/`<treeitem>` elements |
 

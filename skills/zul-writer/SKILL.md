@@ -537,6 +537,7 @@ markup.
 | `zero-size` | the component occupies no space at all, and its content is invisible | a missing `height`/`vflex` on it or an ancestor, or a `width: 0` style rule |
 | `escapes-parent` | visible content sticks out of an ancestor that clips, so the overhang is cut | give the parent room, or stop the child overflowing it |
 | `viewport-overflow` | the page is wider than the viewport, so it needs a horizontal scrollbar; the line names the widest offender | remove the fixed width on the named element, or make it `hflex`/percentage |
+| `rows-out-of-view` | a grid, listbox or tree with a fixed `height` cuts one or two rows off the end of a short list, and no scrollbar is drawn (Marble's are hover-only), so the list looks complete and the missing rows are simply not on the page | give the component room for its rows (`rows`, `vflex`, or a taller `height`), or make the list long enough that it plainly scrolls |
 | `icon-not-rendered` | a font icon will draw as an empty box: its glyph is there, but the font stack the browser resolved for it cannot supply that glyph | put the icon class on a carrier that keeps the icon font — `iconSclass`, or a plain container — rather than on one whose own `font-family` outranks it |
 | `literal-rows-discarded` | rows spelled out in the markup are not on the page, because setting a model discards them. Usually an extraction that moved the data but left the old rows behind | delete the literal `<listitem>`/`<row>`/`<treeitem>` elements. The model is the page's only source of rows now |
 
@@ -600,6 +601,9 @@ Judge **structure**, not pixels and not data. Fix only these:
   cause. That is a defect in the **controller** (or a missing build), not in the ZUL: fix it there or
   report it, never hard-code values into the markup. The screenshot is still valid as an isolated
   render.
+- **A `DISABLED:` or `EMPTY:` line the page does not explain**, and anything in *What no measurement
+  covers* — see those sections. These are the states a first paint shows the user before they have
+  done anything, so they are part of the page, not polish.
 
 ### When the image shows a defect but not its cause
 
@@ -658,6 +662,47 @@ second render instead (start with a row selected in `@Init`,
 render, put it back) and compare the pane's *geometry* across the two. Omitted when nothing is
 hidden. See *A page with an empty state* in
 [references/preview-guidelines.md](references/preview-guidelines.md) for the measured case.
+
+### `DISABLED:` and `EMPTY:` — what the first paint cannot do yet
+
+`DISABLED:` lists every button, toolbarbutton and menuitem that is disabled at first paint; `EMPTY:`
+lists every grid, listbox and tree with no rows, with its `emptyMessage`. Neither is a defect by
+itself — a page that waits for a selection starts with both — so read each line as the question the
+user will have, and fix the page when the answer is no:
+
+- **A disabled action:** can the user see, near it, what will enable it? A primary action greyed out
+  with no reason in sight is a defect. Say it beside the button, or in the empty message of the list
+  that feeds it.
+- **An empty list:** does its message say what to do next ("Select a customer to see payments"),
+  rather than claim nothing exists ("No payments")? A list with no `emptyMessage` shows a blank box.
+
+Both blocks are omitted when nothing is disabled or empty.
+
+### Render the states the request implies
+
+The first paint is one state. After it, render these two as well, using the one-line `@Init`
+preselect described under `HIDDEN:` and putting it back afterwards. They are diagnosis renders,
+not fix rounds:
+
+1. **The largest record.** Preselect the item whose lists are longest, not `items.get(0)`: the first
+   sample record is usually the smallest, and a fixed-height list only cuts rows off when there are
+   enough of them. `rows-out-of-view` in `LAYOUT:` then reports it.
+2. **One rejected input.** Preset a value the page must refuse (over a limit, a required field left
+   empty), so its error message is on the page; `clipped-text` then measures whether it fits.
+
+### What no measurement covers
+
+Before you stop, read the renders once more for these. None of them can be measured, so no block
+will name them:
+
+- A value that means "nothing yet" (no payment chosen, nothing applied) must not look like success:
+  no green `0.00` before anything happened; show a dash or a neutral colour.
+- A list used to pick one item shows that its rows can be picked and which one is picked
+  (`checkmark="true"`, or a selected style that stands out).
+- Changing an upper choice (customer, payment) that would throw away what the user typed asks first,
+  or keeps the input.
+- Informational text is not in the error colour.
+- One outcome gets one message, not a notification plus an inline line repeating it.
 
 ### How many rounds
 

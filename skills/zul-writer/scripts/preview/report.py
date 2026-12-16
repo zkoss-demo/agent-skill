@@ -39,7 +39,7 @@ def report_skeleton():
     than the work, and `warnings` is always an array."""
     return {"status": None, "exitCode": None, "zul": None, "screenshot": None, "size": None,
             "docroot": None, "classpath": None, "zk": None, "launcher": None,
-            "controllers": None, "clicks": None, "layout": None, "state": None, "hidden": None, "probe": None, "listeners": None, "domDump": None,
+            "controllers": None, "clicks": None, "layout": None, "state": None, "hidden": None, "disabled": None, "empty": None, "probe": None, "listeners": None, "domDump": None,
             "warnings": [], "error": None}
 
 
@@ -111,6 +111,8 @@ def report_for_run(exit_code, args, target: "Target", launcher, warnings, contro
         # the PROBE: block entirely in the first case and printing "0 matches" in the second.
         # Same null/empty distinction as `state`.
         hidden=((state.get("hidden") or {"total": 0, "items": []}) if state else None),
+        disabled=((state.get("disabled") or {"total": 0, "items": []}) if state else None),
+        empty=((state.get("empty") or {"total": 0, "items": []}) if state else None),
         probe=list(probes) if args.probe else None,
         # Null without --listeners; {"skipped": why} when it was asked and could not be
         # answered; otherwise every row, uncapped, plus the launcher's own listing verbatim.

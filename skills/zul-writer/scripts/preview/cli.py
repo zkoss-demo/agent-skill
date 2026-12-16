@@ -16,7 +16,7 @@ from .capture import capture
 from .classpath import boundary_roots_for, launcher_classpath, resolve_classpath, resolve_docroot
 from .common import CONTROLLER_TIMEOUT, DEFAULT_ZK_VERSION, EXIT_LAYOUT, EXIT_OK, EXIT_RENDER_ERROR, EXIT_USAGE, LAUNCHER_VERSION, LISTENERS_SINCE, Skipped, Target, debug, debug_lines, enable_debug
 from .emit import emit, emit_clicks, emit_layout, emit_probe, emit_warnings
-from .findings import emit_hidden, emit_state, literal_row_groups
+from .findings import emit_disabled, emit_empty, emit_hidden, emit_state, literal_row_groups
 from .java import find_java
 from .launcher import Launcher, launcher_at_least, supports_classpath_file
 from .launcher_jar import LauncherJar, resolve_launcher
@@ -299,6 +299,8 @@ def report_success(target: Target, args, launcher: LauncherJar, warnings, contro
     emit_layout(layout)
     emit_state(state)
     emit_hidden(state, target.zul, clicked=bool(args.click))
+    emit_disabled(state, clicked=bool(args.click))
+    emit_empty(state, clicked=bool(args.click))
     emit_probe(probes)
     emit_listeners(listeners)
     emit_warnings(warnings)
