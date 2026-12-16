@@ -15,7 +15,7 @@ from . import report
 from .capture import capture
 from .classpath import boundary_roots_for, launcher_classpath, resolve_classpath, resolve_docroot
 from .common import CONTROLLER_TIMEOUT, DEFAULT_ZK_VERSION, EXIT_LAYOUT, EXIT_OK, EXIT_RENDER_ERROR, EXIT_USAGE, LAUNCHER_VERSION, LISTENERS_SINCE, Skipped, Target, debug, debug_lines, enable_debug
-from .emit import emit, emit_layout, emit_probe, emit_warnings
+from .emit import emit, emit_clicks, emit_layout, emit_probe, emit_warnings
 from .findings import emit_hidden, emit_state, literal_row_groups
 from .java import find_java
 from .launcher import Launcher, launcher_at_least, supports_classpath_file
@@ -87,6 +87,16 @@ def parse_args(argv):
                              "for when you do not yet know what to --probe; a data-heavy page "
                              "can run to hundreds of KB, which is why it is a file. Takes no "
                              "value -- use --out to place it.")
+    parser.add_argument("--click", action="append", default=[], metavar="<css-selector>",
+                        help="click the first element matching this selector before the "
+                             "capture, to show a tab, popup, dropdown or collapsed section the "
+                             "first paint hides. Repeatable; clicks run in order. ZK's DOM ids "
+                             "are generated, so name a ZUL id as $id, optionally followed by a "
+                             "CSS selector inside it: '$cb .z-combobox-button'. Client-side "
+                             "only: a click that sends an event to the server is reported as "
+                             "such, because the preview never runs its handler. Adds a CLICKS: "
+                             "block, and the image and every block after it show the page "
+                             "after the clicks.")
     parser.add_argument("--listeners", action="store_true",
                         help="also list every event listener on the rendered page and what "
                              "handles it (@Listen, @command, forward, zscript, ...), with the "
@@ -166,7 +176,7 @@ def resolve_request(zul: Path, args, resolved):
 
 
 def render(target: Target, java: Path, jar: LauncherJar, args, warnings, controllers, layout,
-           state, probes, dom, listeners):
+           state, probes, dom, listeners, clicks):
     """Steps 5-7: the launcher lives exactly as long as the capture needs it -- and, with
     --listeners, the listing request after it."""
     with Launcher(java, jar.path, launcher_classpath(target.resolved), target.docroot,
@@ -174,7 +184,7 @@ def render(target: Target, java: Path, jar: LauncherJar, args, warnings, control
                   supports_classpath_file(jar.version)) as launcher:
         url = f"http://127.0.0.1:{launcher.port}{target.request_path}"
         status, details = capture(url, target.out_path, args, warnings, controllers, layout,
-                                  state, probes, dom, literal_row_groups(target.zul))
+                                  state, probes, dom, clicks, literal_row_groups(target.zul))
         if args.listeners:
             listeners.update(list_listeners(launcher.port, target, jar, args, status, details))
         return status, details
@@ -232,6 +242,8 @@ def report_render_error(target: Target, args, details, warnings, controllers_val
         emit("TRACE", first[0] + (f"  (+{len(first) - 1} more lines)" if len(first) > 1 else ""))
         debug_lines("error page trace", first)
     emit("CONTROLLERS", controllers_value)
+    if args.click:
+        emit("CLICKS", "skipped — the error page is not your UI")
     emit("SCREENSHOT", f"{target.out_path}   [ERROR PAGE — this is not your UI]")
     if dom.get("path"):
         emit("DOM", f"{dom['path']}   [ERROR PAGE — this is not your UI]")
@@ -264,7 +276,7 @@ def size_value(args, out_path: Path) -> str:
 
 
 def report_success(target: Target, args, launcher: LauncherJar, warnings, controllers_value,
-                   layout, state, probes, dom, listeners):
+                   layout, state, probes, dom, listeners, clicks):
     resolved = target.resolved
     zk_jars = [j.name for j in resolved["jars"] if re.match(r"zk-\d", j.name)]
     emit("STATUS", "ok")
@@ -281,9 +293,10 @@ def report_success(target: Target, args, launcher: LauncherJar, warnings, contro
     emit("ZK", ", ".join(zk_jars) or "unknown")
     emit("LAUNCHER", f"{launcher.version} ({launcher.source})")
     emit("CONTROLLERS", controllers_value)
+    emit_clicks(clicks)
     emit_layout(layout)
     emit_state(state)
-    emit_hidden(state, target.zul)
+    emit_hidden(state, target.zul, clicked=bool(args.click))
     emit_probe(probes)
     emit_listeners(listeners)
     emit_warnings(warnings)
@@ -325,7 +338,7 @@ def main(argv=None):
     layout_findings = {"total": 0, "findings": []}
     # Mutated in place by capture(), the same idiom as `warnings` and `layout_findings`:
     # both are properties of the render rather than of the process.
-    probes, dom, state, listeners = [], {}, {}, {}
+    probes, dom, state, listeners, clicks = [], {}, {}, {}, []
 
     zul = locate_zul(args.zul)
     resolved = resolve_classpath(zul, args, warnings)                       # 1
@@ -344,7 +357,7 @@ def main(argv=None):
     launcher = resolve_launcher(args.launcher_jar, args.launcher_version,   # 4
                                warnings)
     status, details = render(target, java, launcher, args, warnings,       # 5-7
-                             controllers, layout_findings, state, probes, dom, listeners)
+                             controllers, layout_findings, state, probes, dom, listeners, clicks)
 
     # Computed once, before either report: it can append a warning of its own.
     controllers_value = controllers_line(args, controllers, launcher, warnings)
@@ -355,9 +368,9 @@ def main(argv=None):
             raise Skipped(f"the render server answered HTTP {status} for {request_path}",
                           "check that the .zul path is correct relative to the docroot")
         code = report_success(target, args, launcher, warnings, controllers_value,
-                             layout_findings, state, probes, dom, listeners)
+                             layout_findings, state, probes, dom, listeners, clicks)
     # Last, and after the exit code exists: --fail-on-layout's 4 is decided on
     # report_success's final line, and REPORT: is the only line allowed after WARNINGS.
     write_report(report_for_run(code, args, target, launcher, warnings, controllers,
-                                layout_findings, state, details, probes, dom, listeners))
+                                layout_findings, state, details, probes, dom, listeners, clicks))
     return code

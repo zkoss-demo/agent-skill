@@ -39,7 +39,7 @@ def report_skeleton():
     than the work, and `warnings` is always an array."""
     return {"status": None, "exitCode": None, "zul": None, "screenshot": None, "size": None,
             "docroot": None, "classpath": None, "zk": None, "launcher": None,
-            "controllers": None, "layout": None, "state": None, "hidden": None, "probe": None, "listeners": None, "domDump": None,
+            "controllers": None, "clicks": None, "layout": None, "state": None, "hidden": None, "probe": None, "listeners": None, "domDump": None,
             "warnings": [], "error": None}
 
 
@@ -60,7 +60,7 @@ def write_report(obj):
 
 
 def report_for_run(exit_code, args, target: "Target", launcher, warnings, controllers,
-                   layout, state, details, probes, dom, listeners):
+                   layout, state, details, probes, dom, listeners, clicks):
     """Exits 0, 1 and 4 — every one of them a render that reached the browser. Built from the
     same objects report_success/report_render_error print from, so text and JSON cannot drift.
     Called from main() and not from those two, because exit 4 is only known after the LAYOUT
@@ -95,6 +95,8 @@ def report_for_run(exit_code, args, target: "Target", launcher, warnings, contro
         # launcher reports one x-zk-preview-controller-failure and no more.
         controllers={"mode": controllers.get("mode") or "skipped",
                      "failures": [controllers["failure"]] if controllers.get("failure") else []},
+        # Null when --click was not passed; on the error page the clicks never ran, so empty.
+        clicks=list(clicks) if args.click else None,
         # The COLLECT cap (200), not the print cap (25): a JSON consumer that got the printed
         # 25 with no way to tell would be reading a silent truncation, which nothing here does.
         layout={"total": layout.get("total", 0), "findings": layout.get("findings") or []},

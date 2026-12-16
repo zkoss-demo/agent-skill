@@ -17,6 +17,7 @@ headless browser. See tasks/zul-writer-skill-test-plan.md in the zkidea repo.
 Exit 0 = contract holds, 1 = a check failed.
 """
 
+import json
 import os
 import re
 import subprocess
@@ -1121,6 +1122,46 @@ def check_a27_hidden_at_first_paint_is_listed():
     return fails
 
 
+def check_a30_click_runs_client_side_and_names_server_events():
+    """A30: --click opens what the first paint hides, client-side, and says so per selector:
+    `ok` for a tab and a dropdown, `server event` for a button whose handler the preview never
+    runs, `no match` -- with the $id spelling -- for a ZUL id written as a CSS id. Absent the
+    flag there is no CLICKS block, and on the error page the clicks are skipped, not faked."""
+    fixture = FIXTURES / "click-client-side.zul"
+    popup = ".z-combobox-popup"
+    fails = []
+    _, plain_out, _, _ = render(fixture)
+    if "CLICKS:" in plain_out:
+        fails.append("a run without --click printed a CLICKS block; absence is the contract")
+    with tempfile.TemporaryDirectory() as tmp:
+        report_path = Path(tmp) / "r.json"
+        code, out, _ = cli("--launcher-jar", JAR, "--out", str(Path(tmp) / "o.png"),
+                           "--report", f"json:{report_path}", "--probe", popup,
+                           "--click", "$t2", "--click", "$btn", "--click", "#t1",
+                           "--click", ".nothing-here", "--click", "$cb .z-combobox-button",
+                           str(fixture))
+        data = json.loads(report_path.read_text()) if report_path.is_file() else {}
+    if code != 0:
+        fails.append(f"--click: expected exit 0, got {code}\n{out}")
+    results = [(c["selector"], c["result"]) for c in data.get("clicks") or []]
+    # The dropdown last: any later click lands outside it and closes it, as it would for a user.
+    expected = [("$t2", "ok"), ("$btn", "server event"), ("#t1", "no match"),
+                (".nothing-here", "no match"), ("$cb .z-combobox-button", "ok")]
+    if results != expected:
+        fails.append(f"--click results: expected {expected}, got {results}")
+    if "written $t1" not in out:
+        fails.append(f"--click '#t1': the no-match line does not offer the $t1 spelling:\n{out}")
+    shown = [e["styles"]["display"] for p in data.get("probe") or [] for e in p["elements"]]
+    if not shown or "none" in shown:
+        fails.append(f"--click: the combobox popup is not displayed after the click: {shown}")
+    if not (value(out, "HIDDEN") or "").startswith("1 component(s) hidden after the clicks"):
+        fails.append(f"--click: expected HIDDEN to count Panel ONE alone, after the clicks:\n{out}")
+    _, err_out, _, _ = render(FIXTURES / "render-error.zul", "--click", "$t2")
+    if value(err_out, "CLICKS") != "skipped — the error page is not your UI":
+        fails.append(f"--click on the error page: expected a skipped CLICKS line:\n{err_out}")
+    return fails
+
+
 def renderer_argv(stderr):
     """The launcher command line, as --debug lists it one item per line."""
     lines = stderr.splitlines()
@@ -1340,6 +1381,7 @@ CHECKS = [
     ("A29b listeners MVVM  ", check_a29b_listeners_mvvm),
     ("A29c listeners additive", check_a29c_listeners_is_additive),
     ("A29d listeners skipped", check_a29d_listeners_says_why_it_did_not_list),
+    ("A30 --click          ", check_a30_click_runs_client_side_and_names_server_events),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

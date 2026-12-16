@@ -349,8 +349,13 @@ each node resolves through the client engine (`zk.Widget.$(node)`) to its ZUL id
    *"judge structure, not pixels… never edit the ZUL for a cosmetic difference alone"* — and would flag
    sample-data differences as defects. A diff score would pull the agent into exactly the pixel-chasing
    the skill spends a paragraph forbidding. Structural findings deliver the safety without the trap.
-2. **Not a real servlet container.** No session persistence across requests, no AU round-trips, no click
-   simulation. **First paint is the contract.**
+2. **Not a real servlet container.** No session persistence across requests, no AU round-trips. **First
+   paint is the contract** — with one opt-in exception: `--click` (2026-12-16, D3) performs
+   *client-side* clicks before the capture. Measured on launcher 2.0.0: a tab switch, a dropdown, a
+   groupbox collapse and a literal tree item expanding happen in the browser alone, while an AU
+   request is answered 200 and its handler never runs. So the flag reports every click that reached
+   for the server as `server event` instead of pretending it worked; server-side interaction stays
+   out of scope.
 3. **No change to the IntelliJ plugin's defaults.** Every new capability is opt-in at the CLI.
 4. **No new required network dependency at render time** beyond the one-off launcher download.
 

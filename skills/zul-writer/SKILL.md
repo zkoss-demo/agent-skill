@@ -627,7 +627,7 @@ drive a re-render:
 - **Placeholder rows** in a `<grid>`/`<listbox>`/`<tree>` whose `model` is bound (e.g. rows reading `each.product`) — dimmed sample rows keep the component's real geometry.
 - **A whole section missing where an `<include>` has a bound `src`** — this one is *not* placeholdered. A constant literal (`src="@load('~./page.zul')"`) is included for real; anything the ViewModel supplies (`src="@load(vm.page)"`) leaves `src` unset, so the include contributes **nothing** and you see a silent gap, not dimmed text. Adding a hard-coded `src` to "fix" the gap breaks the real page.
 - **Anything a Composer or ViewModel would populate** — default values, initial selections, computed labels, i18n text. `apply="..."` composers are no-ops here.
-- **Anything requiring a server round-trip** — button clicks, paging, sorting, tree expansion, selection highlighting, a `<window>` or popup opened by an event. Only the first-paint state exists. Client-side `w:` handlers *do* run, and so does `<zscript>`.
+- **Anything requiring a server round-trip** — an event handler in a Composer, ViewModel or zscript (`onClick='...'` does not run), paging, sorting, data loaded on demand, a `<window>` opened by an event. Client-side `w:` handlers *do* run, and so does top-level `<zscript>`. What opens client-side is reachable: a tab switch, a dropdown or popup, a groupbox or a literal tree item expanding — `--click` performs those before the capture (see `HIDDEN:` below).
 - **Theme-dependent colours and spacing** when the theme jar isn't a project dependency.
 - **Exact spacing, font rendering, sub-pixel alignment, or a colour that is merely close** to the mockup.
 - **Data content from the mockup** — sample data will differ. Compare the *shape* of the UI, not the values in it.
@@ -647,7 +647,13 @@ round-trip"* down still holds in both modes.
 Lists each component hidden at first paint (outermost only), with its `visible` expression from the
 `.zul` when it has an id. A detail pane gated on a selection or a "no results" message has a second
 layout this image never reached, and defects hide there preferentially. For each entry the request
-expects to be seen, arrange a second render that shows it (start with a row selected in `@Init`,
+expects to be seen, render the state that shows it. When it opens client-side — an unselected tab,
+a popup or dropdown, a collapsed groupbox or tree item — pass `--click` with what a user would
+click: `--click '$t2'` for `<tab id="t2">`, `--click '$cb .z-combobox-button'` for a combobox's
+arrow. ZK's DOM ids are generated, so a ZUL id is written `$id`, never `#id`. The `CLICKS:` line for
+each says `ok`, `no match`, `failed`, or `server event` — a click whose handler the preview never
+runs, so what it would change is not in the image. A state only the server produces needs a
+second render instead (start with a row selected in `@Init`,
 render, put it back) and compare the pane's *geometry* across the two. Omitted when nothing is
 hidden. See *A page with an empty state* in
 [references/preview-guidelines.md](references/preview-guidelines.md) for the measured case.

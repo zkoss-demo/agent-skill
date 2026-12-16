@@ -1,0 +1,21 @@
+<!-- Fixture for the click flag (A30): two client-side interactions and one that needs the server. -->
+<zk>
+  <vlayout>
+    <combobox id="cb">
+      <comboitem label="Apple"/>
+      <comboitem label="Banana"/>
+    </combobox>
+    <tabbox width="400px">
+      <tabs>
+        <tab id="t1" label="One"/>
+        <tab id="t2" label="Two"/>
+      </tabs>
+      <tabpanels>
+        <tabpanel>Panel ONE</tabpanel>
+        <tabpanel>Panel TWO</tabpanel>
+      </tabpanels>
+    </tabbox>
+    <button id="btn" label="Server" onClick='lbl.setValue("clicked")'/>
+    <label id="lbl" value="initial"/>
+  </vlayout>
+</zk>

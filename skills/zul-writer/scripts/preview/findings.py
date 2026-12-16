@@ -235,16 +235,19 @@ def _zul_visible_expressions(zul: Path) -> dict:
     return found
 
 
-def emit_hidden(state, zul: Path):
-    """Omitted entirely when nothing is hidden, so most pages print what they always did."""
+def emit_hidden(state, zul: Path, clicked=False):
+    """Omitted entirely when nothing is hidden, so most pages print what they always did.
+    After --click the image is no longer the first paint, so the header stops calling it that."""
     hidden = state.get("hidden") or {}
     items = hidden.get("items") or []
     if not items:
         return
     total = hidden.get("total", len(items))
     expressions = _zul_visible_expressions(zul)
-    emit("HIDDEN", f"{total} component(s) hidden at first paint -- this image does not show "
-                   f"them; render the state that shows them before judging that layout")
+    when = "after the clicks" if clicked else "at first paint"
+    emit("HIDDEN", f"{total} component(s) hidden {when} -- this image does not show them; "
+                   f"open them with --click (a tab, a popup's opener, a collapsed caption; a "
+                   f"ZUL id is written $id) and render again before judging that layout")
     for item in items[:HIDDEN_PRINT_CAP]:
         locator = (f"{item['tag']}#{item['id']}" if item["id"]
                    else f'{item["tag"]} "{item["text"]}"' if item.get("text") else item["tag"])

@@ -173,7 +173,7 @@ def _one_line(text, limit=200):
 
 
 def capture(url, out_path: Path, args, warnings, controllers, layout, state, probes, dom,
-            literal_groups=()):
+            clicks, literal_groups=()):
     """Returns (http_status, error_details_or_None).
 
     `controllers` is mutated in place (same idiom as `warnings`) with what the launcher
@@ -324,6 +324,8 @@ def capture(url, out_path: Path, args, warnings, controllers, layout, state, pro
                 page.evaluate("() => (document.fonts ? document.fonts.ready : null)")
 
             details = _scrape_error(page) if status >= 500 else None
+            if details is None:
+                _click(page, args, clicks, timeout_ms)
 
             # Last of the waits and deliberately so: it is the only one that asks about the
             # pixels rather than about a subsystem. Skipped on the launcher's error page, which
@@ -416,6 +418,87 @@ def capture(url, out_path: Path, args, warnings, controllers, layout, state, pro
             return status, details
         finally:
             browser.close()
+
+
+# --- Clicking before the capture (--click) --------------------------------
+# The launcher answers an AU request with 200 and runs nothing: no listener, no zscript handler,
+# no binder command. Measured on launcher 2.0.0 + ZK 10.2.1: a button whose onClick sets a
+# label posted to /zkau, got 200, and the label never changed -- with nothing on the page to
+# say so. A combobox, menu, tab, groupbox, tree item and datebox, by contrast, opened or
+# switched entirely client-side and posted nothing. So the one thing a click result must say is
+# whether it reached for the server: that is the line between "the image shows what a user
+# would see" and "the image shows what a user would see if the handler did nothing".
+CLICK_TIMEOUT_MS = 5000      # actionability wait for one click; a hidden target fails here
+CLICK_QUIET_MS = 300         # ZK queues an event before posting it; give it time to leave
+
+
+# ZK renders every widget with a generated uuid as its DOM id, so `#t2` -- the id the .zul
+# declares -- matches nothing in the page. `$t2` is ZK's own client-side spelling of "the widget
+# whose ZUL id is t2", and whatever follows the first space is a CSS selector inside that widget's
+# root node: `$cb .z-combobox-button` is the dropdown arrow of the combobox with id="cb".
+ZUL_ID_TARGET_JS = """([name, inner, mark]) => {
+  const w = window.zk && zk.Widget && zk.Widget.$ ? zk.Widget.$('$' + name) : null;
+  let node = w && w.$n ? w.$n() : null;
+  if (node && inner) node = node.querySelector(inner);
+  if (!node) return false;
+  node.setAttribute('data-preview-click', mark);
+  return true;
+}"""
+
+
+def _click_target(page, selector, index):
+    """A Playwright locator for the selector, or None when a `$id` names no widget."""
+    if not selector.startswith("$"):
+        return page.locator(selector)
+    name, _, inner = selector[1:].partition(" ")
+    mark = str(index)
+    if not page.evaluate(ZUL_ID_TARGET_JS, [name, inner.strip(), mark]):
+        return None
+    return page.locator(f'[data-preview-click="{mark}"]')
+
+
+def _no_match_hint(selector):
+    if selector.startswith("#"):
+        return ("nothing on the page matches it -- ZK's DOM ids are generated, so a ZUL id is "
+                f"written ${selector[1:]}, not {selector}")
+    return "nothing on the page matches it"
+
+
+def _click(page, args, clicks, timeout_ms):
+    """Click each --click selector in order, appending one result per selector. Never raises:
+    a click that cannot happen is a result to report, not a reason to lose the render."""
+    from playwright.sync_api import TimeoutError as PWTimeout
+
+    posted = []
+    page.on("request", lambda r: posted.append(r.url) if r.method == "POST"
+            and ZKAU_PATH.rstrip("/") in r.url else None)
+    for selector in args.click:
+        result = {"selector": selector, "result": "ok", "detail": None}
+        try:
+            target = _click_target(page, selector, len(clicks))
+            if target is None or target.count() == 0:
+                result.update(result="no match", detail=_no_match_hint(selector))
+                clicks.append(result)
+                continue
+            before = len(posted)
+            target.first.click(timeout=CLICK_TIMEOUT_MS)
+            page.wait_for_timeout(CLICK_QUIET_MS)
+            with contextlib.suppress(PWTimeout):
+                page.wait_for_function(ZK_READY, timeout=timeout_ms)
+            with contextlib.suppress(PWTimeout):
+                page.wait_for_load_state("networkidle", timeout=2000)
+            if len(posted) > before:
+                result.update(result="server event",
+                              detail="the click was sent to the server, which the preview does "
+                                     "not run: whatever its handler would change is not shown")
+        except PWTimeout:
+            result.update(result="failed", detail=f"not clickable within "
+                                                  f"{CLICK_TIMEOUT_MS // 1000}s (hidden, covered "
+                                                  f"or disabled)")
+        except Exception as failure:
+            result.update(result="failed", detail=str(failure).splitlines()[0])
+        debug("click", f"{selector}: {result['result']}")
+        clicks.append(result)
 
 
 def _measure(page, args, layout, state, probes, client_errors, literal_groups):

@@ -292,7 +292,8 @@ was taken back on it: **measured at 1265px with nothing selected and 422px with 
 The `HIDDEN:` block names these regions for you: every component hidden at first paint, outermost
 only, with its `visible` expression from the `.zul` when it has an id. Components that never draw
 (`<style>`, `<script>`, `<timer>`) are left out. An entry the request expects to be seen is a state
-this render did not reach.
+this render did not reach. When that state opens client-side, `--click` reaches it (see *Clicking
+before the capture*); a selected row, as here, is server state and needs the second render below.
 
 Arranging the second render costs one line in the controller: start with a row selected
 (`selectedItem = items.get(0)` in `@Init`), render, then put it back. Do the same for a page whose
@@ -580,6 +581,42 @@ not yet know what to probe, then grep the file. It is a file rather than a block
 measured, a typical generated page is ~24 KB of DOM but a 200-row grid is **231 KB**, and data
 tables are exactly what this skill generates.
 
+## Clicking before the capture (`--click`)
+
+`--click '<selector>'` clicks the first element matching the selector after ZK has mounted and
+before the image is taken. Repeatable; the clicks run in order, and the image and every block after
+`CLICKS:` (`LAYOUT:`, `STATE:`, `HIDDEN:`, `PROBE:`) describe the page after them.
+
+**Selectors.** ZK gives every widget a generated uuid as its DOM id, so the id written in the `.zul`
+is not in the DOM and `#t2` matches nothing. Write a ZUL id as **`$t2`**, ZK's own client-side
+spelling, optionally followed by a CSS selector inside that widget: `$cb .z-combobox-button` is the
+arrow of `<combobox id="cb">`, `$ti .z-tree-icon` the toggle of `<treeitem id="ti">`. Any other
+selector is plain CSS against the rendered DOM. A `#id` that matches nothing is reported with the
+`$id` spelling.
+
+```
+CLICKS: 3 before the capture -- the image and every block below show the page after them
+  - ok           | $t2
+  - server event | $btn | the click was sent to the server, which the preview does not run: whatever its handler would change is not shown
+  - no match     | #t1 | nothing on the page matches it -- ZK's DOM ids are generated, so a ZUL id is written $t1, not #t1
+```
+
+**What a click can and cannot reach.** Measured on launcher 2.0.0 with stock ZK 10.2.1: a combobox
+dropdown, a menu, a tab switch, a groupbox collapse, a literal `<treeitem open="false">` expanding
+and a datebox calendar all happened in the browser and sent nothing to the server. A button with an
+`onClick` handler — zscript here; a Composer or ViewModel handler is the same request — sent its
+event to `/zkau`, the launcher answered 200, and the handler never ran: the label it sets kept its
+first-paint text, with nothing on the page to say so. That silence is why the result is
+`server event` rather than `ok`: the image shows the page as if the handler did nothing. Data a
+component loads from the server when opened (a model-backed tree's children, the next page of a
+paged listbox) is not reachable for the same reason; this was not separately measured.
+
+The other results: `no match` (nothing matches), `failed` (matched, but not clickable within 5s —
+hidden, covered or disabled; a menuitem inside a closed menupopup is the usual case, so click its
+menu first). Clicks behave as a user's do, so a click anywhere else closes an open popup or
+dropdown: put the click that opens one last. On the launcher's error page no click runs and the line reads `CLICKS: skipped`.
+`--report json` carries the same list under `clicks` (null without the flag).
+
 ## Event listeners (`--listeners`)
 
 Layer 7 reads the controller and the ZUL as text. `--listeners` asks the rendered page instead:
@@ -738,7 +775,7 @@ Useful flags: `--debug` (see above), `--width`/`--height` (default 1280x900), `-
 whole scrollable page, `--timeout` for slow pages, `--browser-channel chrome|msedge|chromium`,
 `--launcher-version` to move off the pinned render helper, `--run-controllers` /
 `--no-run-controllers` to run (or force off) the project's real controllers,
-`--controller-timeout` for their budget, `--fail-on-layout` to exit 4 when the `LAYOUT:`
+`--controller-timeout` for their budget, `--click` to open a tab, popup or collapsed section before the capture (see *Clicking before the capture*), `--fail-on-layout` to exit 4 when the `LAYOUT:`
 block has any finding, and `--report json[:<path>]` to write the run as one JSON object as well
 (see *The JSON report* above).
 
