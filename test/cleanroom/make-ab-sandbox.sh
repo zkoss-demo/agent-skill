@@ -22,8 +22,8 @@ ARM="${2:?arm must be A or B}"
 RUN_NAME="${3:?run name required}"
 ROOT="$HOME/Documents/workspace/zul-writer-cleanroom/ab/$RUN_NAME"
 # The skill release under test.
-SKILL_REF="${SKILL_REF:-v3.2.0}"
-SKILL_VERSION="${SKILL_VERSION:-3.2.0}"
+SKILL_REF="${SKILL_REF:-v3.3.0}"
+SKILL_VERSION="${SKILL_VERSION:-3.3.0}"
 
 [ -f "$SCENARIO" ] || { echo "no such scenario: $SCENARIO" >&2; exit 1; }
 case "$ARM" in A|B) ;; *) echo "arm must be A or B" >&2; exit 1 ;; esac
