@@ -77,7 +77,9 @@ def parse_args(argv):
     parser.add_argument("--probe", action="append", default=[], metavar="<css-selector>",
                         help="report the rendered DOM for every element matching this "
                              "selector: its opening tag, its measured box and the computed "
-                             "styles a layout or icon defect turns on. Repeatable. Reach for "
+                             "styles a layout or icon defect turns on. A ZUL id is written $id "
+                             "(ZK's DOM ids are generated), optionally followed by CSS inside "
+                             "it. Repeatable. Reach for "
                              "it when the image shows something is wrong but not why; it "
                              "reads the render you already have rather than costing another. "
                              "Adds a PROBE: block and nothing else.")

@@ -1,5 +1,7 @@
 """The stdout `KEY: value` contract."""
 
+import re
+
 
 LAYOUT_PRINT_CAP = 25       # spec P1-3: cap the printed list, never truncate silently
 
@@ -8,6 +10,17 @@ LAYOUT_PRINT_CAP = 25       # spec P1-3: cap the printed list, never truncate si
 
 def emit(key, value):
     print(f"{key}: {value}")
+
+
+def zul_id_hint(selector):
+    """For a --click or --probe selector that matched nothing: when it ends in a CSS id, that id
+    was almost certainly the .zul's, which ZK never puts in the DOM (its DOM ids are generated
+    uuids). None when there is nothing better to suggest."""
+    found = re.search(r"#([A-Za-z_][\w-]*)$", selector)
+    if selector.startswith("$") or not found:
+        return None
+    return (f"ZK's DOM ids are generated, so a ZUL id is written ${found.group(1)}, "
+            f"not {selector}")
 
 
 def emit_warnings(warnings):
@@ -39,6 +52,9 @@ def emit_probe(probes):
         total = probe.get("total", 0)
         shown = probe.get("elements") or []
         print(f"  {probe['selector']}  —  {total} match{'' if total == 1 else 'es'}")
+        hint = zul_id_hint(probe["selector"]) if total == 0 else None
+        if hint:
+            print(f"    {hint}")
         for element in shown:
             rect, styles = element["rect"], element["styles"]
             print(f"    - {element['html']}")

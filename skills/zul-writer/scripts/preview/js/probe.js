@@ -1,7 +1,19 @@
 ([selector, matchCap, htmlCap]) => {
   let nodes;
   try {
-    nodes = Array.from(document.querySelectorAll(selector));
+    if (selector.startsWith('$')) {
+      // A ZUL id: ZK's DOM ids are generated uuids, so `$name` asks ZK for the widget whose
+      // .zul id is `name`, and anything after the first space is CSS inside its root node.
+      // Same spelling as --click (ZUL_ID_TARGET_JS in capture.py).
+      const space = selector.indexOf(' ');
+      const name = space < 0 ? selector.slice(1) : selector.slice(1, space);
+      const inner = space < 0 ? '' : selector.slice(space + 1).trim();
+      const w = window.zk && zk.Widget && zk.Widget.$ ? zk.Widget.$('$' + name) : null;
+      const root = w && w.$n ? w.$n() : null;
+      nodes = !root ? [] : inner ? Array.from(root.querySelectorAll(inner)) : [root];
+    } else {
+      nodes = Array.from(document.querySelectorAll(selector));
+    }
   } catch (e) {
     // A malformed selector is the caller's typo, not a failed render: it comes back as
     // data on this object and is printed as such, never raised.

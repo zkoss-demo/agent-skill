@@ -707,6 +707,26 @@ def check_a19_probe_is_additive_and_reports_the_dom():
     return fails
 
 
+def check_a19c_probe_resolves_a_zul_id():
+    """A19c: a ZUL id never reaches the DOM, so `label#lbl` -- the shape a LAYOUT locator takes --
+    matches nothing and must say how to write it, while `$lbl` and `$cb <css>` reach the widget."""
+    with tempfile.TemporaryDirectory() as tmp:
+        report_path = Path(tmp) / "r.json"
+        code, out, _ = cli("--launcher-jar", JAR, "--out", str(Path(tmp) / "o.png"),
+                           "--report", f"json:{report_path}", "--probe", "label#lbl",
+                           "--probe", "$lbl", "--probe", "$cb .z-combobox-button",
+                           str(FIXTURES / "click-client-side.zul"))
+        data = json.loads(report_path.read_text()) if report_path.is_file() else {}
+    fails = [] if code == 0 else [f"probe $id: expected exit 0, got {code}\n{out}"]
+    totals = {p["selector"]: p.get("total") for p in data.get("probe") or []}
+    expected = {"label#lbl": 0, "$lbl": 1, "$cb .z-combobox-button": 1}
+    if totals != expected:
+        fails.append(f"probe $id: expected {expected}, got {totals}")
+    if "a ZUL id is written $lbl, not label#lbl" not in out:
+        fails.append(f"probe $id: the 0-match line does not offer $lbl:\n{out}")
+    return fails
+
+
 def check_a19b_probe_pins_the_icon_carrier_rule():
     """A19b: the fact --probe exists to deliver. All four carriers ask for the SAME ::before
     glyph; only the <label> misses the icon font. Asserting the glyph is EQUAL and the font
@@ -1365,6 +1385,7 @@ CHECKS = [
     ("A18 zk engine detected", check_a18_zk_engine_is_recognised_on_a_busy_page),
     ("A19 --probe          ", check_a19_probe_is_additive_and_reports_the_dom),
     ("A19b icon carrier    ", check_a19b_probe_pins_the_icon_carrier_rule),
+    ("A19c probe $id       ", check_a19c_probe_resolves_a_zul_id),
     ("A20 --dump-dom       ", check_a20_dump_dom_writes_a_file_and_names_it),
     ("A21 broken icon      ", check_a21_a_broken_icon_is_measured_not_guessed),
     ("A21b icon by weight  ", check_a21b_a_blank_icon_is_caught_when_the_font_stack_is_right),

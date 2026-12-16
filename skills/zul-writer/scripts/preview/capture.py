@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from .common import Skipped, debug, read_js
+from .emit import zul_id_hint
 from .findings import HIDDEN_COLLECT_CAP, HIDDEN_JS, LITERAL_ROWS_JS, STATE_COLLECT_CAP, STATE_JS, literal_row_findings
 
 
@@ -436,6 +437,7 @@ CLICK_QUIET_MS = 300         # ZK queues an event before posting it; give it tim
 # declares -- matches nothing in the page. `$t2` is ZK's own client-side spelling of "the widget
 # whose ZUL id is t2", and whatever follows the first space is a CSS selector inside that widget's
 # root node: `$cb .z-combobox-button` is the dropdown arrow of the combobox with id="cb".
+# --probe takes the same spelling (js/probe.js); keep the two in step.
 ZUL_ID_TARGET_JS = """([name, inner, mark]) => {
   const w = window.zk && zk.Widget && zk.Widget.$ ? zk.Widget.$('$' + name) : null;
   let node = w && w.$n ? w.$n() : null;
@@ -457,13 +459,6 @@ def _click_target(page, selector, index):
     return page.locator(f'[data-preview-click="{mark}"]')
 
 
-def _no_match_hint(selector):
-    if selector.startswith("#"):
-        return ("nothing on the page matches it -- ZK's DOM ids are generated, so a ZUL id is "
-                f"written ${selector[1:]}, not {selector}")
-    return "nothing on the page matches it"
-
-
 def _click(page, args, clicks, timeout_ms):
     """Click each --click selector in order, appending one result per selector. Never raises:
     a click that cannot happen is a result to report, not a reason to lose the render."""
@@ -477,7 +472,9 @@ def _click(page, args, clicks, timeout_ms):
         try:
             target = _click_target(page, selector, len(clicks))
             if target is None or target.count() == 0:
-                result.update(result="no match", detail=_no_match_hint(selector))
+                hint = zul_id_hint(selector)
+                result.update(result="no match",
+                              detail="nothing on the page matches it" + (f" -- {hint}" if hint else ""))
                 clicks.append(result)
                 continue
             before = len(posted)

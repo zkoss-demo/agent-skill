@@ -530,7 +530,11 @@ page. ZK sends a `zkmx([...])` bootstrap that restates the `.zul`; the class nam
 are all built afterwards by the client engine. Reading the served HTML tells you what you already
 wrote.
 
-`--probe '<css-selector>'` reports each match as the browser built it. Repeatable; capped at 10
+`--probe '<css-selector>'` reports each match as the browser built it. A component with a ZUL id is
+written `$id`, optionally followed by CSS inside it (`$cb .z-combobox-button`) — the same spelling as
+`--click`, because ZK's DOM ids are generated uuids and `#id` never matches; a `LAYOUT:` locator
+such as `label#total` is therefore probed as `$total`, and a `#id` selector that matches nothing
+prints that spelling under its `0 matches` line. Repeatable; capped at 10
 elements per selector and 200 characters of the opening tag, with an `... and N more` tail — the
 same truncation idiom `LAYOUT:` and `WARNINGS:` use.
 

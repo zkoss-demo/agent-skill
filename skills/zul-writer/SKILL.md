@@ -606,8 +606,9 @@ Judge **structure**, not pixels and not data. Fix only these:
 An empty box where an icon belongs, a component you cannot find, a colour or width nobody asked for:
 the PNG proves something is wrong, says nothing about why, and re-rendering produces the same PNG.
 **Probe the element instead of re-rendering.** `--probe '<css-selector>'` reports every match as the
-browser built it — opening tag, measured box, computed styles — and a `LAYOUT:` locator can be pasted
-straight in. `--dump-dom` writes the whole post-mount DOM to a file to grep when you do not yet know
+browser built it — opening tag, measured box, computed styles. ZK's DOM ids are generated, so a
+component with a ZUL id is probed as `$id` (`label#total` in `LAYOUT:` becomes `--probe '$total'`,
+and `'$total .z-label'` reaches inside it); the other selectors are plain CSS against the DOM. `--dump-dom` writes the whole post-mount DOM to a file to grep when you do not yet know
 what to ask for. The served response is only a bootstrap that restates your `.zul`; the DOM is where
 the page exists. Details: *Probing the rendered DOM* in
 [references/preview-guidelines.md](references/preview-guidelines.md).
