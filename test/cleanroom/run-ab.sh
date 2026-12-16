@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Run one writer session of the with/without-skill comparison in a sandbox made
+# by make-ab-sandbox.sh, and keep its full transcript.
+#
+#   ./test/cleanroom/run-ab.sh <sandbox-dir> [cap-minutes]
+#
+# Isolation: the session starts from an empty environment (env -i) and its own
+# Claude config dir, so it sees none of this machine's CLAUDE.md, memory, user
+# skills, plugins, hooks, output style or MCP servers. The config dir must be
+# logged in once by hand:
+#
+#   CLAUDE_CONFIG_DIR=~/Documents/workspace/zul-writer-cleanroom/.claude-config claude
+#   (then /login, then /exit)
+#
+# The cap only stops a runaway session; it is not a measurement.
+set -euo pipefail
+
+SANDBOX="$(cd "${1:?usage: run-ab.sh <sandbox-dir> [cap-minutes]}" && pwd)"
+CAP_MIN="${2:-30}"
+CONFIG_DIR="$HOME/Documents/workspace/zul-writer-cleanroom/.claude-config"
+MODEL="claude-sonnet-5-5"
+OUT="$SANDBOX.out"
+PROMPT="Read BRIEF.md in the current directory and do what it asks."
+
+[ -f "$SANDBOX/BRIEF.md" ] || { echo "not a sandbox: $SANDBOX" >&2; exit 1; }
+[ -d "$CONFIG_DIR" ] || { echo "config dir missing; log in first (see header)" >&2; exit 1; }
+[ -e "$OUT" ] && { echo "refusing to overwrite $OUT" >&2; exit 1; }
+mkdir -p "$OUT"
+
+cd "$SANDBOX"
+date -u +%FT%TZ > "$OUT/started"
+set +e
+JDK="$(/usr/libexec/java_home -v 17)"
+env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL=/bin/bash TERM=dumb LANG=en_US.UTF-8 \
+  JAVA_HOME="$JDK" PATH="$JDK/bin:$(dirname "$(command -v uv)"):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Applications/maven-3.9.1/bin:$HOME/.local/bin" \
+  CLAUDE_CONFIG_DIR="$CONFIG_DIR" DO_NOT_TRACK=1 \
+  timeout "$((CAP_MIN * 60))" \
+  claude -p "$PROMPT" \
+    --model "$MODEL" \
+    --output-format stream-json --verbose \
+    --permission-mode bypassPermissions \
+    --strict-mcp-config --mcp-config '{"mcpServers":{}}' \
+  > "$OUT/transcript.jsonl" 2> "$OUT/stderr.txt"
+echo $? > "$OUT/exit-code"
+set -e
+date -u +%FT%TZ > "$OUT/finished"
+echo "done: $SANDBOX (exit $(cat "$OUT/exit-code"); 124 means the cap stopped it)"

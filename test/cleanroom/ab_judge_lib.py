@@ -1,0 +1,239 @@
+"""Find and drive ZK widgets by what a user sees: label text, header text, button text.
+
+Shared by the per-scenario functional scripts of the with/without-skill
+comparison. Nothing here knows ids or the delivery's source: a widget that
+cannot be found by its visible label makes the item "untestable".
+"""
+import re
+import time
+
+VIEWPORT = {"width": 1366, "height": 768}
+
+
+class Untestable(Exception):
+    """The script could not find or drive what the item needs."""
+
+
+def norm(s):
+    return re.sub(r"[\s*:：]+", " ", s or "").strip().lower()
+
+
+def number(s):
+    m = re.search(r"-?[\d,]*\.?\d+", (s or "").replace(" ", ""))
+    if not m:
+        raise Untestable(f"no number in {s!r}")
+    return float(m.group(0).replace(",", ""))
+
+
+def settle(page, ms=400):
+    """Wait for ZK's AU round trip to finish."""
+    try:
+        page.wait_for_function("() => !window.zAu || !zAu.processing()", timeout=5000)
+    except Exception:
+        pass
+    page.wait_for_timeout(ms)
+
+
+_FIND = r"""
+([label, kind]) => {
+  const norm = s => (s || '').replace(/[\s*:：]+/g, ' ').trim().toLowerCase();
+  const vis = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
+  const want = norm(label);
+  const all = [...document.querySelectorAll('span,label,div,td,th')].filter(vis);
+  const leaf = (e, ok) => ok(norm(e.innerText)) && ![...e.children].some(c => ok(norm(c.innerText)));
+  // Exact label first; then a label with a short suffix, e.g. "Total Lines (EUR)".
+  let cands = all.filter(e => leaf(e, t => t === want));
+  if (!cands.length) cands = all.filter(e => leaf(e, t => t.startsWith(want + ' ') && t.length <= want.length + 12));
+  for (const lab of cands) {
+    let anc = lab;
+    for (let i = 0; i < 6 && anc; i++, anc = anc.parentElement) {
+      const after = [...anc.querySelectorAll(kind === 'input' ? 'input,select,textarea' : 'span,div,input')]
+        .filter(e => vis(e) && !lab.contains(e) && (lab.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
+      const hit = kind === 'input' ? after[0]
+        : after.find(e => (e.tagName === 'INPUT' ? e.value : (e.children.length ? '' : e.innerText)).trim()
+                          && norm(e.tagName === 'INPUT' ? e.value : e.innerText) !== '');
+      if (hit) {
+        hit.setAttribute('data-ab', label);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+"""
+
+
+def field(page, label):
+    """The input that follows a visible label."""
+    if not page.evaluate(_FIND, [label, "input"]):
+        raise Untestable(f"no input after label {label!r}")
+    h = page.locator(f'[data-ab="{label}"]').first.element_handle()
+    page.evaluate("e => e.removeAttribute('data-ab')", h)
+    return h
+
+
+def value_after(page, label):
+    """The first visible text or input value after a visible label."""
+    if not page.evaluate(_FIND, [label, "value"]):
+        raise Untestable(f"no value after label {label!r}")
+    h = page.locator(f'[data-ab="{label}"]').first.element_handle()
+    page.evaluate("e => e.removeAttribute('data-ab')", h)
+    return h
+
+
+def read(handle):
+    return handle.evaluate("e => e.tagName === 'INPUT' || e.tagName === 'TEXTAREA' ? e.value : "
+                           "e.tagName === 'SELECT' ? e.options[e.selectedIndex]?.text || '' : e.innerText").strip()
+
+
+def editable(handle):
+    return handle.evaluate("e => (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA' || e.tagName === 'SELECT')"
+                           " && !e.disabled && !e.readOnly && !e.closest('.z-combobox-disabled,.z-datebox-disabled')")
+
+
+def can_open_dropdown(handle):
+    """Whether a combobox/select still opens; disabled widgets do not."""
+    return handle.evaluate("e => e.tagName === 'SELECT' ? !e.disabled : "
+                           "!e.disabled && !e.closest('[class*=-disabled]')")
+
+
+def pick(page, handle, index):
+    """Choose the index-th option of a ZK combobox, select-mold listbox or native select."""
+    tag = handle.evaluate("e => e.tagName")
+    if tag == "SELECT":
+        handle.select_option(index=index + handle.evaluate("e => e.options[0] && !e.options[0].value && /select|choose|--/i.test(e.options[0].text) ? 1 : 0"))
+        settle(page)
+        return
+    btn = handle.evaluate_handle("e => e.parentElement.querySelector('[class$=-button]')").as_element()
+    if not btn:
+        raise Untestable("dropdown has no button")
+    btn.click()
+    settle(page, 300)
+    items = page.locator(".z-combobox-popup:visible .z-comboitem, .z-bandbox-popup:visible .z-listitem")
+    if items.count() <= index:
+        raise Untestable(f"dropdown has {items.count()} items, need {index + 1}")
+    items.nth(index).click()
+    settle(page)
+
+
+def type_into(page, handle, text):
+    """Type like a user and leave the field, then wait for the server's answer."""
+    handle.click(click_count=3)
+    handle.press("ControlOrMeta+a")
+    handle.press("Backspace")
+    handle.type(str(text), delay=30)
+    try:
+        with page.expect_response(lambda r: "/zkau" in r.url, timeout=3000):
+            handle.press("Tab")
+    except Exception:  # rejected on the client: no request is sent
+        pass
+    settle(page, 500)
+
+
+def set_value(page, get_handle, text, tries=3):
+    """Type into an input found afresh each try, until it holds the text.
+
+    A grid row can be re-rendered by the server while the script types, which
+    silently drops the value; reading it back and retrying keeps that from
+    looking like a defect of the delivery.
+    """
+    for _ in range(tries):
+        type_into(page, get_handle(), text)
+        try:
+            if number(read(get_handle())) == number(str(text)):
+                return
+        except Untestable:
+            pass
+    raise Untestable(f"could not enter {text!r}")
+
+
+def button(page, pattern):
+    loc = page.locator(".z-button, button, .z-toolbarbutton, a.z-a").filter(has_text=re.compile(pattern, re.I))
+    loc = loc.locator("visible=true")
+    if loc.count() == 0:
+        raise Untestable(f"no button matching {pattern!r}")
+    return loc.first
+
+
+def button_enabled(loc):
+    return loc.evaluate("e => !e.disabled && !e.closest('[class*=-disabled]') && !/disd|disabled/.test(e.className)")
+
+
+def page_text(page):
+    return page.evaluate("() => document.body.innerText")
+
+
+def feedback_after(page, before_text):
+    """Text that appeared after an action: a message box, notification, error box or new inline text."""
+    settle(page, 300)
+    boxes = page.locator(".z-messagebox-window:visible, .z-window-modal:visible, .z-notification:visible, "
+                         ".z-errorbox:visible, .z-errbox:visible")
+    for _ in range(10):  # client-side constraint boxes and notifications appear a little later
+        if boxes.count():
+            return boxes.first.inner_text().strip() or "(message box)"
+        new = set(page_text(page).splitlines()) - set(before_text.splitlines())
+        new = [s.strip() for s in new if len(s.strip()) > 8 and not re.fullmatch(r"[\d.,\s-]+", s.strip())]
+        if new:
+            return " | ".join(new)
+        page.wait_for_timeout(200)
+    return ""
+
+
+def dismiss(page):
+    for sel in (".z-messagebox-window:visible .z-button", ".z-window-modal:visible .z-window-close",
+                ".z-notification:visible .z-notification-close"):
+        loc = page.locator(sel)
+        if loc.count():
+            loc.first.click()
+            settle(page)
+            return
+
+
+class Grid:
+    """A grid or listbox found by one of its header texts."""
+
+    def __init__(self, page, header):
+        self.page = page
+        ok = page.evaluate(r"""h => {
+          const norm = s => (s || '').replace(/[\s*:：.]+/g, ' ').trim().toLowerCase();
+          const th = [...document.querySelectorAll('.z-column,.z-listheader,th')].find(e => norm(e.innerText) === norm(h));
+          const g = th && th.closest('.z-grid,.z-listbox');
+          if (!g) return false;
+          document.querySelectorAll('[data-ab-grid]').forEach(e => e.removeAttribute('data-ab-grid'));
+          g.setAttribute('data-ab-grid', '1');
+          return true;
+        }""", header)
+        if not ok:
+            raise Untestable(f"no grid with header {header!r}")
+        self.root = page.locator('[data-ab-grid="1"]')
+        self.headers = [norm(t).rstrip(".") for t in
+                        self.root.locator(".z-column, .z-listheader").all_inner_texts()]
+
+    def col(self, header):
+        h = norm(header).rstrip(".")
+        for i, t in enumerate(self.headers):
+            if t == h or t.startswith(h):
+                return i
+        raise Untestable(f"no column {header!r} in {self.headers}")
+
+    def rows(self):
+        return self.root.locator(".z-row:visible, .z-listitem:visible").all()
+
+    def cell(self, row, header):
+        return row.locator(":scope > td").nth(self.col(header))
+
+    def cell_text(self, row, header):
+        c = self.cell(row, header)
+        inp = c.locator("input")
+        return (inp.first.input_value() if inp.count() else c.inner_text()).strip()
+
+    def cell_input(self, row, header):
+        inp = self.cell(row, header).locator("input, select")
+        if not inp.count():
+            raise Untestable(f"column {header!r} has no input")
+        return inp.first.element_handle()
+
+
+def zk_errors(page):
+    """ZK client error boxes currently on the page."""
+    return page.locator("#zk_err:visible, .z-error:visible").count()
