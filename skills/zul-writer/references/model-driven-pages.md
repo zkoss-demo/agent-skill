@@ -13,8 +13,9 @@ Step 5 and still comes out wrong the first time it is run for real.
 is in front of you. A page you are writing from nothing needs a controller you have not written yet
 — in ZK a Composer or ViewModel belongs to a page, not to a shared service layer, so a new page
 means a new controller and the two-pass path below. Only an existing `.zul` can already name a class,
-and then you open it: if it exists and compiles, there is nothing to extract — render with
-`--run-controllers` from the start and judge the real data.
+and then `inspect-project.py <page.zul>` says whether it exists (`SOURCE:`) and is compiled and
+current (`CLASS:`): if so, there is nothing to extract — render with `--run-controllers` from the
+start and judge the real data.
 
 **What counts as data.** A value that changes when the data changes is data. A word that stays put
 no matter what the data says is chrome, and chrome belongs in the ZUL permanently — column headers,
@@ -43,7 +44,7 @@ into the controller from the start and render that region with `--run-controller
 render, while the rest of the page still goes through the literal pass. The cost is that this page's
 first render now depends on the controller compiling, so read the `CONTROLLERS:` line before
 concluding anything about a chart that is missing: a stale `.class` looks exactly like a chart that
-was never drawn.
+was never drawn. `preview-zul.py --run-controllers` names a stale one in `WARNINGS:`.
 
 ## Pass 2 — extraction, after Step 5 has settled the layout
 

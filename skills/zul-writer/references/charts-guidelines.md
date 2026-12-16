@@ -4,7 +4,8 @@ When the ZUL page requires a `<charts>` component, go through these steps **befo
 
 ## Dependency Check
 
-1. **Check the build file** — look for the `zkcharts` dependency in the project's `pom.xml` or `build.gradle`:
+1. **Read the `ZKCHARTS:` line** of `inspect-project.py` (Step 1). It names the version the build file
+   declares, or says `none`. The dependency it looks for:
 
    ```xml
    <dependency>
@@ -13,7 +14,8 @@ When the ZUL page requires a `<charts>` component, go through these steps **befo
        <version>${zkcharts.version}</version>
    </dependency>
    ```
-Notice that zkcharts has different version with zk. Check https://mavensync.zkoss.org/eval/org/zkoss/chart/zkcharts/ for the latest version.
+ZK Charts is versioned separately from ZK. `inspect-project.py --latest-zkcharts` prints the newest
+release as `ZKCHARTS_LATEST:`.
 
 2. **If the dependency is missing** — ask the user whether they want to add it before continuing.
 

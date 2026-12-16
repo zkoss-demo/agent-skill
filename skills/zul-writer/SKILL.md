@@ -66,7 +66,9 @@ question, and it is the user's to ask.
 The steps you skip still feed the ones you run — Step 4 needs to know whether the page is MVC or
 MVVM, Step 5 needs something to judge the render against. Read those out of the file and the user's
 message rather than restarting Step 1: an existing `.zul` already states its pattern, its layout and
-its ZK version far more reliably than an interview would. Ask only what you genuinely cannot infer.
+its ZK version far more reliably than an interview would. `inspect-project.py <page.zul>` (Step 1)
+prints the page's pattern, its controllers and where their source and compiled class are. Ask only
+what you genuinely cannot infer.
 
 **Called in for one step, report rather than rewrite.** Validating or rendering a page you did not
 write surfaces things nobody asked you to change. Say what you found, then make only the edit that
@@ -97,6 +99,17 @@ Ask only what is still open. The request, the project and any existing file answ
 already — a version in `pom.xml`, a pattern visible in the markup you were pointed at, a layout
 described in the prompt — and re-asking those reads as though you did not look.
 
+**Read the project first, with a script rather than by opening files:**
+
+```bash
+uv run <skill-base-dir>/scripts/inspect-project.py <project-root | page.zul>
+```
+
+It prints one `KEY: value` line per fact — `ZK_VERSION`, `ZK_EDITION` (ce/pe/ee), `ZKCHARTS`,
+`THEME`, `DENSITY`, `WEBAPP`, the project's `PATTERN` and the `USE` it implies — and, given a
+`.zul`, `PAGE_PATTERN` and each `CONTROLLER` with its `SOURCE` and `CLASS` (marked `STALE` when the
+source is newer than the compiled class). Questions 1, 3, 6 and 7 below start from these lines.
+
 Sometimes there is nobody to ask — a scripted run, a batch job, a user who has gone quiet. That is
 not a reason to stop, and it is not a licence to invent an answer either: see *When there is no one
 to ask* after the questions.
@@ -104,7 +117,7 @@ to ask* after the questions.
 ### Questions to Ask
 
 #### 1. ZK Version
-Detect from user's project (check `pom.xml`, `ivy.xml`, or `build.gradle` for ZK dependency version). If not found, ask:
+Take it from the `ZK_VERSION:` line. If that line says it fell back to the default, ask:
 - 9 or before
 - 10.x
 - 11.x
@@ -175,11 +188,12 @@ passes — see *Model-driven pages* in Step 2.
 
 #### 6. ZK Charts (only when charts are needed)
 
-If the ZUL page requires a `<charts>` component, follow [references/charts-guidelines.md](references/charts-guidelines.md) before generating any chart code.
+If the ZUL page requires a `<charts>` component, read the `ZKCHARTS:` line and follow [references/charts-guidelines.md](references/charts-guidelines.md) before generating any chart code.
 
 #### 7. Theme and Data Density
 
-If a page is designed to show a high density of data, suggest a compact density to the user:
+The `THEME:` and `DENSITY:` lines say what the project already uses. If a page is designed to show a
+high density of data and `DENSITY:` is not already `compact`, suggest a compact density to the user:
 
 - **ZK 11+ (Marble):** compact density — the library property `org.zkoss.theme.marble.density` set to
   `compact` in `zk.xml` for the whole application. It tightens control heights, row heights and cell
@@ -465,7 +479,8 @@ you approved. Do **not** pass it for a page whose controller you did not write �
 the flag **executes arbitrary project code** from the project's classpath (constructors, service
 calls, whatever `doAfterCompose` does), so it is opt-in per render and never a default. If the
 controller has not been compiled yet, build first (`mvn compile` / `gradle classes`); the script
-warns when no compiled classes are on the classpath. Add `--controller-timeout <seconds>` only if
+warns when no compiled classes are on the classpath, and when a page's controller source is newer
+than its compiled class. Add `--controller-timeout <seconds>` only if
 a legitimately slow page keeps degrading (the default budget is 10 s for the whole render).
 
 **Viewport.** The default is 1280x900, and the `SIZE:` line says which viewport the render used.

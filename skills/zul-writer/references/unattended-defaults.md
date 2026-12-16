@@ -26,8 +26,10 @@ makes the codebase worse in a way the default cannot see. So for question 3, and
 look before falling back:
 
 ```bash
-uv run <skill-base-dir>/scripts/detect-pattern.py <project-root>
+uv run <skill-base-dir>/scripts/inspect-project.py <project-root>
 ```
+
+Its `PATTERN:` and `USE:` lines come from `detect-pattern.py`, which can also be run on its own.
 
 It reads the ZUL side only, because that is the side where both patterns declare themselves in an
 attribute. The Java side cannot be counted honestly: a ViewModel is a plain class, `@Init` is

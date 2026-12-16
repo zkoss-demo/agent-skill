@@ -8,6 +8,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from _project import controller_files, is_stale, nearest_build_file, page_controllers
+
 from . import report
 from .capture import capture
 from .classpath import boundary_roots_for, launcher_classpath, resolve_classpath, resolve_docroot
@@ -261,6 +263,22 @@ def report_success(target: Target, args, launcher: LauncherJar, warnings, contro
     return EXIT_OK
 
 
+def stale_controller_warnings(zul: Path) -> list[str]:
+    """A controller whose source was edited after its class was compiled renders the old
+    code under --run-controllers, and the image looks like the edit did nothing."""
+    build = nearest_build_file(zul.parent)
+    if build is None:
+        return []
+    found = []
+    for name in page_controllers(zul):
+        source, compiled = controller_files(build.parent, name)
+        if is_stale(source, compiled):
+            found.append(f"{name}: {source.name} was edited after {compiled.name} was compiled, "
+                         f"so this render runs the previous code — rebuild (mvn compile / "
+                         f"gradle classes) and render again")
+    return found
+
+
 def main(argv=None):
     args = parse_args(argv)
     enable_debug(args)
@@ -288,6 +306,8 @@ def main(argv=None):
         # the classpath is legitimate.
         warnings.append("--run-controllers was requested but no compiled classes are on the "
                         "classpath — run your build first (mvn compile / gradle classes)")
+    if args.run_controllers:
+        warnings.extend(stale_controller_warnings(zul))
     docroot, layout, request_path = resolve_request(zul, args, resolved)    # 2
     target = Target(zul, screenshot_path(args, zul), resolved, docroot, layout, request_path)
 

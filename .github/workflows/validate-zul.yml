@@ -52,6 +52,9 @@ jobs:
       - name: Test utility-class extraction
         run: python3 test/run-utility-extract-tests.py
 
+      - name: Test project inspection
+        run: python3 test/run-inspect-tests.py
+
       - name: Install lxml
         run: python -m pip install --upgrade lxml
 

@@ -1,55 +1,17 @@
 """The target ZK version, read from the nearest pom.xml / build.gradle."""
 
-import re
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from _project import nearest_build_file
+from _project import build_dependencies, nearest_build_file
 
 
 # --- Target version from the project's build file ---------------------------
 
-GRADLE_ZK_DEP = re.compile(r"""["']org\.zkoss\.zk:[\w-]+:([^"'\s]+)["']""")
-
-
-def _pom_zk_version(pom: Path) -> str | None:
-    text = re.sub(r'<!--.*?-->', '', pom.read_text(encoding='utf-8', errors='replace'), flags=re.S)
-    text = re.sub(r'\sxmlns="[^"]*"', '', text, count=1)
-    try:
-        root = ET.fromstring(text)
-    except ET.ParseError:
-        return None
-    props = {child.tag: (child.text or "").strip() for child in root.findall("properties/*")}
-    for dep in root.iter("dependency"):
-        if (dep.findtext("groupId") or "").strip() != "org.zkoss.zk":
-            continue
-        version = (dep.findtext("version") or "").strip()
-        ref = re.fullmatch(r'\$\{([^}]+)\}', version)
-        if ref:
-            version = props.get(ref.group(1), "")
-        if re.match(r'^\d', version):
+def _zk_version(build: Path) -> str | None:
+    for group, _, version in build_dependencies(build):
+        if group == "org.zkoss.zk" and version:
             return version
     return None
-
-
-def _gradle_zk_version(build: Path) -> str | None:
-    text = build.read_text(encoding='utf-8', errors='replace')
-    match = GRADLE_ZK_DEP.search(text)
-    if not match:
-        return None
-    version = match.group(1)
-    ref = re.fullmatch(r'\$\{?(\w+)\}?', version)
-    if ref:
-        sources = [text]
-        props = build.parent / "gradle.properties"
-        if props.is_file():
-            sources.append(props.read_text(encoding='utf-8', errors='replace'))
-        for source in sources:
-            found = re.search(rf'\b{ref.group(1)}\s*=\s*["\']?([\w.\-]+)', source)
-            if found:
-                return found.group(1)
-        return None
-    return version if re.match(r'^\d', version) else None
 
 
 def detect_zk_version(start: Path) -> tuple[str | None, Path | None]:
@@ -64,7 +26,7 @@ def detect_zk_version(start: Path) -> tuple[str | None, Path | None]:
     build = nearest_build_file(directory)
     if build is None:
         return None, None
-    version = _pom_zk_version(build) if build.name == "pom.xml" else _gradle_zk_version(build)
+    version = _zk_version(build)
     return version, build
 
 

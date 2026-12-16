@@ -10,7 +10,7 @@ A Kanban board typically uses a horizontal layout of columns, where each column 
 *   **Container**: [`<portallayout>`](https://www.zkoss.org/javadoc/latest/zk/org/zkoss/zkmax/zul/Portallayout.html) (requires ZK PE/EE — `org.zkoss.zkmax.zul`) or `<hlayout>` with `hflex="1"`.
 *   **Columns**: [`<portalchildren>`](https://www.zkoss.org/javadoc/latest/zk/org/zkoss/zkmax/zul/Portalchildren.html) (ZK PE/EE) or `<vlayout>`.
 *   **Task Cards**: `<panel>` or `<groupbox>` with custom styling.
-`<panel>` is draggable in a `<portallayout>`.
+`<panel>` is draggable in a `<portallayout>`. The `ZK_EDITION:` line of `inspect-project.py` says whether the project has PE/EE.
 
 ### Examples
 *   [Kanban Board ZUL](../assets/kanban-board.zul)
