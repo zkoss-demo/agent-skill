@@ -21,6 +21,9 @@ SCENARIO="${1:?usage: make-ab-sandbox.sh <scenario.md> <A|B> <run-name>}"
 ARM="${2:?arm must be A or B}"
 RUN_NAME="${3:?run name required}"
 ROOT="$HOME/Documents/workspace/zul-writer-cleanroom/ab/$RUN_NAME"
+# The skill release under test: c2c3d03 is "chore(zul-writer): release 3.2.0".
+SKILL_REF="${SKILL_REF:-c2c3d03}"
+SKILL_VERSION="${SKILL_VERSION:-3.2.0}"
 
 [ -f "$SCENARIO" ] || { echo "no such scenario: $SCENARIO" >&2; exit 1; }
 case "$ARM" in A|B) ;; *) echo "arm must be A or B" >&2; exit 1 ;; esac
@@ -54,9 +57,14 @@ cp "$SHOWCASE/src/main/webapp/WEB-INF/zk.xml"  "$ROOT/src/main/webapp/WEB-INF/zk
 
 if [ "$ARM" = A ]; then
   mkdir -p "$ROOT/.claude/skills"
-  # A copy, never a symlink: a symlink is a path back to this repository.
-  cp -R "$REPO/skills/zul-writer" "$ROOT/.claude/skills/zul-writer"
-  find "$ROOT/.claude/skills/zul-writer" \( -name '.DS_Store' -o -name '__pycache__' \) -prune -exec rm -rf {} +
+  # A copy taken from a fixed commit, never the working tree or a symlink: the
+  # skill is edited while the comparison runs, and every A run must get the
+  # same release.
+  git -C "$REPO" archive --prefix=zul-writer/ "$SKILL_REF:skills/zul-writer" | tar -x -C "$ROOT/.claude/skills"
+  got="$(sed -nE 's/^  version: "([^"]+)"$/\1/p' "$ROOT/.claude/skills/zul-writer/SKILL.md")"
+  [ "$got" = "$SKILL_VERSION" ] || { echo "skill at $SKILL_REF is $got, want $SKILL_VERSION" >&2; exit 1; }
+  # Recorded beside the sandbox, not in it, so the two arms' trees stay alike.
+  echo "$(git -C "$REPO" rev-parse "$SKILL_REF") $got" > "$ROOT.skill-ref"
 fi
 
 {
