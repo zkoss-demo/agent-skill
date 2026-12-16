@@ -81,10 +81,10 @@ if mode == "impeccable":
     total, maximum = sum(scored), 4 * len(scored)
     if not maximum:
         sys.exit(f"judge returned no scores; see {raw}")
-    data["score_10"] = round(total / maximum * 10 * 2) / 2
-    data["raw"] = f"{total}/{maximum}"
+    data["score"] = total
+    data["max"] = maximum  # 40 unless the judge marked a heuristic not applicable
     data["by_severity"] = {s: sum(f["severity"] == s for f in data["findings"]) for s in ("P0", "P1", "P2", "P3")}
 json.dump(data, open(out, "w"), ensure_ascii=False, indent=2)
-print(json.dumps({k: v for k, v in data.items() if k in ("score_10", "raw", "by_severity")} or
+print(json.dumps({k: v for k, v in data.items() if k in ("score", "max", "by_severity")} or
                  [(i["id"], i["verdict"]) for i in data["items"]], ensure_ascii=False))
 PY
