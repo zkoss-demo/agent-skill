@@ -36,6 +36,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from _harness import run_checks
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 VALIDATOR = REPO_ROOT / "skills" / "zul-writer" / "scripts" / "validate-zul.py"
 
@@ -940,16 +942,7 @@ CHECKS = [
 
 
 def main():
-    failed = 0
-    for label, check in CHECKS:
-        try:
-            check()
-            print(f"  ✓ {label}")
-        except AssertionError as failure:
-            failed += 1
-            print(f"  ✗ {label} — {failure}")
-    print(f"\n{len(CHECKS)} checks | {failed} failed")
-    return 1 if failed else 0
+    return run_checks(CHECKS)
 
 
 if __name__ == "__main__":
