@@ -3,9 +3,12 @@
 
     python3 test/cleanroom/ab-metrics.py <sandbox>.out/transcript.jsonl [--list]
 
-Prints JSON: total time, tokens and cost (dimensions 1 and 4), and the process
-error count (dimension 2). --list also prints every counted error, so the
-counting rule can be checked against the transcript by hand.
+Prints JSON: total time, tokens and cost (dimensions 1 and 4), and the errors the
+writer ran into while working. Those are a note, not a score: an arm that never
+checks its work sees none (decision D16). The error dimension that is compared is
+the errors left in the delivery, which the functional scripts record.
+--list also prints every counted error, so the counting rule can be checked
+against the transcript by hand.
 
 Process error rule: one count per tool call whose result is one of
   - a tool error (is_error), except a Read of a missing file;
@@ -73,8 +76,8 @@ def main(path, show):
         "tokens": {k: usage.get(k) for k in ("input_tokens", "output_tokens",
                                              "cache_read_input_tokens", "cache_creation_input_tokens")},
         "cost_usd": (result or {}).get("total_cost_usd"),
-        "process_errors": len(errors),
-        "process_errors_by_kind": {k: sum(e["kind"] == k for e in errors)
+        "errors_seen_while_writing": len(errors),
+        "errors_seen_while_writing_by_kind": {k: sum(e["kind"] == k for e in errors)
                                    for k in sorted({e["kind"] for e in errors})},
     }, indent=2))
     if show:
