@@ -221,12 +221,14 @@ more *classes* of false positive.
 zkoss.org apart from line endings). All three local patches above already exist upstream in the 11
 schema, so it carries no local edits. The 10.x patching history stays with `zul-10.xsd`.
 
-`test/known-failures.txt` quarantines **five files** for exactly this reason — three `test/valid/*` files
-and two of the skill's own bundled assets (`kanban-board.zul`, `example-data-management-mvvm.zul`). CI is
+`test/known-failures.txt` quarantines **three files** for exactly this reason — two `test/valid/*` files
+and one of the skill's own bundled assets (`kanban-board.zul`). CI is
 green because it fails on *drift* (a new regression, or a quarantined file that now passes and must leave
 the list), not on the absolute state. Every entry is an unfixed schema false positive.
 
-It was six until 2026-09-01. `test/valid/zk-5793.zul` left the list because the precision sweep in
+It was five until 2026-12-16, when `test/valid/zk-5751.zul` and `example-data-management-mvvm.zul` left
+with the one-element workaround that Layer 2's Hint now names (an empty `<columns/>` / `<listhead/>`;
+a render with and without it was pixel-identical). It was six until 2026-09-01. `test/valid/zk-5793.zul` left the list because the precision sweep in
 [effectiveness-measurement.md](effectiveness-measurement.md) traced its "Layer 3 attribute-placement
 false-positive" to a cause in the *walker* rather than the schema — `xs:simpleContent` was never
 traversed — and it was fixed. That is the pattern worth repeating: **the sweep turned a quarantined

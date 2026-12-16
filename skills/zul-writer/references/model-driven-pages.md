@@ -94,8 +94,8 @@ order:
 
 **Layer 2 may fail here with `Missing child element(s)`** on a `<tree>`, `<listbox>` or `<grid>`
 that now holds only a `<template>`. The bundled XSD is stricter than ZK; the failure carries a
-`Hint:` naming the one element that satisfies it (an empty `<treechildren/>`, a `<listhead>`, a
-`<columns>`). An empty element is not a literal row, and the model still fills the component.
+`Hint:` naming the one element that satisfies it (an empty `<treechildren/>`, `<listhead/>` or
+`<columns/>`, which render no header). An empty element is not a literal row, and the model still fills the component.
 
 Then re-render once with `--run-controllers` to confirm it did not. That render checks the
 extraction, not the layout, so it is not a fix round — and anything it does find is fixed on Pass

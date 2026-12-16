@@ -21,6 +21,7 @@
             <listbox model="@load(vm.categories)"
                      selectedItem="@bind(vm.selectedCategory)"
                      vflex="1">
+                <listhead/>
                 <template name="model" var="cat">
                     <listitem label="@load(cat.name)"/>
                 </template>

@@ -881,8 +881,8 @@ def check_l2_template_only_tree_names_the_workaround():
 def check_l2_listbox_and_grid_name_their_workarounds():
     out, _ = validate('<zk>\n<listbox>\n<listitem label="a"/>\n</listbox>\n'
                       '<grid model="${m}"><template name="model"><row/></template></grid>\n</zk>\n')
-    assert "Add a <listhead>" in out, out
-    assert "Add a <columns>" in out, out
+    assert "Add an empty <listhead/>" in out, out
+    assert "Add an empty <columns/>" in out, out
 
 
 def check_l2_a_real_schema_error_gets_no_hint():

@@ -159,8 +159,8 @@ def validate_xml_wellformedness(file_path: Path) -> tuple[bool, str | None]:
 # changing the page -- measured on zul-10.xsd and zul-11.xsd (test/known-failures.txt, B1).
 SCHEMA_STATIC_CHILD_WORKAROUND = {
     "tree": "an empty <treechildren/>",
-    "listbox": "a <listhead>",
-    "grid": "a <columns>",
+    "listbox": "an empty <listhead/>",
+    "grid": "an empty <columns/>",
 }
 
 

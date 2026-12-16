@@ -60,6 +60,7 @@ stringRenderer = new StringRenderer();
 	<window id="wnd" apply="${fooCtrl}">
 		Default itemRenderer works outside of grid: <combobox model="@load(fooCtrl.defaultNames)"/>
 		<grid mold="paging" autopaging="true" height="300px" model="@bind(fooCtrl.itemNames)">
+			<columns/>
 			<template name="model" var="entry">
 				<row>
 					<combobox model="@load(fooCtrl.defaultNames)" selectedItem="@bind(entry.name)" value="@bind(entry.name)"/>
