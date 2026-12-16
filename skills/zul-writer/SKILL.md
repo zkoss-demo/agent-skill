@@ -207,6 +207,10 @@ When generating the ZUL file, follow these technical guidelines:
    - Prioritize ZK components over native HTML.
    - Use layout components like `<borderlayout>`, `<vlayout>`, and `<hlayout>` effectively.
 2. **Style through classes, not through `style` attributes**:
+   - **Order of preference, top first:** the component's own attributes for size and layout
+     (`hflex`, `vflex`, `width`, `spacing`) → on ZK 11+, a Marble utility class for spacing, layout,
+     text and colour → a prefixed page class in the `<style>` block → an inline `style` only for a
+     value that exists at runtime. The rules below explain each step.
    - Put the page's CSS in one `<style>` element near the top of the file — **not** the `<?style ?>`
      processing instruction — and attach it with `sclass` on ZK components (`class` on native `n:`
      elements). Name each class for what the thing *is* (`sclass="stat-card"`), and give the page's
