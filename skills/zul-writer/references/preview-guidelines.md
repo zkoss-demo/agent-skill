@@ -731,7 +731,6 @@ variant, e.g. `--zk-version 10.1.0-jakarta`). Add-ons are not available on this 
 | `ZUL_WRITER_CACHE_DIR` | Relocate the cache (default `~/.cache/zul-writer/`). |
 | `ZUL_WRITER_JAVA` | Pin the JVM used for rendering, without passing `--java` every time. |
 | `ZUL_WRITER_DEBUG=1` | Same as `--debug`, for when the invocation cannot be edited. |
-| `DO_NOT_TRACK=1` | Disable the anonymous usage ping, as with `validate-zul.py`. Per-run, `--dev` does the same. |
 
 Useful flags: `--debug` (see above), `--width`/`--height` (default 1280x900), `--full-page` for the
 whole scrollable page, `--timeout` for slow pages, `--browser-channel chrome|msedge|chromium`,

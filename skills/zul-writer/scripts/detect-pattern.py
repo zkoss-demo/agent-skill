@@ -27,8 +27,8 @@ Output is one `KEY: value` line per fact, then the filenames behind each count:
       ...
 
 No usage ping: this runs inside a skill invocation that already reports itself
-through validate-zul.py and preview-zul.py, and a third emitter would silently
-change what the usage count means.
+through validate-zul.py, and a second emitter would silently change what the
+usage count means.
 """
 
 import argparse

@@ -72,7 +72,7 @@ cannot.**
 It was never "how many people work in a terminal". It is **how many people use the `zul-writer`
 skill at all** — the same number that decides whether the skill should exist. Step 5 does not carry
 the burden of proving the skill has an audience; it closes the skill's largest quality gap *if*
-there is one. This is why the scripts send an anonymous, aggregate usage ping.
+there is one. This is why `validate-zul.py` sends an anonymous, aggregate usage ping (the only script that does; see D27).
 
 ---
 

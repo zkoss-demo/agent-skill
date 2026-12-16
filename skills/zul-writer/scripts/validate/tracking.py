@@ -1,4 +1,9 @@
-"""Anonymous, aggregate usage tracking, shared by validate-zul.py and preview-zul.py."""
+"""Anonymous, aggregate usage tracking.
+
+validate-zul.py is the only script that sends the ping. preview-zul.py,
+detect-pattern.py and extract-utility-classes.py run inside the same skill run
+and send nothing, so the count is not multiplied by how many tools one run uses
+(D27 in doc/decisions.md)."""
 
 import json
 import os
@@ -52,17 +57,15 @@ def _send_usage_event():
         pass
 
 
-def track_usage_async(dev: bool, notice_stream):
+def track_usage_async(dev: bool = False):
     """Fire the anonymous usage ping on a background thread; returns immediately.
 
     `dev` is set by --dev, for runs made while developing or testing the skill
     itself. Those runs are not usage of the skill, and counting them would
-    overstate how many people the aggregate numbers represent. `notice_stream`
-    is where the "tracking disabled" notice goes: each script keeps the stream
-    its own output contract leaves free.
+    overstate how many people the aggregate numbers represent.
     """
     if dev:
-        print("[dev] usage tracking disabled for this run", file=notice_stream)
+        print("[dev] usage tracking disabled for this run")
         return
     if _tracking_opted_out():
         return

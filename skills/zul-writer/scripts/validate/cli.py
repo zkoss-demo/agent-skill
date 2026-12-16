@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from _tracking import track_usage_async
+from .tracking import track_usage_async
 from .common import parse_major_version, xsd_for_major
 from .core import validate_zul
 from .describe import describe_component
@@ -109,7 +109,7 @@ def main():
                                 parse_major_version(args.zk_version))
         sys.exit(0 if ok else 1)
 
-    track_usage_async(dev=args.dev, notice_stream=sys.stdout)
+    track_usage_async(dev=args.dev)
 
     all_passed = True
     for file_path in args.files:

@@ -169,7 +169,6 @@ JavaScript under `preview/js/`.
   preview/emit.py          the stdout `KEY: value` contract
   preview/report.py        --report json
   preview/common.py        constants and shared helpers
-  _tracking.py             anonymous usage count (shared with validate-zul.py)
   _project.py              nearest pom.xml / build.gradle (shared with validate-zul.py)
 """
 

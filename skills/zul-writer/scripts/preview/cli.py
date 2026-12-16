@@ -8,7 +8,6 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from _tracking import track_usage_async
 from . import report
 from .capture import capture
 from .classpath import boundary_roots_for, launcher_classpath, resolve_classpath, resolve_docroot
@@ -96,9 +95,8 @@ def parse_args(argv):
                         help="print diagnostics to stderr: the resolved classpath, every helper "
                              "command line, and the renderer's own output. stdout is unchanged.")
     parser.add_argument("--dev", action="store_true",
-                        help="development mode: suppress the anonymous usage ping for this run, "
-                             "so developing or testing the skill does not inflate its usage "
-                             "counts. Same effect as DO_NOT_TRACK=1, but per-invocation.")
+                        help="accepted for compatibility and ignored: this script sends no "
+                             "usage ping (only validate-zul.py does).")
     return parser.parse_args(argv)
 
 
@@ -272,8 +270,7 @@ def main(argv=None):
     # runs is what the report is for. resolve() is happy with a path that does not exist.
     report.REPORT_ZUL = Path(args.zul).expanduser().resolve()
     report.REPORT_TARGET = report_target(args, report.REPORT_ZUL)
-    # stderr: stdout here is a parsed contract (PNG:/REPORT: lines).
-    track_usage_async(dev=args.dev, notice_stream=sys.stderr)
+    # No usage ping: validate-zul.py alone counts a skill run (D27 in doc/decisions.md).
     warnings = []
     controllers = {}
     # Not `layout`: Target.layout is the docroot RULE STRING printed on the DOCROOT:

@@ -58,7 +58,7 @@ beside it, one module per concern.
   validate/describe.py     --describe
   validate/zk_version.py   the target version, from pom.xml / build.gradle
   validate/common.py       schema location, ZK namespace, ensure_lxml()
-  _tracking.py             anonymous usage count (shared with preview-zul.py)
+  validate/tracking.py     anonymous usage count (the only script that sends one)
   _project.py              nearest pom.xml / build.gradle (shared with preview-zul.py)
 """
 

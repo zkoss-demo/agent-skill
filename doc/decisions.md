@@ -168,6 +168,24 @@ boundary in a way that looks like 50% growth**.
 - **Rejected (B): follow the convention.** Would require deciding what happens to the existing data —
   accept the discontinuity, or add a source field to the event.
 
+### D27 — Only `validate-zul.py` sends the usage ping · **decided: B**
+
+Supersedes the premise of D19. D19 assumed one skill run emits two events, one per script. It emits
+one per *invocation*: the validator reruns after every fix and the preview after every render round,
+so clean-room pilot-01 alone sent ~15 validator events. The count mixed "how many runs" with "how many
+fix rounds each took".
+
+- Chosen (B): `preview-zul.py` stops sending. Validation is the step nearly every run reaches, and no
+  local state is needed. Its `--dev` stays accepted and ignored, so existing invocations do not break.
+  Cost: the validator still pings once per invocation, so a run with many fix rounds still counts more
+  than once; a run that only renders is no longer counted. The change in meaning lands with the next
+  version bump (D20), and every event carries `skill_version`, so the two definitions stay separable.
+- **Rejected (A): one ping per time window, deduplicated through a timestamp file in the temp
+  directory.** Closest to "one event per run", but it adds a local file the README promises does not
+  exist, and its wording would have to change.
+- **Rejected (C): keep pinging per invocation, only stop losing events on fast exits.** Keeps the mixed
+  metric and makes every invocation wait for the send.
+
 ### D20 — The skill version stays at 2.0.0 until the branch converges · **live constraint**
 
 Several changes have landed (a `LAYOUT` rule, a new script, a whole Step 1 section) with the version

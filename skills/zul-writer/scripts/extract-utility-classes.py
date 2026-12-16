@@ -34,7 +34,7 @@ A ZK version without Marble (10 and earlier) prints `MANIFEST: none` and exits 0
 that is an answer, not a failure.
 
 No usage ping: like detect-pattern.py, this runs inside a skill invocation that
-already reports itself through validate-zul.py and preview-zul.py.
+already reports itself through validate-zul.py.
 
 Usage:
     uv run extract-utility-classes.py [--project DIR] [--zk-version V] [--jar PATH]
