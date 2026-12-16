@@ -236,6 +236,18 @@ class Grid:
         return inp.first.element_handle()
 
 
+EXCEPTION_RE = re.compile(r"cannot be cast|Exception\b|NullPointer|No such property|Property .* not found"
+                          r"|\bat [\w.$]+\(", re.I)
+
+
+def zk_error_texts(page):
+    """ZK error boxes on the page: client error boxes, and the error-icon message box ZK shows for an
+    uncaught server exception (told apart from a page's own error messages by exception-like text)."""
+    texts = page.locator("#zk_err:visible, .z-error:visible").all_inner_texts()
+    boxes = page.locator(".z-messagebox-window:visible:has(.z-messagebox-error)").all_inner_texts()
+    return texts + [t for t in boxes if EXCEPTION_RE.search(t)]
+
+
 def zk_errors(page):
-    """ZK client error boxes currently on the page."""
-    return page.locator("#zk_err:visible, .z-error:visible").count()
+    """Number of ZK error boxes currently on the page."""
+    return len(zk_error_texts(page))

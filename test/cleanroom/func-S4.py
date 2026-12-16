@@ -18,13 +18,14 @@ import sys
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
-from ab_judge_lib import (VIEWPORT, Grid, Untestable, button, dismiss, editable, feedback_after, field,  # noqa: E402
-                          number, page_text, pick, read, set_value, settle, type_into, value_after,
-                          zk_errors)
+from ab_judge_lib import (VIEWPORT, Grid, Untestable, button, button_enabled, dismiss, editable, feedback_after, field,  # noqa: E402
+                          number, page_text, read, set_value, settle, type_into, value_after,
+                          zk_error_texts, zk_errors)
+from ab_judge_lib import pick as _pick  # noqa: E402
 
 URL, OUT = sys.argv[1], sys.argv[2]
 os.makedirs(OUT, exist_ok=True)
-results, console_errors, shot_no = {}, [], [0]
+results, console_errors, server_errors, shot_no, PAGE = {}, [], [], [0], [None]
 EPS = 0.011
 PAY_COLS = ("Document No.", "Date", "Amount", "Available")
 INV_COLS = ("Document No.", "Date", "Due Date", "Days Overdue", "Grand Total", "Open Amount")
@@ -35,7 +36,15 @@ def shot(page, name):
     page.screenshot(path=os.path.join(OUT, f"{shot_no[0]:02d}-{name}.png"))
 
 
+def note_errors():
+    """Record server-error boxes now on the page; they are closed by close_boxes."""
+    for t in zk_error_texts(PAGE[0]):
+        if t not in server_errors:
+            server_errors.append(t)
+
+
 def verdict(key, fn, *args):
+    before = len(server_errors)
     try:
         ok, note = fn(*args)
         results[key] = {"verdict": "pass" if ok else "fail", "note": note}
@@ -43,6 +52,15 @@ def verdict(key, fn, *args):
         results[key] = {"verdict": "untestable", "note": str(e)}
     except Exception as e:  # a crash in the page counts against the item, not the script
         results[key] = {"verdict": "untestable", "note": f"{type(e).__name__}: {e}"[:300]}
+    note_errors()
+    if len(server_errors) > before:  # the user saw a server error during this item
+        results[key] = {"verdict": "fail",
+                        "note": f"server error: {' '.join(server_errors[before].split())[:120]} | {results[key]['note']}"[:300]}
+
+
+def pick(page, btn, index):
+    _pick(page, btn, index)
+    close_boxes(page)
 
 
 # --- reading the page -------------------------------------------------------
@@ -141,6 +159,7 @@ def confirm_yes(page):
 
 
 def close_boxes(page):
+    note_errors()
     for _ in range(3):
         dismiss(page)
     page.keyboard.press("Escape")
@@ -178,13 +197,14 @@ def scan_customers(page):
 
 
 def choose(seen):
-    """A customer and payment such that the payment is smaller than the customer's open invoices."""
+    """A customer and payment such that the payment is smaller than the customer's open invoices;
+    preferably larger than the first invoice, so ticking in order gives a full and then a partial Applied."""
     best = None
     for s in seen:
         total = sum(i["open"] for i in s["invoices"])
         for p in s["payments"]:
             if 0 < p["avail"] < total - EPS and len(s["invoices"]) >= 2:
-                key = (len(s["payments"]) >= 2, -p["avail"])
+                key = (p["avail"] > s["invoices"][0]["open"] + EPS, len(s["payments"]) >= 2, -p["avail"])
                 if best is None or key > best[0]:
                     best = (key, s, p)
     if not best:
@@ -193,9 +213,16 @@ def choose(seen):
 
 
 def run(page):
-    ok, note, seen = scan_customers(page)
-    results["F1"] = {"verdict": "pass" if ok else "fail", "note": note}
-    cust, pay = choose(seen)
+    scan = {}
+
+    def f1():
+        ok, note, scan["seen"] = scan_customers(page)
+        return ok, note
+
+    verdict("F1", f1)
+    if "seen" not in scan:
+        raise Untestable("customer scan failed")
+    cust, pay = choose(scan["seen"])
     pick(page, field(page, "Customer"), cust["index"])
     select_payment(page, pay["doc"])
     avail = pay["avail"]
@@ -245,10 +272,12 @@ def run(page):
         close_boxes(page)
         after = next(i for i in inv_rows(page) if i["doc"] == first)
         kept = after["applied"] + after["discount"] + after["writeoff"] > inv["open"] + EPS
+        allocate_off = not button_enabled(button(page, r"^\s*allocate\s*$"))
         if amount(invs(page).cell_text(inv_row(page, first)[1], "Write-off")) != 0:
             set_cell(page, first, "Write-off", 0)
             close_boxes(page)
-        return bool(msg) and not kept, f"entered write-off {over}; msg={msg[:100]!r}; value kept on page={kept}"
+        return bool(msg) and (not kept or allocate_off), (f"entered write-off {over}; msg={msg[:100]!r}; "
+                                                          f"value kept on page={kept}; allocate disabled={allocate_off}")
 
     def f10():
         last_doc = state["steps"][-1][0]
@@ -285,12 +314,15 @@ def run(page):
         close_boxes(page)
         opens = {i["doc"]: i["open"] for i in inv_rows(page)}
         before2 = page_text(page)
-        button(page, r"^\s*allocate\s*$").click()
-        settle(page, 600)
-        msg2 = feedback_after(page, before2)
-        if "?" in msg2:
-            confirm_yes(page)
+        alloc = button(page, r"^\s*allocate\s*$")
+        msg2, enabled = "", button_enabled(alloc)
+        if enabled:
+            alloc.click()
+            settle(page, 600)
             msg2 = feedback_after(page, before2)
+            if "?" in msg2:
+                confirm_yes(page)
+                msg2 = feedback_after(page, before2)
         close_boxes(page)
         opens_after = {i["doc"]: i["open"] for i in inv_rows(page)}
         blocked = opens_after == opens
@@ -301,7 +333,8 @@ def run(page):
         close_boxes(page)
         told = bool(msg) or bool(msg2) or (rem is not None and rem < 0)
         return told and blocked, (f"set Applied of {doc} to {target}: remaining={rem} msg={msg[:80]!r}; "
-                                  f"allocate msg={msg2[:80]!r} lists unchanged={blocked}")
+                                  f"allocate enabled={enabled} msg={msg2[:80]!r} "
+                                  f"lists unchanged={blocked}")
 
     def f9():
         others = [p for p in cust["payments"] if p["doc"] != pay["doc"]]
@@ -377,7 +410,7 @@ def run(page):
         return pay["doc"] not in after_pay, f"payments after: {sorted(after_pay)}"
 
     def f12():
-        other = next(s for s in seen if s["index"] != cust["index"])
+        other = next(s for s in scan["seen"] if s["index"] != cust["index"])
         pick(page, field(page, "Customer"), other["index"])
         docs = {i["doc"] for i in inv_rows(page)} | {p["doc"] for p in pay_rows(page)}
         want = {d["doc"] for d in other["payments"] + other["invoices"]}
@@ -400,6 +433,7 @@ def main():
         browser = p.chromium.launch()
         page = browser.new_page(viewport=VIEWPORT)
         page.set_default_timeout(8000)
+        PAGE[0] = page
         page.on("console", lambda m: m.type == "error" and console_errors.append(m.text))
         page.on("pageerror", lambda e: console_errors.append(f"pageerror: {e}"))
         resp = page.goto(URL)
@@ -416,13 +450,15 @@ def main():
                 note = str(e)
             except Exception as e:
                 note = f"{type(e).__name__}: {e}"[:300]
-            zk_err = max(zk_err, zk_errors(page))
-        for k in keys:
-            results.setdefault(k, {"verdict": "untestable", "note": note})
+            note_errors()
+            zk_err = max(zk_err, zk_errors(page), len(server_errors))
+        for k in keys:  # an item a server error kept us from reaching fails
+            results.setdefault(k, {"verdict": "fail", "note": f"not reached after server error | {note}"[:300]}
+                               if server_errors else {"verdict": "untestable", "note": note})
         browser.close()
     json.dump({k: results[k] for k in keys}, open(os.path.join(OUT, "functional.json"), "w"), indent=2,
               ensure_ascii=False)
-    json.dump({"console_errors": console_errors, "zk_error_boxes_max": zk_err},
+    json.dump({"console_errors": console_errors, "zk_error_boxes_max": zk_err, "server_errors": server_errors},
               open(os.path.join(OUT, "delivery-errors.json"), "w"), indent=2, ensure_ascii=False)
     for k in keys:
         print(f"{k:4} {results[k]['verdict']:10} {results[k]['note'][:160]}")
