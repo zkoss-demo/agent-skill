@@ -241,20 +241,22 @@ under the rules for real data is the worst possible outcome here.
 The default viewport is 1280x900; the `SIZE:` line in the output always says which viewport
 the render actually used.
 
-- **Match the mockup's width.** When the user supplied a screenshot or mockup, pass `--width` at
-  approximately that image's pixel width, so the two images compare like for like — a 1600 px
-  mockup means `--width 1600`. Rendering the 1280 default against a wider mockup adds differences
-  that are yours, not the page's, and you will spend fix rounds on them. Match the *layout* width,
-  not the file's pixel count: halve a high-DPI export, and do not follow a thumbnail far below 1024
-  unless you mean to test a narrow viewport — a very narrow render manufactures `clipped-text`
-  findings that the same markup does not produce at desktop width.
+- **Match the mockup's width: `--width-from <mockup.png|jpg>`.** It reads the image's pixel width
+  and divides it by the scale a high-DPI export records (PNG `pHYs`, JPEG JFIF or EXIF: 144 dpi is
+  2×), so a 2880 px Retina screenshot of a 1440 px layout renders at 1440. The `SIZE:` line says
+  how the width was derived. Rendering the 1280 default against a wider mockup adds differences
+  that are yours, not the page's, and you will spend fix rounds on them. An image that records no
+  scale is taken at its pixel width; a thumbnail far below 1024 is better replaced by `--width`,
+  since a very narrow render manufactures `clipped-text` findings that the same markup does not
+  produce at desktop width.
 - **`--full-page` when the page flows past the fold** — long forms, stacked reports, anything meant
   to scroll. It stitches the whole scrollable page into the PNG.
 - **`--height` when the page is a vertical flex shell.** A page whose root region is `vflex` is
   exactly viewport-tall by construction, so `--full-page` cannot show more of it: raise `--height`
   instead. `hflex` is a width and does not do this — an `hflex` page flows past the fold like any
-  other, and there `--full-page` is the right flag. A `--full-page` capture that comes back exactly
-  as tall as the `SIZE:` viewport is telling you the page is flex-sized, not truncated.
+  other, and there `--full-page` is the right flag. When a `--full-page` capture comes back exactly
+  as tall as the viewport, the `SIZE:` line says so (`nothing below the fold`): the page is
+  flex-sized or short, not truncated.
 
 ```bash
 uv run ~/.claude/skills/zul-writer/scripts/preview-zul.py --width 1600 --full-page --run-controllers src/main/webapp/index.zul

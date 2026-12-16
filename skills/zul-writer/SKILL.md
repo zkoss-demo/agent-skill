@@ -297,9 +297,10 @@ answered *model-driven*, when moving a page's data into its controller, or when 
 
 - **Pass 1 — literal data, real shape.** Write literal values shaped like the real data and settle
   the layout in Step 5 against them. The Step 4 controller holds behaviour, not data, in this pass.
-- **Pass 2 — extraction, after Step 5.** Move the literals into the controller, point the ZUL at
-  them, **delete the literal rows** (setting a model discards them silently), change nothing else,
-  then re-render once with `--run-controllers`. That render is not a fix round.
+- **Pass 2 — extraction, after Step 5.** Save a copy of the Pass 1 file, move the literals into the
+  controller, point the ZUL at them, **delete the literal rows** (setting a model discards them
+  silently), change nothing else — `check-extraction.py <pass1> <pass2>` confirms it — then
+  re-render once with `--run-controllers`. That render is not a fix round.
 - **A chart has no Pass 1.** `<charts>` has no literal form, so its data goes into the controller
   from the first render.
 - **An existing page whose controller already exists and compiles has nothing to extract** — render
@@ -484,8 +485,9 @@ than its compiled class. Add `--controller-timeout <seconds>` only if
 a legitimately slow page keeps degrading (the default budget is 10 s for the whole render).
 
 **Viewport.** The default is 1280x900, and the `SIZE:` line says which viewport the render used.
-When the user supplied a mockup, pass `--width` at about its layout width; for a page meant to
-scroll, pass `--full-page`; for a `vflex` shell, raise `--height` instead. See *Choosing the
+When the user supplied a mockup, pass `--width-from <mockup>` (it reads the width and undoes a
+high-DPI scale); for a page meant to scroll, pass `--full-page`; for a `vflex` shell, raise
+`--height` instead — `SIZE:` says when a full-page capture had nothing below the fold. See *Choosing the
 viewport* in [references/preview-guidelines.md](references/preview-guidelines.md).
 
 The script resolves the project's ZK jars (Maven, Gradle, or stock ZK when the file belongs to no project), renders the page through ZK's own engine, and writes a PNG. **Requires Java 17+ and Google Chrome or Microsoft Edge.** On first use it downloads the render helper (`zk-preview-launcher.jar`, ~500 KB), verifies its SHA-256, and caches it under `~/.cache/zul-writer/`; later runs need no network.

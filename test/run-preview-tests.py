@@ -365,6 +365,25 @@ def check_a8_width_is_honoured_verbatim():
     return fails
 
 
+def check_a8b_width_from_a_retina_mockup():
+    """A8b: --width-from divides a high-DPI mockup's pixel width by its recorded scale."""
+    sys.path.insert(0, str(REPO_ROOT / "test"))
+    from importlib import import_module
+    mockups = import_module("run-mockup-tests")
+    fails = []
+    with tempfile.TemporaryDirectory() as tmp:
+        mock = Path(tmp) / "mock.png"
+        mock.write_bytes(mockups.png(2880, 10, dpi=144))
+        code, out, _, _ = render(GOLDEN, "--width-from", str(mock))
+    size = size_line(out)
+    if code != 0 or size is None or size[0] != 1440:
+        fails.append(f"--width-from 2880px@144dpi: exit {code}, SIZE {value(out, 'SIZE')}")
+    elif "divided by 2" not in (value(out, "SIZE") or ""):
+        fails.append(f"--width-from: SIZE: does not say how the width was derived: "
+                     f"{value(out, 'SIZE')}")
+    return fails
+
+
 def check_a9_full_page_never_resizes_the_viewport():
     """A9: --full-page stitches a taller PNG but leaves the viewport alone.
 
@@ -382,6 +401,9 @@ def check_a9_full_page_never_resizes_the_viewport():
     elif png[1] != size[1]:
         fails.append(f"short page --full-page: PNG is {png[1]}px tall but the viewport is "
                      f"{size[1]}px; a page with nothing below the fold must match it")
+    elif "nothing below the fold" not in (value(out, "SIZE") or ""):
+        fails.append(f"short page --full-page: SIZE: does not say the capture is viewport-tall: "
+                     f"{value(out, 'SIZE')}")
 
     # A real page against a deliberately short viewport: the capture must grow past it.
     code, out, _, blob = render(GOLDEN, "--full-page", "--height", "300")
@@ -1288,6 +1310,7 @@ CHECKS = [
     ("A6  controller budget", check_a6_controller_budget),
     ("A7  missing class    ", check_a7_missing_controller_class),
     ("A8  --width honoured ", check_a8_width_is_honoured_verbatim),
+    ("A8b --width-from mockup", check_a8b_width_from_a_retina_mockup),
     ("A9  --full-page      ", check_a9_full_page_never_resizes_the_viewport),
     ("A10 literal include  ", check_a10_literal_include_is_resolved),
     ("A10 bound = gap      ", check_a10_bound_include_is_a_silent_gap),

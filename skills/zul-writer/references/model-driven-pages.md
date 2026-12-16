@@ -49,7 +49,9 @@ was never drawn. `preview-zul.py --run-controllers` names a stale one in `WARNIN
 ## Pass 2 — extraction, after Step 5 has settled the layout
 
 This is the one action in the workflow that runs **after** Step 5 rather than before it, so it is
-easy to skip. Its trigger is "the layout is settled", which is a Step 5 outcome. Four actions, in
+easy to skip. Its trigger is "the layout is settled", which is a Step 5 outcome. **Save a copy of the
+Pass 1 file first** (`cp page.zul page.pass1.zul`, or rely on a commit), because step 4 is checked
+against it. Four actions, in
 order:
 
 1. **Move each literal into the controller** as a field, getter or list.
@@ -79,7 +81,16 @@ order:
    looking at the image can see this, which is why `literal-rows-discarded` in Step 5's `LAYOUT`
    block measures it for you.
 4. **Change nothing else** — same components, same `sclass`, same `hflex`. Extraction moves values,
-   not structure, so if the page shifts afterwards the extraction is what to look at.
+   not structure, so if the page shifts afterwards the extraction is what to look at. Check it
+   rather than re-reading the diff:
+
+   ```bash
+   uv run <skill-base-dir>/scripts/check-extraction.py page.pass1.zul page.zul
+   ```
+
+   `EXTRACTION: clean` means every change was a literal turned into a binding, a literal dropped
+   (MVC sets it by id) or literal rows replaced by a model and a template. Anything else is listed
+   with its path and exits 1: undo it, or make it as a separate edit after the extraction render.
 
 **Layer 2 may fail here with `Missing child element(s)`** on a `<tree>`, `<listbox>` or `<grid>`
 that now holds only a `<template>`. The bundled XSD is stricter than ZK; the failure carries a

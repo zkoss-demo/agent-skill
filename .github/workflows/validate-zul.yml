@@ -55,6 +55,11 @@ jobs:
       - name: Test project inspection
         run: python3 test/run-inspect-tests.py
 
+      - name: Test mockup width and extraction checks
+        run: |
+          python3 test/run-mockup-tests.py
+          python3 test/run-extraction-tests.py
+
       - name: Install lxml
         run: python -m pip install --upgrade lxml
 

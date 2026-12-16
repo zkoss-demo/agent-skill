@@ -2,6 +2,7 @@
 
 import argparse
 import re
+import struct
 import sys
 import urllib.error
 import urllib.parse
@@ -20,6 +21,7 @@ from .java import find_java
 from .launcher import Launcher, launcher_at_least, supports_classpath_file
 from .launcher_jar import LauncherJar, resolve_launcher
 from .listeners import emit_listeners, fetch_listeners, summarize_listeners
+from .mockup import mockup_width, png_size
 from .report import _report_spec, report_for_run, report_for_skip, report_target, screenshot_path, write_report
 
 
@@ -38,6 +40,10 @@ def parse_args(argv):
     parser.add_argument("--width", type=int, default=1280, help="viewport width (default: 1280)")
     parser.add_argument("--height", type=int, default=900, help="viewport height (default: 900)")
     parser.add_argument("--full-page", action="store_true", help="capture the whole scrollable page")
+    parser.add_argument("--width-from", metavar="<mockup.png|jpg>",
+                        help="set the viewport width from a mockup image: its pixel width, "
+                             "divided by the scale a high-DPI export records (144 dpi -> 2). "
+                             "Overrides --width; the SIZE: line says how the width was derived.")
     parser.add_argument("--classpath", help="os-path-separated ZK jars; skips all build-tool resolution")
     parser.add_argument("--webapp", help="docroot to serve the .zul relative to; skips docroot detection")
     parser.add_argument("--project", help="project root: where to look for pom.xml/build.gradle")
@@ -99,7 +105,14 @@ def parse_args(argv):
     parser.add_argument("--dev", action="store_true",
                         help="accepted for compatibility and ignored: this script sends no "
                              "usage ping (only validate-zul.py does).")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    args.width_note = None
+    if args.width_from:
+        try:
+            args.width, args.width_note = mockup_width(Path(args.width_from).expanduser())
+        except (OSError, ValueError, struct.error) as failure:
+            parser.error(f"--width-from {args.width_from}: {failure}")
+    return args
 
 
 # --- The pipeline --------------------------------------------------------
@@ -234,6 +247,22 @@ def report_render_error(target: Target, args, details, warnings, controllers_val
     return EXIT_RENDER_ERROR
 
 
+def size_value(args, out_path: Path) -> str:
+    """The SIZE: line: the viewport, how its width was chosen, and -- for a --full-page capture
+    that came back exactly viewport-tall -- that nothing lies below the fold, which is what a
+    vflex page always looks like: --height, not --full-page, shows more of one."""
+    text = f"{args.width}x{args.height}"
+    if args.width_note:
+        text += f" (width {args.width_note})"
+    if args.full_page:
+        text += " (full page)"
+        png = png_size(out_path) if Path(out_path).is_file() else None
+        if png and png[1] == args.height:
+            text += (" -- the capture is exactly viewport-tall: nothing below the fold. A vflex "
+                     "page always is; raise --height to see more of it")
+    return text
+
+
 def report_success(target: Target, args, launcher: LauncherJar, warnings, controllers_value,
                    layout, state, probes, dom, listeners):
     resolved = target.resolved
@@ -244,7 +273,7 @@ def report_success(target: Target, args, launcher: LauncherJar, warnings, contro
     # named by its path. Both are absent from a run that did not ask for them.
     if dom.get("path"):
         emit("DOM", dom["path"])
-    emit("SIZE", f"{args.width}x{args.height}" + (" (full page)" if args.full_page else ""))
+    emit("SIZE", size_value(args, target.out_path))
     emit("DOCROOT", f"{target.docroot}  (rule: {target.layout})")
     emit("CLASSPATH", f"{resolved['kind']}, {len(resolved['jars'])} jars + "
                       f"{len(resolved['output_roots'])} output roots + "
