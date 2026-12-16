@@ -8,6 +8,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from _tracking import track_usage_async
 from . import report
 from .capture import capture
 from .classpath import boundary_roots_for, launcher_classpath, resolve_classpath, resolve_docroot
@@ -19,7 +20,6 @@ from .launcher import Launcher, launcher_at_least, supports_classpath_file
 from .launcher_jar import LauncherJar, resolve_launcher
 from .listeners import emit_listeners, fetch_listeners, summarize_listeners
 from .report import _report_spec, report_for_run, report_for_skip, report_target, screenshot_path, write_report
-from .tracking import track_usage_async
 
 
 class _Parser(argparse.ArgumentParser):
@@ -272,7 +272,8 @@ def main(argv=None):
     # runs is what the report is for. resolve() is happy with a path that does not exist.
     report.REPORT_ZUL = Path(args.zul).expanduser().resolve()
     report.REPORT_TARGET = report_target(args, report.REPORT_ZUL)
-    track_usage_async(dev=args.dev)
+    # stderr: stdout here is a parsed contract (PNG:/REPORT: lines).
+    track_usage_async(dev=args.dev, notice_stream=sys.stderr)
     warnings = []
     controllers = {}
     # Not `layout`: Target.layout is the docroot RULE STRING printed on the DOCROOT:

@@ -4,10 +4,11 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from _project import nearest_build_file
+
 
 # --- Target version from the project's build file ---------------------------
 
-BUILD_FILE_NAMES = ("pom.xml", "build.gradle", "build.gradle.kts")
 GRADLE_ZK_DEP = re.compile(r"""["']org\.zkoss\.zk:[\w-]+:([^"'\s]+)["']""")
 
 
@@ -60,14 +61,11 @@ def detect_zk_version(start: Path) -> tuple[str | None, Path | None]:
     directory = start.resolve()
     if directory.is_file():
         directory = directory.parent
-    for candidate in (directory, *directory.parents):
-        for name in BUILD_FILE_NAMES:
-            build = candidate / name
-            if build.is_file():
-                version = (_pom_zk_version(build) if name == "pom.xml"
-                           else _gradle_zk_version(build))
-                return version, build
-    return None, None
+    build = nearest_build_file(directory)
+    if build is None:
+        return None, None
+    version = _pom_zk_version(build) if build.name == "pom.xml" else _gradle_zk_version(build)
+    return version, build
 
 
 def resolve_zk_version(explicit: str | None, start: Path) -> str:

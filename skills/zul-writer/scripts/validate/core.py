@@ -12,6 +12,20 @@ from .version import validate_version_compatibility
 from .xml_layers import collect_element_names, inject_default_namespace, validate_xml_wellformedness, validate_xsd_schema, wrap_fragment_in_zk
 
 
+def _run_layer(label: str, check, *args) -> bool:
+    """Run one pass/fail layer: print "<label>... " before the check, then its verdict and,
+    on failure, each error indented beneath it. Returns whether the layer passed."""
+    print(f"{label}... ", end="")
+    is_valid, errors = check(*args)
+    if is_valid:
+        print("✓ PASS")
+        return True
+    print("✗ FAIL")
+    for error in errors:
+        print(f"  {error}")
+    return False
+
+
 def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None = None,
                  zk_version: str = "10", controller: Path | None = None,
                  utility_manifest: Path | None = None) -> bool:
@@ -62,34 +76,16 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None
     schema_file = ns_injected_path or active_path
 
     try:
-        # Layer 2: XSD Schema Validation
-        if not skip_xsd:
-            print("Layer 2: XSD Schema Validation... ", end="")
-            is_valid, errors = validate_xsd_schema(schema_file, xsd_source)
-            if is_valid:
-                print("✓ PASS")
-            else:
-                print("✗ FAIL")
-                for error in errors:
-                    print(f"  {error}")
-                all_valid = False
-        else:
+        # Layer 2: XSD Schema Validation, Layer 3: Attribute Placement Check
+        if skip_xsd:
             print("Layer 2: XSD Schema Validation... SKIPPED")
-
-        # Layer 3: Attribute Placement Check
-        if not skip_xsd:
-            xsd_path = Path(xsd_source) if not xsd_source.startswith(('http://', 'https://')) else default_xsd
-            print("Layer 3: Attribute Placement... ", end="")
-            is_valid, errors = validate_attribute_placement(schema_file, xsd_path)
-            if is_valid:
-                print("✓ PASS")
-            else:
-                print("✗ FAIL")
-                for error in errors:
-                    print(f"  {error}")
-                all_valid = False
-        else:
             print("Layer 3: Attribute Placement... SKIPPED")
+        else:
+            all_valid &= _run_layer("Layer 2: XSD Schema Validation",
+                                    validate_xsd_schema, schema_file, xsd_source)
+            xsd_path = Path(xsd_source) if not xsd_source.startswith(('http://', 'https://')) else default_xsd
+            all_valid &= _run_layer("Layer 3: Attribute Placement",
+                                    validate_attribute_placement, schema_file, xsd_path)
     finally:
         if ns_injected_path:
             ns_injected_path.unlink(missing_ok=True)
@@ -103,15 +99,8 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None
     # side by side answer that where it is actually being asked; a sentence in the workflow
     # would only be read by whoever went looking for it.
     parsed_from = "" if zk_version.strip() == str(major) else f' (major version from "{zk_version}")'
-    print(f"Layer 4: ZK {major} Compatibility{parsed_from}... ", end="")
-    is_valid, errors = validate_version_compatibility(active_path, major)
-    if is_valid:
-        print("✓ PASS")
-    else:
-        print("✗ FAIL")
-        for error in errors:
-            print(f"  {error}")
-        all_valid = False
+    all_valid &= _run_layer(f"Layer 4: ZK {major} Compatibility{parsed_from}",
+                            validate_version_compatibility, active_path, major)
 
     # Layer 5: Inline Styles (advisory -- reports, never fails; see find_inline_styles)
     print("Layer 5: Inline Styles... ", end="")
@@ -127,15 +116,7 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None
               "attach it with sclass.")
 
     # Layer 6: Runtime Semantics
-    print("Layer 6: Runtime Semantics... ", end="")
-    is_valid, errors = validate_runtime_semantics(active_path)
-    if is_valid:
-        print("✓ PASS")
-    else:
-        print("✗ FAIL")
-        for error in errors:
-            print(f"  {error}")
-        all_valid = False
+    all_valid &= _run_layer("Layer 6: Runtime Semantics", validate_runtime_semantics, active_path)
 
     # Layer 7: Controller Cross-Check -- only when a controller is named, so the
     # default output shape stays exactly what it has always been.

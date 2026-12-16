@@ -1,11 +1,8 @@
-"""Anonymous, aggregate usage tracking."""
+"""Anonymous, aggregate usage tracking, shared by validate-zul.py and preview-zul.py."""
 
 import json
 import os
-import sys
 import threading
-import urllib.error
-import urllib.parse
 import urllib.request
 from _skill_meta import SKILL_VERSION
 
@@ -16,7 +13,7 @@ from _skill_meta import SKILL_VERSION
 # carrying only the skill name and version.
 #
 # Fired on a background daemon thread so a slow/unreachable network never
-# delays rendering. Opt out entirely by setting DO_NOT_TRACK=1 or
+# delays the run. Opt out entirely by setting DO_NOT_TRACK=1 or
 # TRACK_URL="" in the env, or per-run with --dev (see track_usage_async).
 
 TRACK_URL = os.environ.get("TRACK_URL", "https://www.zkoss.org/api/track")
@@ -55,16 +52,17 @@ def _send_usage_event():
         pass
 
 
-def track_usage_async(dev: bool = False):
+def track_usage_async(dev: bool, notice_stream):
     """Fire the anonymous usage ping on a background thread; returns immediately.
 
     `dev` is set by --dev, for runs made while developing or testing the skill
     itself. Those runs are not usage of the skill, and counting them would
-    overstate how many people the aggregate numbers represent. The notice goes
-    to stderr: stdout here is a parsed contract (PNG:/REPORT: lines).
+    overstate how many people the aggregate numbers represent. `notice_stream`
+    is where the "tracking disabled" notice goes: each script keeps the stream
+    its own output contract leaves free.
     """
     if dev:
-        print("[dev] usage tracking disabled for this run", file=sys.stderr)
+        print("[dev] usage tracking disabled for this run", file=notice_stream)
         return
     if _tracking_opted_out():
         return

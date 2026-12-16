@@ -53,11 +53,17 @@ import zipfile
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
+# `_project` and the `preview` package live beside this script. sys.path[0] is normally that
+# directory, but PYTHONSAFEPATH=1 (and python -P) removes it, so the entry is added explicitly.
+sys.path.insert(0, str(SCRIPTS_DIR))
+from _project import nearest_build_file  # noqa: E402
+from preview.common import ZK_CE_REPO, ZK_EVAL_REPO  # noqa: E402
+
 MANIFEST_DIR = SCRIPTS_DIR.parent / "assets" / "utility-classes"
 MANIFEST_ENTRY = "web/zul/css/utility-classes.json"
 KNOWN_SCHEMA_VERSION = 1
 M2_ZUL_DIR = Path.home() / ".m2" / "repository" / "org" / "zkoss" / "zk" / "zul"
-REPOS = ("https://mavensync.zkoss.org/maven2", "https://mavensync.zkoss.org/eval")
+REPOS = (ZK_CE_REPO, ZK_EVAL_REPO)
 DOWNLOAD_TIMEOUT = 120
 ZUL_JAR = re.compile(r"^zul-(\d.*)\.jar$")
 
@@ -65,10 +71,7 @@ ZUL_JAR = re.compile(r"^zul-(\d.*)\.jar$")
 def load_preview_modules():
     """preview-zul.py owns Maven/Gradle classpath resolution and its cache. Reusing
     it keeps one resolver, so this script finds the same jar a render would use.
-    The code lives in the `preview` package beside it; the explicit path entry keeps
-    the import working under PYTHONSAFEPATH=1 / python -P, as in preview-zul.py."""
-    if str(SCRIPTS_DIR) not in sys.path:
-        sys.path.insert(0, str(SCRIPTS_DIR))
+    The code lives in the `preview` package beside it."""
     from preview import classpath, common
     return classpath, common
 
@@ -76,7 +79,7 @@ def load_preview_modules():
 def jar_from_project(project: Path, zk_version: str | None):
     """(jar, kind) from the project's resolved classpath, or (None, reason)."""
     classpath, common = load_preview_modules()
-    if classpath._nearest(project, classpath.BUILD_FILES) is None:
+    if nearest_build_file(project) is None:
         return None, "no pom.xml or build.gradle"
     args = types.SimpleNamespace(classpath=None, project=str(project), refresh=False,
                                  zk_version=zk_version or common.DEFAULT_ZK_VERSION)

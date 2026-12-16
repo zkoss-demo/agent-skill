@@ -11,6 +11,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from _project import ancestors, nearest_build_file
 from . import common
 from .common import BUILD_TIMEOUT, CACHE_SCHEMA, CLASSPATH_TTL_SECONDS, Skipped, ZK_CE_REPO, ZK_EVAL_REPO, cache_dir, debug, debug_lines, diagnostic_tail, run, write_json_atomic
 from .launcher_jar import _sha256
@@ -33,25 +34,6 @@ from .launcher_jar import _sha256
 #
 # Excluding the output roots is what the plugin used to do, and it made every page
 # whose zscript named a project class fail to render (zkoss/zkidea#67).
-
-BUILD_FILES = ("pom.xml", "build.gradle", "build.gradle.kts")
-
-
-def _ancestors(start: Path):
-    current = start
-    while True:
-        yield current
-        if current.parent == current:      # Path("/").parent == Path("/"): would spin forever
-            return
-        current = current.parent
-
-
-def _nearest(start: Path, names):
-    for directory in _ancestors(start):
-        for name in names:
-            if (directory / name).is_file():
-                return directory / name
-    return None
 
 
 def _has_zk_core(jars):
@@ -179,7 +161,7 @@ allprojects { proj ->
 
 
 def _gradle_executable(project_dir: Path):
-    for directory in _ancestors(project_dir):
+    for directory in ancestors(project_dir):
         wrapper = directory / ("gradlew.bat" if os.name == "nt" else "gradlew")
         if wrapper.is_file():
             return str(wrapper)
@@ -309,14 +291,14 @@ def _tracked_build_files(build_file: Path):
     ancestor pom.xml, since a parent POM's dependencyManagement governs versions."""
     tracked = [build_file]
     if build_file.name == "pom.xml":
-        for directory in _ancestors(build_file.parent.parent):
+        for directory in ancestors(build_file.parent.parent):
             candidate = directory / "pom.xml"
             if candidate.is_file():
                 tracked.append(candidate)
     else:
         for name in ("settings.gradle", "settings.gradle.kts", "gradle.properties",
                      "gradle/libs.versions.toml", "gradle/wrapper/gradle-wrapper.properties"):
-            for directory in _ancestors(build_file.parent):
+            for directory in ancestors(build_file.parent):
                 candidate = directory / name
                 if candidate.is_file():
                     tracked.append(candidate)
@@ -380,7 +362,7 @@ def resolve_classpath(zul: Path, args, warnings):
         return _require_zk(resolved)
 
     search_from = Path(args.project).resolve() if args.project else zul.parent
-    build_file = _nearest(search_from, BUILD_FILES)
+    build_file = nearest_build_file(search_from)
     debug("build file search from", search_from)
     debug("build file", build_file or "none found — falling back to stock ZK")
 
@@ -459,13 +441,13 @@ def resolve_docroot(zul: Path, boundary_roots, resource_roots, webapp_hint):
         return webapp_hint, "WAR webapp (from the gradle war plugin)"
 
     parent = zul.parent
-    for candidate in _ancestors(parent):
+    for candidate in ancestors(parent):
         if boundary_roots and not any(candidate.is_relative_to(r) for r in boundary_roots):
             break
         if (candidate / "WEB-INF").is_dir() or candidate.name.lower() == "webapp":
             return candidate, "WAR webapp"
     resource_set = {Path(r) for r in resource_roots}
-    for candidate in _ancestors(parent):
+    for candidate in ancestors(parent):
         # `web` is a fixed ZK convention (ClassWebResource /web), so match exactly.
         if candidate.name == "web" and candidate.parent in resource_set:
             return candidate, "Spring Boot classpath web"
