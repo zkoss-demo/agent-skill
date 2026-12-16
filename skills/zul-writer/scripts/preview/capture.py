@@ -363,69 +363,7 @@ def capture(url, out_path: Path, args, warnings, controllers, layout, state, pro
             # UI, and measuring it would report defects in our own diagnostic markup.
             # Suppressed wholesale: a bug in the audit must never fail a good render.
             if details is None:
-                with contextlib.suppress(Exception):
-                    started = time.monotonic()
-                    audited = page.evaluate(LAYOUT_AUDIT_JS, LAYOUT_COLLECT_CAP)
-                    layout["total"] = audited["total"]
-                    layout["findings"] = audited["findings"]
-                    debug("layout", f"{audited['total']} findings in "
-                                    f"{(time.monotonic() - started) * 1000:.0f} ms")
-                    # page.screenshot(full_page=True) stitches; it does not resize the
-                    # browsing context. So this always equals --width x --height, which
-                    # is what the SIZE: line reports and what the findings are read against.
-                    debug("layout viewport",
-                          f"{audited['viewport']['w']}x{audited['viewport']['h']}")
-
-                # Same block, same suppression, but a separate evaluate: this one is the
-                # only rule that needs a question from the .zul, so it has nothing to ask
-                # when the file declared no literal rows -- the common case, and it costs
-                # nothing there. Appended to the audit's findings rather than given a block
-                # of its own, because a reader told to "read the LAYOUT block first" should
-                # not have to learn a second place to look.
-                if literal_groups:
-                    with contextlib.suppress(Exception):
-                        verdicts = page.evaluate(LITERAL_ROWS_JS, literal_groups)
-                        extra = literal_row_findings(literal_groups, verdicts)
-                        layout.setdefault("findings", []).extend(extra)
-                        layout["total"] = layout.get("total", 0) + len(extra)
-                        debug("literal rows", f"{len(extra)} finding(s) from "
-                                              f"{len(literal_groups)} component(s)")
-
-                # Its own evaluate and its own block, because these are not findings: the
-                # LAYOUT block is things the browser measured as wrong, and a collapsed
-                # groupbox is not wrong, it is a fact someone has to compare with the design.
-                # Same suppression as the audit -- a bug in the enumeration must never cost
-                # the caller a render that worked.
-                with contextlib.suppress(Exception):
-                    enumerated = page.evaluate(STATE_JS, STATE_COLLECT_CAP)
-                    state["total"] = enumerated["total"]
-                    state["open"] = enumerated["open"]
-                    state["items"] = enumerated["items"]
-                    debug("collapsible", f"{enumerated['total']} component(s)")
-                with contextlib.suppress(Exception):
-                    state["hidden"] = page.evaluate(HIDDEN_JS, HIDDEN_COLLECT_CAP)
-                    debug("hidden", f"{state['hidden']['total']} component(s)")
-
-                # After the screenshot for the same reason as the audit above — the PNG is
-                # already on disk, so nothing evaluated here can alter the image it explains.
-                # Skipped on the launcher's error page: that box would be our own diagnostic
-                # UI, not the user's. Suppressed wholesale, because a bug in the read must
-                # never fail a good render.
-                with contextlib.suppress(Exception):
-                    client_errors.extend(_one_line(m) for m in page.evaluate(ZK_ERROR_BOX_JS))
-                    debug("client error box", f"{len(client_errors)} message(s)")
-
-                # Last of the three DOM reads, and gated on `details` with the other two: the
-                # launcher's error page is not the user's UI, so measuring it would answer a
-                # question about our own diagnostic markup. Each selector is suppressed on its
-                # own -- one bad selector must not cost the caller the others, nor the render.
-                for selector in args.probe:
-                    found = {"selector": selector, "total": 0, "elements": []}
-                    with contextlib.suppress(Exception):
-                        found.update(page.evaluate(
-                            PROBE_JS, [selector, PROBE_MATCH_CAP, PROBE_HTML_CAP]))
-                    probes.append(found)
-                    debug("probe", f"{selector}: {found.get('error') or found['total']}")
+                _measure(page, args, layout, state, probes, client_errors, literal_groups)
 
             # Two causes, two remedies, so two shapes. A /zkau/web/ miss is a classpath
             # problem: the jar that would have defined the resource is absent, and the answer
@@ -478,6 +416,76 @@ def capture(url, out_path: Path, args, warnings, controllers, layout, state, pro
             return status, details
         finally:
             browser.close()
+
+
+def _measure(page, args, layout, state, probes, client_errors, literal_groups):
+    """Read the settled DOM after the screenshot: layout audit, literal rows, collapsible
+    and hidden state, ZK's client error box and the --probe selectors. Each read mutates
+    the dict/list it is handed, and each is suppressed on its own, so one failing read
+    never costs the caller the others or the render."""
+    with contextlib.suppress(Exception):
+        started = time.monotonic()
+        audited = page.evaluate(LAYOUT_AUDIT_JS, LAYOUT_COLLECT_CAP)
+        layout["total"] = audited["total"]
+        layout["findings"] = audited["findings"]
+        debug("layout", f"{audited['total']} findings in "
+                        f"{(time.monotonic() - started) * 1000:.0f} ms")
+        # page.screenshot(full_page=True) stitches; it does not resize the
+        # browsing context. So this always equals --width x --height, which
+        # is what the SIZE: line reports and what the findings are read against.
+        debug("layout viewport",
+              f"{audited['viewport']['w']}x{audited['viewport']['h']}")
+
+    # Same block, same suppression, but a separate evaluate: this one is the
+    # only rule that needs a question from the .zul, so it has nothing to ask
+    # when the file declared no literal rows -- the common case, and it costs
+    # nothing there. Appended to the audit's findings rather than given a block
+    # of its own, because a reader told to "read the LAYOUT block first" should
+    # not have to learn a second place to look.
+    if literal_groups:
+        with contextlib.suppress(Exception):
+            verdicts = page.evaluate(LITERAL_ROWS_JS, literal_groups)
+            extra = literal_row_findings(literal_groups, verdicts)
+            layout.setdefault("findings", []).extend(extra)
+            layout["total"] = layout.get("total", 0) + len(extra)
+            debug("literal rows", f"{len(extra)} finding(s) from "
+                                  f"{len(literal_groups)} component(s)")
+
+    # Its own evaluate and its own block, because these are not findings: the
+    # LAYOUT block is things the browser measured as wrong, and a collapsed
+    # groupbox is not wrong, it is a fact someone has to compare with the design.
+    # Same suppression as the audit -- a bug in the enumeration must never cost
+    # the caller a render that worked.
+    with contextlib.suppress(Exception):
+        enumerated = page.evaluate(STATE_JS, STATE_COLLECT_CAP)
+        state["total"] = enumerated["total"]
+        state["open"] = enumerated["open"]
+        state["items"] = enumerated["items"]
+        debug("collapsible", f"{enumerated['total']} component(s)")
+    with contextlib.suppress(Exception):
+        state["hidden"] = page.evaluate(HIDDEN_JS, HIDDEN_COLLECT_CAP)
+        debug("hidden", f"{state['hidden']['total']} component(s)")
+
+    # After the screenshot for the same reason as the audit above — the PNG is
+    # already on disk, so nothing evaluated here can alter the image it explains.
+    # Skipped on the launcher's error page: that box would be our own diagnostic
+    # UI, not the user's. Suppressed wholesale, because a bug in the read must
+    # never fail a good render.
+    with contextlib.suppress(Exception):
+        client_errors.extend(_one_line(m) for m in page.evaluate(ZK_ERROR_BOX_JS))
+        debug("client error box", f"{len(client_errors)} message(s)")
+
+    # Last of the three DOM reads, and gated on `details` with the other two: the
+    # launcher's error page is not the user's UI, so measuring it would answer a
+    # question about our own diagnostic markup. Each selector is suppressed on its
+    # own -- one bad selector must not cost the caller the others, nor the render.
+    for selector in args.probe:
+        found = {"selector": selector, "total": 0, "elements": []}
+        with contextlib.suppress(Exception):
+            found.update(page.evaluate(
+                PROBE_JS, [selector, PROBE_MATCH_CAP, PROBE_HTML_CAP]))
+        probes.append(found)
+        debug("probe", f"{selector}: {found.get('error') or found['total']}")
 
 
 def _scrape_error(page):
