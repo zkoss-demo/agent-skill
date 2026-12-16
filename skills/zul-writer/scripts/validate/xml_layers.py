@@ -154,6 +154,28 @@ def validate_xml_wellformedness(file_path: Path) -> tuple[bool, str | None]:
         return False, f"Error reading file: {e}"
 
 
+# The bundled XSD demands one of these static children the moment the component has any
+# child at all; ZK itself does not. Adding the one named element satisfies the schema without
+# changing the page -- measured on zul-10.xsd and zul-11.xsd (test/known-failures.txt, B1).
+SCHEMA_STATIC_CHILD_WORKAROUND = {
+    "tree": "an empty <treechildren/>",
+    "listbox": "a <listhead>",
+    "grid": "a <columns>",
+}
+
+
+def _known_false_positive_hint(error) -> str | None:
+    """The workaround for a 'Missing child element(s)' on tree/listbox/grid, or None."""
+    match = re.match(r"Element '\{[^}]*\}(\w+)': Missing child element", error.message)
+    if not match or match.group(1) not in SCHEMA_STATIC_CHILD_WORKAROUND:
+        return None
+    tag = match.group(1)
+    return (f"when <{tag}> holds only a <template> or literal items, this is a known false "
+            f"positive of the bundled schema, which is stricter than ZK about its children. "
+            f"Add {SCHEMA_STATIC_CHILD_WORKAROUND[tag]} and it passes "
+            f"(a model still fills the component).")
+
+
 def validate_xsd_schema(file_path: Path, xsd_source: str) -> tuple[bool, list[str]]:
     """
     Layer 2: Validate the ZUL file against an XSD schema.
@@ -216,6 +238,9 @@ def validate_xsd_schema(file_path: Path, xsd_source: str) -> tuple[bool, list[st
         else:
             for error in schema.error_log:
                 errors.append(f"Line {error.line}: {error.message}")
+                hint = _known_false_positive_hint(error)
+                if hint:
+                    errors.append(f"  Hint: {hint}")
             return False, errors
 
     except etree.XMLSyntaxError as e:

@@ -243,6 +243,38 @@ def _check_flexible_child_of_min_parent(findings: _Findings, elem, tag: str, att
             f'hflex="1", or give the child a fixed width.')
 
 
+def _check_charts_width(findings: _Findings, elem, tag: str, attrs: dict) -> None:
+    if tag == "charts" and attrs.get("width"):
+        findings.advisories.append(
+            f'{_where(elem)}<charts> width="{attrs["width"]}": a chart is 100% wide by default '
+            f'and fills its parent. Drop width and size the parent instead.')
+
+
+EACH_PROPERTY = re.compile(r'\$\{[^}]*?\beach\.(\w+)')
+
+
+def _check_mvc_tree_template_each(findings: _Findings, elem, tag: str, scope: _Scope) -> None:
+    # Outside a binder a tree template's `each` is the TreeNode, so the item is one hop
+    # further in: ${each.data.name}. ${each.name} renders blank or throws "Property 'name'
+    # not found on type DefaultTreeNode". A grid/listbox template's each IS the item.
+    if tag != "tree" or scope.mvvm:
+        return
+    for template in elem:
+        if not (isinstance(template.tag, str) and _split_tag(template.tag)[1] == "template"):
+            continue
+        for node in template.iter():
+            if not isinstance(node.tag, str):
+                continue
+            for value in node.attrib.values():
+                for prop in EACH_PROPERTY.findall(value or ""):
+                    if prop != "data":
+                        findings.advisories.append(
+                            f'{_where(node)}${{each.{prop}...}} in a <tree> template outside '
+                            f'a viewModel: each is the TreeNode here, so write '
+                            f'${{each.data.{prop}}}.')
+                        return
+
+
 def _check_template_var_outside_mvvm(findings: _Findings, elem, tag: str, attrs: dict,
                                      scope: _Scope) -> None:
     if tag == "template" and attrs.get("var") and not scope.mvvm and not scope.in_template:
@@ -304,6 +336,8 @@ def _walk(elem, findings: _Findings, scope: _Scope) -> None:
         _check_unused_templates(findings, elem, tag, attrs)
         _check_flexible_child_of_min_parent(findings, elem, tag, attrs)
         _check_template_var_outside_mvvm(findings, elem, tag, attrs, scope)
+        _check_charts_width(findings, elem, tag, attrs)
+        _check_mvc_tree_template_each(findings, elem, tag, scope)
     _collect_unbound_bindings(findings, elem, tag, attrs, scope)
     _check_duplicate_id(findings, elem, attrs, scope)
 

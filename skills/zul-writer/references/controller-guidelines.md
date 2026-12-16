@@ -63,7 +63,7 @@ model.set(0, "Updated");
 ### 3. Selection & Sorting
 
 > [!IMPORTANT]
-> Do NOT use `listbox.setSelectedIndex()` or `listitem.setSelected()` when a model is assigned. Always use the `ListModel` API.
+> Do NOT use `listbox.setSelectedIndex()` or `listitem.setSelected()` when a model is assigned. Always use the `ListModel` API. Layer 7 (`--controller`) flags `setSelectedIndex`/`setSelectedItem` on a component the controller gives a model.
 
 *   **Selection**: Use `model.getSelection()` and `model.addToSelection(item)`.
 *   **Sorting**: Implement `org.zkoss.zul.ext.Sortable` in custom models. `ListModelList` supports sorting via `model.sort(comparator, ascending)`.
@@ -77,7 +77,7 @@ model.set(0, "Updated");
 > txList.setModel(model);
 > ```
 >
-> Nothing static catches this: the ZUL is right, the Java compiles, every validator layer passes, and the page renders. Only a `--run-controllers` render shows it, and only if you know what the two shapes look like.
+> The ZUL is right, the Java compiles and the page renders. Layer 7 (`--controller`) flags a `setModel()` on a wired `multiple="true"` component when nothing calls `setMultiple(true)`.
 
 ### 4. Assignment Methods
 
@@ -98,8 +98,8 @@ The template repeats markup per item, so it needs an expression whichever patter
 
 What the variable holds also depends on the component: for a **grid or listbox** template `each` is the item itself (`${each.action}`), but for a **tree** it is the `TreeNode`, so the data is one hop further in (`${each.data.action}`).
 
-Getting either half wrong fails quietly. An unresolvable variable renders as **empty text, not an error** — an MVC tree written with `${node.data.name}` came out with correct structure, indentation, open state and selection, and every label blank. `${each.name}` is the useful mistake: it reports `Property 'name' not found on type org.zkoss.zul.DefaultTreeNode`, which names both the variable and the missing hop.
+Getting either half wrong fails quietly. An unresolvable variable renders as **empty text, not an error** — an MVC tree written with `${node.data.name}` came out with correct structure, indentation, open state and selection, and every label blank. `${each.name}` is the useful mistake: it reports `Property 'name' not found on type org.zkoss.zul.DefaultTreeNode`, which names both the variable and the missing hop. Layer 9 flags `${each.x}` in a tree template outside a `viewModel`.
 
 ### 6. Grouped models: `GroupsModelArray` takes four type parameters
 
-`GroupsModelArray<D, H, F, E>` is data, group head, group foot and element. Write all four; a three-argument diamond falls back to the raw type, and the `createGroupHead` / `createGroupFoot` overrides then no longer match the methods they are meant to override.
+`GroupsModelArray<D, H, F, E>` is data, group head, group foot and element. Write all four; a three-argument diamond falls back to the raw type, and the `createGroupHead` / `createGroupFoot` overrides then no longer match the methods they are meant to override. Layer 7 flags any other count.

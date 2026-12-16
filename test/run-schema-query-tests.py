@@ -865,6 +865,124 @@ def check_l9_flex_child_of_min_parent_is_advisory():
     out, _ = validate(page.replace('hflex="min"', 'hflex="1"'))
     assert 'inside <hbox' not in out, out
 
+
+# --- Layer 2: the bundled XSD's known false positives -----------------------
+# The schema demands static children (treecols/treechildren, listhead/listitem,
+# columns/rows) the moment one of these components has any child. ZK does not. The
+# run still fails -- the hint only names the one-element workaround that passes.
+
+def check_l2_template_only_tree_names_the_workaround():
+    out, code = validate('<zk>\n<tree model="${m}">\n<template name="model">'
+                         '<treeitem label="${each.data}"/></template>\n</tree>\n</zk>\n')
+    assert "known false positive" in out and "<treechildren/>" in out, out
+    assert code == 1, code
+
+
+def check_l2_listbox_and_grid_name_their_workarounds():
+    out, _ = validate('<zk>\n<listbox>\n<listitem label="a"/>\n</listbox>\n'
+                      '<grid model="${m}"><template name="model"><row/></template></grid>\n</zk>\n')
+    assert "Add a <listhead>" in out, out
+    assert "Add a <columns>" in out, out
+
+
+def check_l2_a_real_schema_error_gets_no_hint():
+    out, code = validate('<zk><tree><bogus/></tree></zk>')
+    assert "known false positive" not in out, out
+
+
+# --- Layer 7: model and chart rules from controller-guidelines / charts-guidelines
+
+MULTI_PAGE = ('<zk>\n  <window apply="demo.Ctrl">\n'
+              '    <listbox id="txList" multiple="true" checkmark="true"/>\n  </window>\n</zk>\n')
+
+
+def composer(body):
+    return ("package demo;\npublic class Ctrl extends SelectorComposer<Window> {\n"
+            "  @Wire private Listbox txList;\n" + body +
+            "\n  @Listen(\"onCreate = window\")\n  public void go() {}\n}\n")
+
+
+def check_l7_set_model_without_set_multiple_is_advisory():
+    body = "  void load() { txList.setModel(new ListModelList<>(rows)); }"
+    out, code = validate(MULTI_PAGE, controller_text=composer(body))
+    assert "setMultiple(true)" in out and "txList" in out, out
+    assert code == 0, code
+    fixed = ("  void load() { ListModelList<Tx> m = new ListModelList<>(rows);\n"
+             "    m.setMultiple(true); txList.setModel(m); }")
+    out, _ = validate(MULTI_PAGE, controller_text=composer(fixed))
+    assert "setMultiple(true)" not in out, out
+
+
+def check_l7_single_selection_listbox_is_not_judged():
+    body = "  void load() { txList.setModel(new ListModelList<>(rows)); }"
+    page = MULTI_PAGE.replace(' multiple="true" checkmark="true"', '')
+    out, _ = validate(page, controller_text=composer(body))
+    assert "setMultiple" not in out, out
+
+
+def check_l7_selected_index_beside_a_model_is_advisory():
+    body = ("  void load() { txList.setModel(new ListModelList<>(rows));\n"
+            "    txList.setSelectedIndex(0); }")
+    page = MULTI_PAGE.replace(' multiple="true" checkmark="true"', '')
+    out, code = validate(page, controller_text=composer(body))
+    assert "txList.setSelectedIndex" in out and "addToSelection" in out, out
+    assert code == 0, code
+
+
+CHART_PAGE = ('<zk>\n  <div viewModel="@id(\'vm\') @init(\'demo.Ctrl\')">\n'
+              '    <charts type="line" model="@load(vm.revenue)"/>\n'
+              '    <button onClick="@command(\'save\')"/>\n  </div>\n</zk>\n')
+
+
+def check_l7_series_in_a_view_model_is_advisory():
+    src = ("package demo;\npublic class Ctrl {\n"
+           "  @Init public void init() { Series s = new Series(); s.setData(1, 2); }\n"
+           "  @Command public void save() {}\n}\n")
+    out, code = validate(CHART_PAGE, controller_text=src)
+    assert "ChartsModel" in out and "Series" in out, out
+    assert code == 0, code
+    good = ("package demo;\npublic class Ctrl {\n"
+            "  public CategoryModel getRevenue() { return new DefaultCategoryModel(); }\n"
+            "  @Command public void save() {}\n}\n")
+    out, _ = validate(CHART_PAGE, controller_text=good)
+    assert "ChartsModel" not in out, out
+
+
+def check_l7_groups_model_array_needs_four_type_arguments():
+    src = composer("  class M extends GroupsModelArray<Tx, String, Object> {}")
+    out, code = validate(MULTI_PAGE.replace(' multiple="true" checkmark="true"', ''),
+                         controller_text=src)
+    assert "GroupsModelArray" in out and "four type arguments" in out, out
+    src = composer("  class M extends GroupsModelArray<Tx, String, Object, Map<String, Tx>> {}")
+    out, _ = validate(MULTI_PAGE.replace(' multiple="true" checkmark="true"', ''),
+                      controller_text=src)
+    assert "four type arguments" not in out, out
+
+
+# --- Layer 9: charts width, MVC tree template variable ----------------------
+
+def check_l9_charts_width_is_advisory():
+    out, code = validate('<zk><charts type="line" width="500px"/></zk>')
+    assert '<charts> width="500px"' in out, out
+    assert code == 0, code
+    out, _ = validate('<zk><charts type="line" height="300px"/></zk>')
+    assert "<charts> width" not in out, out
+
+
+def check_l9_mvc_tree_template_must_go_through_data():
+    page = ('<zk><window apply="demo.Ctrl"><tree id="t"><treechildren/>'
+            '<template name="model"><treeitem label="${each.name}"/></template>'
+            '</tree></window></zk>')
+    out, code = validate(page)
+    assert "${each.data.name}" in out, out
+    assert code == 0, code
+    out, _ = validate(page.replace("${each.name}", "${each.data.name}"))
+    assert "each.data" not in out, out
+    # A listbox template's each IS the item: nothing to say.
+    out, _ = validate(page.replace("<tree id=\"t\"><treechildren/>", "<listbox id=\"t\">")
+                      .replace("</tree>", "</listbox>").replace("treeitem", "listitem"))
+    assert "each.data" not in out, out
+
 CHECKS = [
     ("describe: charts/sclass    ", check_the_charts_sclass_case),
     ("describe: unknown component", check_a_component_that_does_not_exist),
@@ -938,6 +1056,16 @@ CHECKS = [
     ("L9: include unresolvable   ", check_l9_include_rule_skips_what_it_cannot_resolve),
     ("L9: no model template      ", check_l9_model_without_a_model_template_is_advisory),
     ("L9: flex child of min      ", check_l9_flex_child_of_min_parent_is_advisory),
+    ("L2: tree workaround hint   ", check_l2_template_only_tree_names_the_workaround),
+    ("L2: listbox/grid hints     ", check_l2_listbox_and_grid_name_their_workarounds),
+    ("L2: real error, no hint    ", check_l2_a_real_schema_error_gets_no_hint),
+    ("L7: setModel w/o multiple  ", check_l7_set_model_without_set_multiple_is_advisory),
+    ("L7: single select skipped  ", check_l7_single_selection_listbox_is_not_judged),
+    ("L7: selectedIndex + model  ", check_l7_selected_index_beside_a_model_is_advisory),
+    ("L7: Series in a ViewModel  ", check_l7_series_in_a_view_model_is_advisory),
+    ("L7: GroupsModelArray args  ", check_l7_groups_model_array_needs_four_type_arguments),
+    ("L9: charts width           ", check_l9_charts_width_is_advisory),
+    ("L9: MVC tree each.data     ", check_l9_mvc_tree_template_must_go_through_data),
 ]
 
 

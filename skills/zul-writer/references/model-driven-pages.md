@@ -80,17 +80,10 @@ order:
 4. **Change nothing else** — same components, same `sclass`, same `hflex`. Extraction moves values,
    not structure, so if the page shifts afterwards the extraction is what to look at.
 
-**Two schema complaints to expect here**, both false positives of the bundled XSD rather than
-anything wrong with the page — Layer 2 is stricter than ZK is:
-
-- A `<tree>` whose only child is the `<template>` fails: `treeType` demands a `treecols` or
-  `treechildren` the moment the tree has any child at all. Add an empty `<treechildren/>` and it
-  passes. The model still fills the tree, and an empty element is not a literal row.
-- A `<listbox>` carrying literal `<listitem>`s without a `<listhead>` fails the same way. A
-  `<listhead>` is usually wanted anyway.
-
-A `<grid>` with `<columns>` plus a template is accepted as written. See the `B1` group in
-`test/known-failures.txt` for the rest of this class.
+**Layer 2 may fail here with `Missing child element(s)`** on a `<tree>`, `<listbox>` or `<grid>`
+that now holds only a `<template>`. The bundled XSD is stricter than ZK; the failure carries a
+`Hint:` naming the one element that satisfies it (an empty `<treechildren/>`, a `<listhead>`, a
+`<columns>`). An empty element is not a literal row, and the model still fills the component.
 
 Then re-render once with `--run-controllers` to confirm it did not. That render checks the
 extraction, not the layout, so it is not a fix round — and anything it does find is fixed on Pass

@@ -36,11 +36,10 @@ Notice that zkcharts has different version with zk. Check https://mavensync.zkos
   * A donut is a pie plus `PiePlotOptions.setInnerSize("70%")`.
 
   Writing a Composer's `Series` code into a ViewModel produces a chart that compiles, renders
-  empty, and reports nothing — there is no error to read, because nothing asked the binder for
-  anything.
+  empty, and reports no error. Layer 7 (`--controller`) flags `Series` on an MVVM page's chart.
 
 **A chart is the one exception to "Step 4 holds behaviour, not data".** `<charts>` has no literal
 form, so its data belongs in the controller from the first render while the rest of the page still
 goes through the literal pass. See *A chart has no Pass 1* in Step 2.
 
-* In most cases, don't specify `width` attributes since it's `100%` by default and fill its parent container.
+* Don't specify `width`: a chart is `100%` wide by default and fills its parent. Layer 9 flags it.

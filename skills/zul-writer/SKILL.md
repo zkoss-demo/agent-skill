@@ -322,7 +322,7 @@ It reads the target ZK version from the nearest `pom.xml`/`build.gradle` and pri
 `ZK version: 10.3.0 (from …/pom.xml)`. Pass `--zk-version` only when that line is wrong — a version
 inherited from a parent pom or a BOM — or says it fell back to the default `10`.
 - Layer 1: XML well-formedness (no dependencies). Multi-root fragments are auto-wrapped in `<zk>` before validating.
-- Layer 2: XSD schema validation (requires `lxml`) against the bundled schema for `--zk-version` (`zul-11.xsd` for 11+, `zul-10.xsd` otherwise)
+- Layer 2: XSD schema validation (requires `lxml`) against the bundled schema for `--zk-version` (`zul-11.xsd` for 11+, `zul-10.xsd` otherwise). A `Missing child element(s)` on `<tree>`/`<listbox>`/`<grid>` carries a `Hint:` with the one-element workaround for the schema's known false positive.
 - Layer 3: Attribute placement check (requires `lxml`) - catches misplaced attributes (e.g. `iconSclass` on `textbox`)
 - Layer 5: inline-style advisory — lists static `style="..."` attributes that belong in a `<style>`
   class attached with `sclass`. It reports and never fails the run, so treat each line as a defect
@@ -401,7 +401,8 @@ model-driven page* in [references/model-driven-pages.md](references/model-driven
    no component declares (`NullPointerException`), an `@command('x')` the ViewModel declares no
    command for, and a `doAfterCompose` that never calls `super`. **A silent Layer 7 is not a
    guarantee of correct wiring** — see [references/validation-layers.md](references/validation-layers.md)
-   for where it deliberately stays quiet.
+   for where it deliberately stays quiet, and for its advisories on model and chart code
+   (`setModel` without `setMultiple`, `Series` in a ViewModel).
 4. **Then confirm it on the rendered page.** When you render in Step 5, add `--listeners`: it lists
    what every component's events actually reach, with the ones that can never run first (a
    `@Listen` selector matching nothing, a `forward` to a missing id, a `@command` with no method).

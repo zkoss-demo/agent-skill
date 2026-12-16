@@ -251,6 +251,95 @@ def _decapitalize(name: str) -> str:
     return name[:1].lower() + name[1:]
 
 
+START_TAG = re.compile(r'<([\w:]+)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|\'[^\']*\'))*)\s*/?>')
+TAG_ATTR = re.compile(r'([\w:.-]+)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')')
+SET_MODEL = re.compile(r'\b([A-Za-z_]\w*)\s*\.\s*setModel\s*\(')
+CHART_SERIES = re.compile(r'\bnew\s+Series\b|\.getSeries\s*\(')
+COMPOSER_BASE = re.compile(r'\bextends\s+(?:[\w.]+\.)?(?:SelectorComposer|GenericForwardComposer)\b')
+
+
+def _type_argument_count(source: str, open_at: int) -> int:
+    """Top-level type arguments in the <...> whose '<' is at `open_at`; 0 for a diamond."""
+    depth, count, empty = 0, 1, True
+    for ch in source[open_at:]:
+        if ch == '<':
+            depth += 1
+        elif ch == '>':
+            depth -= 1
+            if depth == 0:
+                return 0 if empty else count
+        elif depth == 1 and ch == ',':
+            count += 1
+        elif not ch.isspace():
+            empty = False
+    return count
+
+
+def _model_advisories(zul_text: str, source: str, ctrl_name: str) -> list[str]:
+    """
+    Model and chart mistakes that compile, validate and render without an error
+    (controller-guidelines.md, charts-guidelines.md):
+      - setModel() on a component the ZUL marks multiple="true", with no setMultiple(true)
+        anywhere: setModel copies the model's own flag, and ListModelList is single-select,
+        so the ZUL's multiple is lost (a checkmark listbox shows radio buttons)
+      - setSelectedIndex()/setSelectedItem() on a component that is given a model: the
+        selection belongs to the model (addToSelection)
+      - Series on an MVVM page's chart: the binder reaches a chart only through model=,
+        so the chart renders empty and nothing reports why
+      - GroupsModelArray with other than four type arguments: the createGroupHead /
+        createGroupFoot overrides stop matching what they are meant to override
+    """
+    advisories = []
+    modelled = set(SET_MODEL.findall(source))
+
+    # Field names the ZUL's multiple="true" components are wired to.
+    wired = {}
+    for match in WIRE_FIELD.finditer(source):
+        selector, _, field_name = match.groups()
+        target = selector.strip()[1:] if selector and selector.strip().startswith('#') else field_name
+        wired.setdefault(target, field_name)
+    if 'setMultiple(true)' not in source.replace(' ', ''):
+        for tag in START_TAG.finditer(zul_text):
+            attrs = {m.group(1): m.group(2) if m.group(2) is not None else m.group(3)
+                     for m in TAG_ATTR.finditer(tag.group(2))}
+            field_name = wired.get(attrs.get('id', ''))
+            if attrs.get('multiple') == 'true' and field_name in modelled:
+                advisories.append(
+                    f"{ctrl_name}: {field_name}.setModel(...) on <{tag.group(1)} "
+                    f"id=\"{attrs['id']}\" multiple=\"true\">, and nothing calls "
+                    f"setMultiple(true). setModel copies the model's own flag and ListModelList "
+                    f"is single-select, so the ZUL's multiple is lost. Call "
+                    f"model.setMultiple(true) before setModel.")
+
+    for field_name in sorted(modelled):
+        call = re.search(rf'\b{field_name}\s*\.\s*(setSelectedIndex|setSelectedItem)\s*\(', source)
+        if call:
+            line = source.count('\n', 0, call.start()) + 1
+            advisories.append(
+                f"{ctrl_name} line {line}: {field_name}.{call.group(1)}(...) on a component that "
+                f"is given a model. Select through the model instead: "
+                f"model.addToSelection(item).")
+
+    series = CHART_SERIES.search(source)
+    if (series and re.search(r'\bviewModel\s*=', zul_text) and re.search(r'<charts\b', zul_text)
+            and not COMPOSER_BASE.search(source)):
+        line = source.count('\n', 0, series.start()) + 1
+        advisories.append(
+            f"{ctrl_name} line {line}: Series on an MVVM page's <charts>. The binder reaches a "
+            f"chart only through model=\"@load(vm.x)\", so this chart renders empty. Return a "
+            f"ChartsModel instead (DefaultCategoryModel, DefaultPieModel).")
+
+    for match in re.finditer(r'\bGroupsModelArray\s*<', source):
+        count = _type_argument_count(source, match.end() - 1)
+        if count and count != 4:
+            line = source.count('\n', 0, match.start()) + 1
+            advisories.append(
+                f"{ctrl_name} line {line}: GroupsModelArray with {count} type argument(s). It "
+                f"takes four type arguments <data, head, foot, element>; with fewer, the "
+                f"createGroupHead/createGroupFoot overrides no longer match.")
+    return advisories
+
+
 def check_controller_contract(zul_path: Path, controller_path: Path) -> tuple[list[str], list[str]]:
     """
     Layer 7, second half: what the controller must provide for the page to work.
@@ -356,6 +445,8 @@ def check_controller_contract(zul_path: Path, controller_path: Path) -> tuple[li
             f"Line {line}: doAfterCompose never calls super.doAfterCompose(comp). The super call "
             f"is what wires @Wire fields and registers @Listen handlers -- without it every wired "
             f"field stays null. Call it first in the method.")
+
+    advisories.extend(_model_advisories(zul_text, source, controller_path.name))
 
     # A two-way binding in the ZUL is MVVM's way of reacting to input (a row selection
     # bound to a setter), so it counts as a handler as much as a @Command does.

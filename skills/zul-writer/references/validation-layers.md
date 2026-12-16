@@ -44,6 +44,14 @@ the Step 5 render:
 - a `doAfterCompose` override that never calls `super.doAfterCompose(comp)`. The super call is what
   wires `@Wire` fields and registers `@Listen` handlers, so without it every wired field is null.
 
+It also advises on model and chart code that compiles, validates and renders without an error:
+- `setModel()` on a wired `multiple="true"` component with no `setMultiple(true)` anywhere —
+  `ListModelList` is single-select and `setModel` copies its flag, so the ZUL's `multiple` is lost;
+- `setSelectedIndex`/`setSelectedItem` on a component given a model — select through the model;
+- `new Series` / `getSeries()` on an MVVM page with `<charts>` — the binder reaches a chart only
+  through `model=`, so the chart renders empty;
+- `GroupsModelArray` with other than four type arguments.
+
 It also advises when the controller handles no event at all — no `@Command`, `@Listen`, `onXxx`
 method or `addEventListener`, and no `@bind`/`@save` in the ZUL — since Step 4 asks for at least one.
 It also advises on `vm.xxx` in a `@load`/`@bind`/`@save`/`@init` binding when the ViewModel has no
@@ -74,6 +82,8 @@ Rules that used to be prose in SKILL.md and that the markup alone decides. Every
 | `viewModel` and a non-binder `apply` composer on one page | advisory | two patterns: no single answer to where a value comes from |
 | `<template var="…">` outside a `viewModel` | advisory | without a binder `var` is ignored; the variable is always `each` |
 | more than one `<style>`, or a `<?style ?>` instruction | advisory | the page's CSS belongs in one `<style>` element |
+| `width` on `<charts>` | advisory | a chart is 100% wide by default and fills its parent |
+| `${each.x}` (x not `data`) in a `<tree>` template outside a `viewModel` | advisory | `each` is the `TreeNode` there; the item is `each.data` |
 | native `<table>`/`<select>` | advisory | `<grid>`/`<listbox>`/`<combobox>` bring selection, sorting, paging and theming |
 
 ## Running without uv
