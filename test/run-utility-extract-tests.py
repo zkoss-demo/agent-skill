@@ -9,7 +9,7 @@ Contract checks for skills/zul-writer/scripts/extract-utility-classes.py.
 Uses hand-made jars in a temp directory and redirects the manifest directory there
 too, so the run touches neither the network, ~/.m2, nor the skill's assets/.
 The lookup chain past --jar (project classpath, ~/.m2, download) needs real builds
-and repositories; it is exercised by hand, as recorded in tasks/todo.md.
+and repositories; it is exercised by hand, as recorded in tasks/zk11-support-progress.md.
 
 Run with:
     uv run test/run-utility-extract-tests.py
