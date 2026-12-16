@@ -1,6 +1,6 @@
 # zul-writer 有無對照實驗計畫（同一模型，A/B）
 
-狀態：**pilot 完成（2026-12-16），待決定是否跑第一階段**
+狀態：**pilot 完成；第一階段的題目與功能腳本已定稿（2026-12-16），ZK 11 pilot 待使用者指示再跑**
 建立：2026-12-15　更新：2026-12-16
 
 ## 0. 要回答的問題
@@ -41,12 +41,13 @@
 
 | 情境 | 檔案 | Pattern | 主要考點 | 階段 |
 |---|---|---|---|---|
-| S1 Purchase Order | `ab/scenarios/S1-purchase-order.md` | MVVM | 表頭＋明細、連動計算、狀態鎖定 | 一 |
-| S2 Business Partner lookup | `ab/scenarios/S2-business-partner-lookup.md` | MVVM | 搜尋條件、分頁、主從分頁籤 | 一 |
+| S1 Purchase Order | `ab/scenarios/S1-purchase-order.md` | MVVM | 表頭＋明細、連動計算、狀態鎖定（版面重） | 一 |
+| S2 Business Partner lookup | `ab/scenarios/S2-business-partner-lookup.md` | MVVM | 搜尋條件、分頁、主從分頁籤 | 另議 |
 | S3 Physical inventory | `ab/scenarios/S3-physical-inventory.md` | MVVM | 連動下拉、表格內編輯、未存變更確認 | 二 |
-| S4 Payment allocation | `ab/scenarios/S4-payment-allocation.md` | MVVM | 金額分配運算與驗證 | 二 |
+| S4 Payment allocation | `ab/scenarios/S4-payment-allocation.md` | MVVM | 金額分配運算與驗證（操作重） | 一 |
 | S5 Approval inbox | `ab/scenarios/S5-approval-inbox.md` | MVC | 清單＋詳細、動作後的清單狀態 | 另議 |
 
+第一階段用 S1＋S4（D14）：S1 版面重、S4 操作重，兩者合起來版面與操作都測得到。
 第一階段選 MVVM：binding 寫錯可以通過編譯、要打開頁面才看得到，最能看出「不能預覽」的代價。
 MVC 是否另開一個階段，看第一階段結果再定。
 
@@ -118,9 +119,12 @@ jetty 比較接近企業使用者真正部署的 server。兩組使用同一套�
 - [x] 調整素材：S2 改成 MVVM；驗收標準檔改用 §1 名詞並刪去所有「隱」項（含 S4、S5 各一條隱的功能項）；sandbox 腳本在 A 組 BRIEF 開頭加 "Use the zul-writer skill for this task."
 - [x] runner `test/cleanroom/run-ab.sh`：`env -i` 空環境＋獨立設定目錄 `zul-writer-cleanroom/.claude-config`（需手動 `/login` 一次）、JDK 17、`DO_NOT_TRACK=1`、`bypassPermissions`、安全上限 → 已驗證：看不到 `~/.claude/CLAUDE.md`、memory、個人 skill、Orca plugin、MCP；只剩兩組相同的內建 skill 與帳號 email
 - [x] 評審工具（S1）：`judge-env.sh`（jetty）、`func-S1.py`＋`ab_judge_lib.py`（Playwright 1.59.0）、`judge-score.sh`（只看截圖的評審 session）、`ab-metrics.py`（維度 1、2、4）、negative control 頁面
-- [ ] 評審工具（S2）：`func-S2.py`
 - [x] Pilot：S1 兩組各 1 次 → 結果見 §8
-- [ ] 第一階段：S1、S2 × 2 組 × 3 次 = 12 runs，A/B 交錯 → 看結果再決定第二階段
+- [x] 題目加難（D14）：S1 補 F11–F14、S4 補 F9–F12（從描述逐句拆出），在看到第一階段結果前定稿 → §8.5
+- [x] 評審工具（S1 加難、S4）：`func-S1.py` 擴充到 F14、新增 `func-S4.py` → 已驗證，見 §8.5
+- [ ] ZK 11 pilot：S4 兩組各 1 次，確認工具能用（**等使用者指示再跑**）
+- [ ] 第一階段：S1、S4 × 2 組 × 3 次 = 12 runs，A/B 交錯，用目前版本的 skill
+- [ ] skill 改進（§8.3 可改進之處二）完成後，只重跑 A 組 6 次（D13），與第一階段的 A、B 比較
 - [ ] 依 §7 格式寫報告；可公開的摘要寫進 `doc/`
 
 ## 6. 已知殘留風險
@@ -252,3 +256,23 @@ skill 目前的驗證工具（validate、靜態 render）在設計上就看不�
 
 寫作：A 約 0.5、B 約 0.3 USD/次（S2 未知，先以 S1 計）→ 12 runs 約 5 USD。
 評審：每次 run 一次畫面項（約 0.1）＋一次 impeccable（約 0.25）→ 約 4 USD；加上重測與 negative control 約 1 USD。合計約 10 USD。
+
+### 8.5 第一階段的準備（2026-12-16）
+
+決定：D14 選 S1 加難＋S4；D13 先用現在的 skill 跑第一階段，改完 skill 後只重跑 A 組。
+
+**驗收標準補項**（`tasks/eval-private/ab/criteria/`，從描述逐句拆出）：
+- S1：F11 沒選 Warehouse 時 Complete 被擋、F12 每一行顯示自己選的產品、F13 改選產品後單價與金額跟著變、F14 開啟時狀態為 Drafted
+- S4：F9 改選付款後 Remaining 依新付款計算、F10 取消勾選後 Remaining 恢復、F11 用完的付款從清單消失、F12 換客戶後清單與 Remaining 重設
+
+**功能腳本的驗證**（沒有啟動受測 agent）：
+- `func-S1.py`（F1–F14）：用 pilot 的兩份交付物各跑 2 次，結果一致。A 組 14/14；B 組 F12 不通過（三行都顯示同一個產品），正是 pilot 時評審從截圖抓到、但舊標準沒涵蓋的錯誤。
+- `func-S4.py`（F1–F12）：腳本先從頁面讀出交付物自己的樣本資料，挑一個「付款小於未結發票總額」的客戶，所有預期數字都由讀到的資料推算。
+  用自寫的參考頁面驗證（`zul-writer-cleanroom/ab/ref-S4`，ZK 11，只用來測腳本）：
+  - 正常版本：12/12，跑 3 次一致。
+  - 埋 5 個錯誤的版本（Applied 不看付款剩餘、不檢查超額、訊息沒有張數、用完的付款不消失、換客戶不重設付款）：F2、F4、F7、F8、F11、F12 不通過。
+  - 只埋後三個錯誤的版本：F8、F11 不通過。F12 判為通過，因為舊付款在 Allocate 後剛好用完、畫面顯示 0，使用者看到的和重設後相同。
+- 驗證中修掉的腳本問題：ZK 11 的勾選框把 input 藏在畫出來的 `.z-checkbox-mold` 下面，要點後者；
+  下拉選項不夠時要先關掉清單（改在 `ab_judge_lib.pick()`）；勾選時跳出的提示框要關掉，否則會擋住之後的點擊；
+  F4 原本只看有沒有提示，會把無關的提示當成拒絕，改成「有提示且值沒有被收下」。
+

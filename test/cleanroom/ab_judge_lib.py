@@ -111,6 +111,8 @@ def pick(page, handle, index):
     settle(page, 300)
     items = page.locator(".z-combobox-popup:visible .z-comboitem, .z-bandbox-popup:visible .z-listitem")
     if items.count() <= index:
+        btn.click()  # close the popup, or the next pick toggles it shut instead of open
+        settle(page, 300)
         raise Untestable(f"dropdown has {items.count()} items, need {index + 1}")
     items.nth(index).click()
     settle(page)

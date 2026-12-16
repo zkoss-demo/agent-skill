@@ -1,4 +1,4 @@
-"""S1 Purchase Order functional items F1-F10, driven only by visible text.
+"""S1 Purchase Order functional items F1-F14, driven only by visible text.
 
     uv run --with playwright==1.59.0 python test/cleanroom/func-S1.py <page-url> <out-dir>
 
@@ -71,6 +71,12 @@ def totals_match(page, grid):
 def f1(page):
     v = value_after(page, "Document No.")
     return bool(read(v)) and not editable(v), f"value={read(v)!r} editable={editable(v)}"
+
+
+@item("F14")
+def f14(page):
+    status = read(value_after(page, "Document Status"))
+    return "draft" in status.lower(), f"status={status!r}"
 
 
 @item("F2")
@@ -158,6 +164,27 @@ def f6(page):
     return ok_line and ok_tot, f"line1 amount={amt} (want 37.5); {note}"
 
 
+@item("F12")
+def f12(page):
+    grid = Grid(page, "Line No.")
+    names = [grid.cell_text(r, "Product") for r in grid.rows()[:3]]
+    return len(names) == 3 and all(names) and len(set(names)) == 3, f"products shown={names}"
+
+
+@item("F13")
+def f13(page):
+    grid = Grid(page, "Line No.")
+    r1 = grid.rows()[1]
+    want_price = number(grid.cell_text(r1, "Unit Price"))
+    qty = number(grid.cell_text(grid.rows()[0], "Quantity"))
+    pick(page, grid.cell_input(grid.rows()[0], "Product"), 1)
+    r0 = Grid(page, "Line No.").rows()[0]
+    price, amt = number(grid.cell_text(r0, "Unit Price")), number(grid.cell_text(r0, "Line Amount"))
+    ok_tot, note = totals_match(page, Grid(page, "Line No."))
+    ok = abs(price - want_price) < 0.011 and abs(amt - round(qty * want_price, 2)) < 0.011 and ok_tot
+    return ok, f"price={price} (want {want_price}) amount={amt} (want {round(qty * want_price, 2)}); {note}"
+
+
 @item("F8")
 def f8(page):
     grid = Grid(page, "Line No.")
@@ -232,6 +259,26 @@ def f10(page):
     return "complet" in status.lower() and not still, f"status={status!r} still editable={sorted(set(still))}"
 
 
+@item("F11")
+def f11(page):
+    """Fresh page: vendor and one line, but no warehouse."""
+    page.goto(URL)
+    settle(page, 1500)
+    pick(page, field(page, "Vendor"), 0)
+    button(page, r"add|new line|\+").click()
+    settle(page)
+    grid = Grid(page, "Line No.")
+    pick(page, grid.cell_input(grid.rows()[0], "Product"), 0)
+    set_value(page, lambda: grid.cell_input(grid.rows()[0], "Quantity"), 1)
+    before = page_text(page)
+    button(page, r"^\s*complete\s*$").click()
+    msg = feedback_after(page, before)
+    status = read(value_after(page, "Document Status"))
+    shot(page, "complete-no-warehouse")
+    dismiss(page)
+    return bool(msg) and "complet" not in status.lower(), f"msg={msg[:120]!r} status={status!r}"
+
+
 def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -243,10 +290,10 @@ def main():
         shot(page, "initial")
         zk_err = [zk_errors(page)]
         if resp.status >= 400 or zk_err[0]:
-            for k in ("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10"):
+            for k in [f"F{i}" for i in range(1, 15)]:
                 results[k] = {"verdict": "untestable", "note": f"page failed to load (HTTP {resp.status})"}
         else:
-            for step in (f1, f2, f9a, f3, f9b, f4, f5, f6, f8, f7, f10):
+            for step in (f14, f1, f2, f9a, f3, f9b, f4, f5, f6, f12, f13, f8, f7, f10, f11):
                 step(page)
                 zk_err.append(zk_errors(page))
             a, b = results.pop("F9a"), results.pop("F9b")
