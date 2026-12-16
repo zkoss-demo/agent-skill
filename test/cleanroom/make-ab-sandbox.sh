@@ -21,8 +21,8 @@ SCENARIO="${1:?usage: make-ab-sandbox.sh <scenario.md> <A|B> <run-name>}"
 ARM="${2:?arm must be A or B}"
 RUN_NAME="${3:?run name required}"
 ROOT="$HOME/Documents/workspace/zul-writer-cleanroom/ab/$RUN_NAME"
-# The skill release under test: c2c3d03 is "chore(zul-writer): release 3.2.0".
-SKILL_REF="${SKILL_REF:-c2c3d03}"
+# The skill release under test.
+SKILL_REF="${SKILL_REF:-v3.2.0}"
 SKILL_VERSION="${SKILL_VERSION:-3.2.0}"
 
 [ -f "$SCENARIO" ] || { echo "no such scenario: $SCENARIO" >&2; exit 1; }
@@ -64,7 +64,7 @@ if [ "$ARM" = A ]; then
   got="$(sed -nE 's/^  version: "([^"]+)"$/\1/p' "$ROOT/.claude/skills/zul-writer/SKILL.md")"
   [ "$got" = "$SKILL_VERSION" ] || { echo "skill at $SKILL_REF is $got, want $SKILL_VERSION" >&2; exit 1; }
   # Recorded beside the sandbox, not in it, so the two arms' trees stay alike.
-  echo "$(git -C "$REPO" rev-parse "$SKILL_REF") $got" > "$ROOT.skill-ref"
+  echo "$(git -C "$REPO" rev-parse "$SKILL_REF^{commit}") $got" > "$ROOT.skill-ref"
 fi
 
 {

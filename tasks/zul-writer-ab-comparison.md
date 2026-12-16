@@ -62,7 +62,7 @@ MVC 是否另開一個階段，看第一階段結果再定。
 - `src/main/webapp/WEB-INF/web.xml`、`zk.xml`：從 showcase 原樣複製
 - 空的 `src/main/webapp/`、`src/main/java/erp/`
 - `BRIEF.md`：情境描述＋統一的技術設定段落（ZK 10.x、pattern、無 DB、1366×768、部署到 Tomcat、本專案沒有 server）
-- 只有 A 組：`.claude/skills/zul-writer/`：從 git 的固定 commit 取出的副本，不從工作目錄複製，也不是 symlink。預設是 release 3.2.0（`c2c3d03`），版本號不符就拒絕建立；實際用的 commit 記在 sandbox 旁的 `<run>.skill-ref`。被 gitignore 的執行期快取（`assets/utility-classes/`）不會帶進去，和使用者從 release 安裝的狀態相同
+- 只有 A 組：`.claude/skills/zul-writer/`：從 git 的固定 commit 取出的副本，不從工作目錄複製，也不是 symlink。預設是 tag `v3.2.0`（含 release 後的 `--probe` 修正 `d7f0f8c`），版本號不符就拒絕建立；實際用的 commit 記在 sandbox 旁的 `<run>.skill-ref`。被 gitignore 的執行期快取（`assets/utility-classes/`）不會帶進去，和使用者從 release 安裝的狀態相同
 - 已驗證：兩組除了 skill 目錄與專案路徑之外完全相同；`mvn -o compile` exit 0
 
 ## 3. 量測維度
@@ -122,7 +122,7 @@ jetty 比較接近企業使用者真正部署的 server。兩組使用同一套�
 - [x] Pilot：S1 兩組各 1 次 → 結果見 §8
 - [x] 題目加難（D14）：S1 補 F11–F14、S4 補 F9–F12（從描述逐句拆出），在看到第一階段結果前定稿 → §8.5
 - [x] 評審工具（S1 加難、S4）：`func-S1.py` 擴充到 F14、新增 `func-S4.py` → 已驗證，見 §8.5
-- [x] 固定 A 組的 skill 版本為 release 3.2.0（`c2c3d03`）→ 已驗證：副本與 `git archive c2c3d03` 逐檔相同；指定 3.1.0 的 commit 時腳本拒絕建立
+- [x] 固定 A 組的 skill 版本為 tag `v3.2.0` → 已驗證：副本與 `git archive v3.2.0` 逐檔相同；指定 3.1.0 的 commit 時腳本拒絕建立
 - [ ] ZK 11 pilot：S4 兩組各 1 次，確認工具能用（**等使用者指示再跑**）
 - [ ] 第一階段：S1、S4 × 2 組 × 3 次 = 12 runs，A/B 交錯，用目前版本的 skill
 - [ ] skill 改進（§8.3 可改進之處二）完成後，只重跑 A 組 6 次（D13），與第一階段的 A、B 比較
