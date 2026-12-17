@@ -128,3 +128,4 @@
 ### 第 6 輪改進 → skill 3.9.0（文件部分）
 
 - SKILL.md 檢查清單：篩選旁的件數和合計要跟著篩選，否則要註明是全部；小控制項至少 24×24px，且不和其他點擊區重疊；選取項被收合、篩選或換頁藏起來時，要標出它的位置，或清除選取
+- 查原因：T05、I05 的寫作者在最終回報都說「點擊、拖曳、篩選沒測，render 只有初始狀態」，而評審剩下的問題多數出在互動之後的狀態。實測 launcher 2.0.1 的 `--run-controllers --click '$expandAll'`：CONTROLLERS 是 executed，但 Composer 的 `@Listen` 沒有執行，畫面沒變，報告也寫 `server event`。已請 zkidea-c5 讓 `--run-controllers` 模式處理 `/zkau` 事件。依 D26，下一輪等這個 jar
