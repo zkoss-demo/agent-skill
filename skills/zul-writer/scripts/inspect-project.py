@@ -56,7 +56,9 @@ from preview.common import ZK_EVAL_REPO  # noqa: E402
 
 ZKCHARTS_METADATA = f"{ZK_EVAL_REPO}/org/zkoss/chart/zkcharts/maven-metadata.xml"
 VALIDATOR_DEFAULT_VERSION = "10"
-SKIP_DIRS = {"target", "build", "out", "node_modules", ".git", ".idea", ".gradle"}
+SKIP_DIRS = {"target", "build", "out", "node_modules"}
+# Hidden directories are skipped too: .git and IDE folders, and .claude/.agents/..., where a
+# skill installed into the project keeps its own template pages and classes.
 LIBRARY_PROPERTY = re.compile(
     r'<library-property>\s*<name>\s*([\w.]+)\s*</name>\s*<value>\s*([^<]*?)\s*</value>', re.S)
 
@@ -90,7 +92,8 @@ def find_webapp(root: Path) -> Path | None:
     if conventional.is_dir():
         return conventional
     for web_inf in sorted(root.rglob("WEB-INF")):
-        if web_inf.is_dir() and not SKIP_DIRS & set(web_inf.relative_to(root).parts):
+        dirs = web_inf.relative_to(root).parts
+        if web_inf.is_dir() and not SKIP_DIRS & set(dirs) and not any(d.startswith(".") for d in dirs):
             return web_inf.parent
     return None
 

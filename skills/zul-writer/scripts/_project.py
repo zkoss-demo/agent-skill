@@ -82,7 +82,9 @@ def build_dependencies(build: Path) -> list[tuple[str, str, str | None]]:
 
 # --- A controller class's source and compiled output ------------------------------------
 
-SKIP_DIRS = {"node_modules", ".git", ".idea", ".gradle"}
+SKIP_DIRS = {"node_modules"}
+# Hidden directories are skipped too: .git and IDE folders, and .claude/.agents/..., where a
+# skill installed into the project keeps its own template pages and classes.
 CLASS_OUTPUT_DIRS = ("target/classes", "build/classes/java/main", "build/classes/kotlin/main",
                      "out/production/classes", "bin")
 
@@ -94,8 +96,9 @@ def controller_files(project: Path, class_name: str) -> tuple[Path | None, Path 
     source = None
     for suffix in (".java", ".kt"):
         for candidate in sorted(project.rglob(Path(relative).name + suffix)):
-            parts = set(candidate.relative_to(project).parts)
-            if not parts & SKIP_DIRS and candidate.as_posix().endswith(relative + suffix):
+            parts = candidate.relative_to(project).parts
+            hidden = any(part.startswith(".") for part in parts)
+            if not set(parts) & SKIP_DIRS and not hidden and candidate.as_posix().endswith(relative + suffix):
                 source = candidate
                 break
         if source:

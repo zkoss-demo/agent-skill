@@ -37,7 +37,9 @@ import sys
 from pathlib import Path
 
 # Build outputs copy the whole webapp, so scanning them counts every page twice.
-SKIP_DIRS = {"target", "build", "out", "node_modules", ".git", ".idea", ".gradle"}
+SKIP_DIRS = {"target", "build", "out", "node_modules"}
+# Hidden directories are skipped too: .git and IDE folders, and .claude/.agents/..., where a
+# skill installed into the project keeps its own template pages and classes.
 
 # The MVVM binder. Setting `viewModel` applies it for you on ZK 8+, but plenty of
 # pages still name it outright, and reading that as "a Composer, therefore MVC"
@@ -69,7 +71,8 @@ def signals(zul: Path):
 def collect(root: Path):
     found = []
     for zul in sorted(root.rglob("*.zul")):
-        if SKIP_DIRS & set(zul.relative_to(root).parts[:-1]):
+        dirs = zul.relative_to(root).parts[:-1]
+        if SKIP_DIRS & set(dirs) or any(d.startswith(".") for d in dirs):
             continue
         try:
             found.append((zul, signals(zul)))

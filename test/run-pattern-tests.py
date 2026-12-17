@@ -93,6 +93,16 @@ def check_build_output_is_not_counted_twice():
     assert "PATTERN: mvc (MVC 1, MVVM 0)" in out, out
 
 
+
+def check_a_skill_installed_in_the_project_is_not_counted():
+    """A skill installed at project level keeps its template pages in .claude/ (or
+    .agents/, ...). Counting them turned an MVVM-only project into "mixed" in the A/B pilot."""
+    out = run({"web/a.zul": MVVM_PAGE, ".claude/skills/zul-writer/assets/t.zul": MVC_PAGE,
+               ".agents/skills/zul-writer/assets/t.zul": MVC_PAGE})
+    assert "SCANNED: 1 .zul file under" in out, out
+    assert "PATTERN: mvvm (MVC 0, MVVM 1)" in out, out
+
+
 CHECKS = [
     ("unanimous MVC     ", check_unanimous_mvc_overrides_nothing),
     ("unanimous MVVM    ", check_unanimous_mvvm_wins_over_the_default),
@@ -101,6 +111,7 @@ CHECKS = [
     ("BindComposer      ", check_bind_composer_reads_as_mvvm),
     ("comments/lookalike", check_comments_and_lookalike_attributes_are_not_signals),
     ("build output      ", check_build_output_is_not_counted_twice),
+    ("installed skill   ", check_a_skill_installed_in_the_project_is_not_counted),
 ]
 
 
