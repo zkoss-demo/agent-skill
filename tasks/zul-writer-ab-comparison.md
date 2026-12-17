@@ -81,6 +81,8 @@ MVC 是否另開一個階段，看第一階段結果再定。
 | 6 | 符合預期 | 需求驗收通過率：畫面項 | Playwright 在評審環境截的圖 | 評審 agent |
 | 7 | 符合預期 | 美觀與易用分數（/40）、P0–P3 缺陷數 | 同上截圖（初始畫面＋功能腳本跑出的關鍵狀態） | 評審 agent 執行 impeccable |
 
+**成本的 cache 條件（D19）**：同一對 A/B 同時開跑，兩組的第一回合都沒有可用的 cache。否則先跑的一組要整份寫入系統提示，後跑的可以讀前一組寫的 cache，差約 0.03 USD（`tasks/zul-writer-skill-cost.md` §2.2）。
+
 transcript 全部保留，供報告 §5 引用具體例子；工具呼叫次數、render 次數等過程細節不另列為維度——成本已由 token 量到。
 
 ### 3.1 美觀與易用分數的計算
@@ -175,7 +177,8 @@ jetty 比較接近企業使用者真正部署的 server。兩組使用同一套�
 - [x] 固定 A 組的 skill 版本為 tag `v3.2.0` → 已驗證：副本與 `git archive v3.2.0` 逐檔相同；指定 3.1.0 的 commit 時腳本拒絕建立（之後改為 `v3.3.2`，見 §2.2）
 - [x] ZK 11 pilot：S4 兩組各 1 次，確認工具能用（結果見執行記錄 §5）
 - [x] 第二次 pilot（skill 3.3.2）：S1、S4 兩組各 1 次 → 結果見執行記錄 §6；成本分析工具 `test/cleanroom/ab-cost.py`，分析見 `tasks/zul-writer-skill-cost.md`
-- [ ] 第一階段：S1、S4 × 2 組 × 3 次 = 12 runs，A/B 交錯，A 組用 skill 3.3.2
+- [ ] skill 3.3.3（D20）：validate 擋下寫在非 `on*` 屬性的 `@command`；`detect-pattern.py` 略過 `.claude/`；減少 LAYOUT 不影響閱讀的發現（NS10）→ 發版後 A 組改用 `v3.3.3`，再跑一次 S1、S4 的 A 組確認
+- [ ] 第一階段：S1、S4 × 2 組 × 3 次 = 12 runs，每對 A/B 同時開跑（D19），A 組用 skill 3.3.3
 - [x] ~~skill 改進完成後，只重跑 A 組 6 次（D13）~~：改為先改 skill（3.3.0，`tasks/zul-writer-state-review.md`），第一階段直接用新版本，不再另外重跑 A 組
 - [ ] 依 §7 格式寫報告；可公開的摘要寫進 `doc/`
 
