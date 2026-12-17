@@ -1,6 +1,6 @@
 # 通用 binding 檢查（D6 = A）：可行性評估委託
 
-狀態：zkidea-b3 已回報（2026-12-17）：第一層可行，三個案例都抓到；待決 D7–D9（對應下方 B1–B3）。
+狀態：D7–D9（B1–B3）已依建議裁示（使用者於 zkidea session，2026-12-17）；zkidea 實作第一層中，端點格式定案後回頭做 skill 端的 `BINDINGS:` 區塊。
 
 ## 為什麼要做
 cleanroom 對照（`tasks/zul-writer-ab-runlog.md` §7、§9）裡，交付物的 binding 錯誤 skill 都沒抓到：
@@ -110,7 +110,10 @@ zkidea `doc/zul_preview_spec.md` 已提案（未實作）`?bindings=json`（FR-3
   - launcher 的版號綁在 plugin 的 tag 上（`zk-preview-launcher/build.gradle` 的註解，以及 release workflow 會擋版號不一致），所以 **launcher 發版就是一次 plugin 發版**。
   - 照 zkidea `doc/release-procedure.md`：兩個 `build.gradle` 都要 bump，`publishPlugin` → 推 `v<VER>` tag → `Release zk-preview-launcher` workflow 成功。
   - 然後依 `doc/release-launcher-procedure.md`，在 agent-skill 更新 `LAUNCHER_VERSION` 與 `LAUNCHER_SHA256`，**只改這兩個**，`LAUNCHER_URL` 由版號組出。
-  - 注意：那份程序文件寫的位置是 `preview-zul.py`，但釘值現在在 `skills/zul-writer/scripts/preview/common.py` 第 24–25 行。文件已經過時，發版時請以 `common.py` 為準。
+  - 注意（2026-12-17 更正）：釘值放在哪個檔案，要看分支。
+    - `origin/main`：仍在 `preview-zul.py`（1.0.8），與程序文件一致。
+    - `zk11-support`：已移到 `skills/zul-writer/scripts/preview/common.py` 第 24–25 行（2.0.0）。
+    - 發版時以目標分支實際的檔案為準。`zk11-support` 合併進 main 後，zkidea 的程序文件要跟著改。
 
 ### 待決（編號 B1–B3，避免與本文件的 D 編號混用）
 - **B1 案例 ② 這類「模仿 binder」的規則算不算「ZK 是裁判」？**
@@ -120,3 +123,11 @@ zkidea `doc/zul_preview_spec.md` 已提案（未實作）`?bindings=json`（FR-3
   - 建議：併進 FR-33 的 `?bindings=json`，加一個 `problems` 陣列，並明訂它讀 PageDefinition。
   - 替代方案：另開 `?bindcheck=json`。比較單純，但兩個端點會各自走一次 annotation。
 - **B3 第二層。** 建議先做第一層，看 cleanroom 漏網率再決定。若要做，先評估「同一個 execution 內觸發」這個小作法。
+
+### 裁示（使用者，2026-12-17，於 zkidea session）
+B1、B2、B3 都依建議：
+- **B1：** 接受照抄 binder 分派條件的規則。
+- **B2：** 併進 FR-33 `?bindings=json`，加 `problems` 陣列，明訂讀的是 PageDefinition。
+- **B3：** 先做第一層，第二層之後再決定。
+
+第一層的實作由 zkidea 進行，會開 branch 與 PR，並先擴大誤報測試範圍。
