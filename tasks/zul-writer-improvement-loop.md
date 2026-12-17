@@ -181,6 +181,11 @@ Planner 讀兩份評審報告後，把每個問題歸到一類：
 - launcher 的版號由 zkidea-c5 依同樣規則決定；本地 jar 不發布，每輪記下 jar 的 sha256。
 - 每次升版打本地 tag，Generator 的 sandbox 從 tag 建立；不 push。
 
+**實際設定（2026-12-17）**：
+- skill 的 tag 一律加前綴 `loop/`（例如 `loop/v3.4.0`），不和正式發布的 `v*` tag 混在一起；基準輪用 `loop/v3.4.0`（`a8fd112`）。
+- 基準輪的 launcher：3.4.0 量測時用的本地 jar `zkidea/tasks/launcher-builds/zk-preview-launcher-2.0.0+159-61cf2ae.jar`（3.4.0 的 BINDINGS 區塊需要它）。
+- zkidea-c5 的約定（2026-12-17 回覆）：jar 放在 `/Users/hawk/Documents/workspace/PLUGIN/zkidea/tasks/launcher-jars/zk-preview-launcher-<version>.jar`，不會被覆蓋；版號（2.0.1、2.1.0…）只是 feature branch 上的本地版號，正式版號由使用者合併時決定；連續的需求疊在同一個 branch，新 jar 含先前的修正；需要使用者決定的需求，對方會回報「卡住」而不自行猜測。
+
 ### 5.5 和 zkidea-c5 的分工
 
 - Planner 寄出的需求包含：問題現象（截圖或 log 摘錄）、期望行為、怎麼驗證。不寄審核標準與案例的 brief。
@@ -210,11 +215,13 @@ Planner 讀兩份評審報告後，把每個問題歸到一類：
 | D29 停止方式 | B：功能與美觀各自停，兩者都停才停止案例 |
 | D30 評分雜訊 | A：美觀至少高 2 分才算提高（基準輪重評後校正）；每案例最多 6 次 |
 
-## 9. 下一步（草案確認後）
+## 9. 進度
 
-- [ ] 依裁示補完本計畫的細節
-- [ ] 階段 0：蒐集客戶案例與 iDempiere 視窗 → 填涵蓋表 → 寫 brief、criteria、func.py
-- [ ] 擴充 `run-ab.sh`／`make-ab-sandbox.sh`：只跑 A 組、支援圖片 brief
-- [ ] 圖片案例的畫面項評審 prompt（比對原圖與截圖）
-- [ ] 分數帳本與停止判斷的腳本
-- [ ] 與 zkidea-c5 約定需求格式與 jar 交付方式
+- [x] 計畫定稿（D23–D30），branch `improvement-loop`（`a2ff6ba`）
+- [x] 階段 0：24 個案例（`tasks/eval-private/loop/cases/CATALOG.md`），每個有 brief、criteria、func.py，圖片案例另有 mockup.png。功能腳本都採寬鬆的標籤比對（同義詞、忽略大小寫與多餘字詞），起因是 e2e 測試中 `func-S4.py` 因欄名 "Payment Document No" 判 12 項全部無法測
+- [x] runner `test/cleanroom/loop.py`（`ca22f1f`、`3f495ce`）：run／pair／rejudge／status／next，32 個單元測試通過；S4 e2e 一次 0.76 USD
+- [x] 與 zkidea-c5 約定需求格式與 jar 交付（§5.4）
+- [ ] 階段 1：基準輪，24 個案例 × `loop/v3.4.0` ＋ launcher `2.0.0+159-61cf2ae`（2026-12-17 開跑，每批 4 個）
+- [ ] 基準輪後：修功能腳本在真實 ZK 頁面上的錯誤並 rejudge；重評 2 份校正美觀分數雜訊（D30 門檻）；negative control
+- [ ] 改善輪
+- [ ] 階段 3：收尾與回歸（含修 `func-S4.py` 的欄名比對）
