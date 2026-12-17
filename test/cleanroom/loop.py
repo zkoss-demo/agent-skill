@@ -243,7 +243,29 @@ def answers(url):
     return True
 
 
-def pick_page(urls):
+def reported_pages(sandbox):
+    """Page paths (under src/main/webapp) named in the writer's final report, which BRIEF.md asks for."""
+    text = ""
+    try:
+        with open(sandbox + ".out/transcript.jsonl", encoding="utf-8") as f:
+            for line in f:
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    continue
+                if event.get("type") == "result":
+                    text = event.get("result") or ""
+    except OSError:
+        pass
+    return re.findall(r"src/main/webapp/([\w./-]+\.zul)", text)
+
+
+def pick_page(urls, reported=()):
+    """The page the writer reported, else index.zul, else the first page; a delivery may hold included fragments."""
+    for path in reported:
+        match = next((u for u in urls if u.endswith("/" + path)), None)
+        if match:
+            return match
     return next((u for u in urls if u.endswith("/index.zul")), urls[0])
 
 
@@ -262,7 +284,7 @@ def serve_delivery(sandbox, port, log_path):
         urls = re.findall(r"^\s+(http://localhost:\d+/\S+\.zul)\s*$", f.read(), re.M)
     if not urls:
         return proc, None, "no .zul page found in the delivery"
-    url = pick_page(urls)
+    url = pick_page(urls, reported_pages(sandbox))
     while not answers(url):
         if proc.poll() is not None:
             return proc, url, "jetty exited: " + tail(os.path.join(judge_dir, "server.log"))

@@ -174,3 +174,11 @@ def test_ledger_replace_of_unknown_run_fails(tmp_path):
 def test_status_row_for_a_never_run_hold_out_case():
     row = loop.status_row("T08", [], {"T08"})
     assert row[:3] == ["T08", "hold-out", "0"] and row[-1] == "open"
+
+
+def test_pick_page_prefers_the_reported_page():
+    urls = ["http://localhost:1/erp-ui/fragment.zul", "http://localhost:1/erp-ui/index.zul",
+            "http://localhost:1/erp-ui/pages/main.zul"]
+    assert loop.pick_page(urls, ["pages/main.zul"]) == urls[2]
+    assert loop.pick_page(urls, ["missing.zul"]) == urls[1]
+    assert loop.pick_page(urls[:1]) == urls[0]
