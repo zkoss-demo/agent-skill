@@ -170,11 +170,14 @@ def page_text(page):
 
 
 def feedback_after(page, before_text):
-    """Text that appeared after an action: a message box, notification, error box or new inline text."""
+    """Text the page showed after an action: a message box, notification, error box or new inline text.
+    A ZK server-error box is not the page's own feedback, so it yields "" (callers count it as an error)."""
     settle(page, 300)
     boxes = page.locator(".z-messagebox-window:visible, .z-window-modal:visible, .z-notification:visible, "
                          ".z-errorbox:visible, .z-errbox:visible")
     for _ in range(10):  # client-side constraint boxes and notifications appear a little later
+        if zk_error_texts(page):
+            return ""
         if boxes.count():
             return boxes.first.inner_text().strip() or "(message box)"
         new = set(page_text(page).splitlines()) - set(before_text.splitlines())
@@ -240,8 +243,11 @@ class Grid:
         return inp.first.element_handle()
 
 
+# The last two alternatives are the source location ZK appends to a binding or EL error
+# ("loadExpr is null for component <Label z_zj>, attr value at [file:/.../page.zul, line:124]"),
+# whose text names no exception and carries no stack trace.
 EXCEPTION_RE = re.compile(r"cannot be cast|Exception\b|NullPointer|No such property|Property .* not found"
-                          r"|\bat [\w.$]+\(", re.I)
+                          r"|\bat [\w.$]+\(|for component <\w+ [\w$]+>|\[file:[^\]]*line:\s*\d+\]", re.I)
 
 
 def zk_error_texts(page):
