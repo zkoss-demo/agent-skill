@@ -65,15 +65,15 @@ output always names the winner (`1.0.3 (cache)`, `1.0.3 (env ZUL_WRITER_LAUNCHER
 | 4 | **The pinned release** | Downloaded from the URL in the script's `LAUNCHER_URL` and cached at 3. |
 
 A missing file at 1 or 2 is a skip (the path is wrong; nothing silently falls back to a download). A
-**digest mismatch** is treated differently by level: at 1 and 2 it only adds a `WARNINGS:` entry and
-the jar is used anyway — you named that file deliberately, and a jar you built yourself cannot match
-the pin. At 4 it is fatal: nobody chose those bytes, so the partial download is deleted and never
+**digest mismatch** is treated differently by level: at 1 and 2 the jar is used anyway and one
+`LAUNCHER:` line says so — you named that file deliberately, and a jar you built yourself cannot match
+the pin; it is not a defect of the page. At 4 it is fatal: nobody chose those bytes, so the partial download is deleted and never
 executed.
 
 **A version on that line is a claim the digest backs.** A jar carries no version of its own — the
 manifest has none and the cache stores it under a plain name — so when the bytes are not the pinned
-ones the line reads `unidentified build sha256:<first 12 hex> (--launcher-jar)` instead of naming a
-release. Worth reading rather than skimming: what the `WARNINGS` asset lines mean depends on which
+ones the line reads `<path> (named explicitly, not the pinned <version> build; unidentified build
+sha256:<first 12 hex>)` instead of naming a release. Worth reading rather than skimming: what the `WARNINGS` asset lines mean depends on which
 launcher ran, since serving files from the docroot arrived in **1.0.3**. On an older jar a missing
 image is the server's limitation; from 1.0.3 it is a missing file.
 
@@ -316,7 +316,9 @@ was taken back on it: **measured at 1265px with nothing selected and 422px with 
 3× snap invisible to every static layer and to the first render.
 
 The `HIDDEN:` block names these regions for you: every component hidden at first paint, outermost
-only, with its `visible` expression from the `.zul` when it has an id. Components that never draw
+only, with its `visible` expression from the `.zul` when it has an id and `at '<selector>'` — a
+locator `--click` and `--probe` accept (`$id`, or a path from the nearest ancestor with an id). An
+unselected tabpanel also gets `reveal: --click '<tab selector>'`. Components that never draw
 (`<style>`, `<script>`, `<timer>`) are left out. An entry the request expects to be seen is a state
 this render did not reach. When that state opens client-side, `--click` reaches it (see *Clicking
 before the capture*); a selected row, as here, is server state and needs the second render below.
@@ -335,8 +337,10 @@ a width that moves between the states is the defect.
 
 Read this when the preview prints a `NEXT:` line, when `HIDDEN:` lists a region the request expects
 to be seen, or when the page has content driven by a selection or by input validation. `NEXT:` is
-printed after a render whose controllers ran (`CONTROLLERS: executed`) when anything is still hidden
-or empty, between `EMPTY:` and `WARNINGS:`; an isolated render never prints it. A detail pane gated on a selection or a "no results"
+printed after a render whose controllers ran (`CONTROLLERS: executed`) when a hidden or empty region
+can be reached, between `EMPTY:` and `WARNINGS:`; an isolated render never prints it. It names at most
+three targets, one per kind, and says how many it left out; components inside repeated rows and ones
+only a server event can show are not named. A detail pane gated on a selection or a "no results"
 message has a second layout the first paint never reached, and defects hide there preferentially.
 For each `HIDDEN:` entry the request expects to be seen, render the state that shows it:
 
