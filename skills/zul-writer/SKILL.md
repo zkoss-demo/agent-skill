@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.6.0"
+  version: "3.7.0"
 ---
 # ZUL Writer
 
@@ -310,6 +310,8 @@ mockup, re-read it and compare the two side by side.
 
 **Read the whole report; never pipe it through `tail`, `grep` or `head`.** An empty `grep` is also what
 a failed render prints, so it cannot mean "no findings", and `tail` drops `STATUS:` and `CONTROLLERS:`.
+The `SUMMARY:` line under `STATUS:` counts every finding block; any count above zero means read that
+block, and the full report is also saved as `<png name>.report.txt` beside the PNG.
 
 ### When there is no preview
 
