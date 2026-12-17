@@ -45,9 +45,9 @@ Each of these passed Step 3, Layer 7 and `BINDINGS:`, and broke the running page
   `@command('x', value=self.value)` is rejected at load (`only allow one string of @command`).
   Write `@command('x', picked=self.value)`.
 - **Notify the property the bound expression reads.** Notifying a name only refreshes expressions that
-  read that name. `@load(vm.lineTotal(row))` did not refresh when the code notified the row's
-  `lineTotal`. Bind a row property (`@load(row.lineTotal)`) and notify it on the row
-  (`BindUtils.postNotifyChange(row, "lineTotal")`), or notify the property the expression reads
+  read that name. `@load(vm.rowTotal(row))` did not refresh when the code notified the row's
+  `total`. Bind a row property (`@load(row.total)`) and notify it on the row
+  (`BindUtils.postNotifyChange(row, "total")`), or notify the property the expression reads
   (`vm`, `"items"`).
 
 ## Data Model Usage (Listbox & Grid)
