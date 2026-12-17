@@ -44,12 +44,13 @@ LAUNCHER_VERSION = re.search(r'^LAUNCHER_VERSION = "([^"]+)"',
                              PINS.read_text(encoding="utf-8"), re.M).group(1)
 
 # Documented order of the stdout blocks a successful render always prints, in this order.
+# SUMMARY sits right after STATUS so that `head`, `tail` and most greps still show it.
 # Three more are conditional and none of them belong in this spine: LAYOUT is inserted between
 # CONTROLLERS and WARNINGS when the audit found something, REPORT is appended by --report, and
 # WARNINGS prints only when a warning was actually raised -- which a clean run against the
 # published jar no longer does.
 # BINDINGS is on every rendered page: a count, "nothing to check", or why it was skipped.
-BLOCK_ORDER = ["STATUS", "SCREENSHOT", "SIZE", "DOCROOT", "ZKXML", "CLASSPATH", "ZK", "LAUNCHER",
+BLOCK_ORDER = ["STATUS", "SUMMARY", "SCREENSHOT", "SIZE", "DOCROOT", "ZKXML", "CLASSPATH", "ZK", "LAUNCHER",
                "CONTROLLERS", "BINDINGS"]
 
 RENDER_TIMEOUT = 300
@@ -180,6 +181,62 @@ def check_a1_good_page():
     if real_warnings(out):
         fails.append(f"golden page: unexpected warning(s): {real_warnings(out)}")
     return fails
+
+
+def check_a1b_summary_counts_match_the_blocks_and_the_report_file_equals_stdout():
+    """A1b: SUMMARY: counts each block that has content, and the full text lands beside the PNG.
+
+    Writers pipe the report through head/sed/grep, so the second line has to name every later
+    block and the whole report has to survive on disk as `<png stem>.report.txt`, identical to
+    stdout. The fixture has layout findings, 2 hidden components and 1 empty listbox.
+    """
+    fails = []
+    with tempfile.TemporaryDirectory() as tmp:
+        png = Path(tmp) / "page.png"
+        code, out, _ = cli("--launcher-jar", JAR, "--out", str(png),
+                           "--webapp", str(OWN_FIXTURES), str(OWN_FIXTURES / "summary-counts.zul"))
+        report_file = Path(tmp) / "page.report.txt"
+        on_disk = report_file.read_text(encoding="utf-8") if report_file.is_file() else None
+        expected_path = str(report_file.resolve())
+    summary = value(out, "SUMMARY") or ""
+    findings = int((value(out, "LAYOUT") or "0").split()[0])
+    hidden = int((value(out, "HIDDEN") or "0").split()[0])
+    empty = int((value(out, "EMPTY") or "0").split()[0])
+    # Counts are read from the blocks themselves, so a theme that tints one more heading does
+    # not break the test; the floor proves the page really exercises each block.
+    if findings < 2 or hidden != 2 or empty != 1:
+        fails.append(f"summary-counts: the fixture no longer produces its blocks:\n{out}")
+    for expected in (f"LAYOUT {findings} (low-contrast {findings})", f"HIDDEN {hidden}",
+                     f"EMPTY {empty}", f"full report: {expected_path}"):
+        if expected not in summary:
+            fails.append(f"summary-counts: {expected!r} not in SUMMARY: {summary!r}")
+    if "WARNINGS" in summary and "WARNINGS" not in blocks(out):
+        fails.append(f"summary-counts: SUMMARY names WARNINGS, the report has none: {summary!r}")
+    if code != 0 or on_disk != out:
+        fails.append(f"summary-counts: exit {code}; report file {'equals' if on_disk == out else 'differs from'} stdout")
+    return fails
+
+
+def check_a1c_clean_page_summary_says_nothing_to_fix():
+    """A1c: with every block empty the line says so instead of being absent."""
+    _, out, _, _ = render(GOLDEN)
+    summary = value(out, "SUMMARY") or ""
+    if not summary.startswith("nothing to fix measured"):
+        return [f"golden page: SUMMARY is {summary!r}, expected 'nothing to fix measured …'"]
+    return []
+
+
+def check_a1d_skip_keeps_its_report_on_disk_too():
+    """A1d: a skip that knows the PNG path still leaves `<stem>.report.txt`, equal to stdout."""
+    with tempfile.TemporaryDirectory() as tmp:
+        code, out, _ = cli("--launcher-jar", "/nonexistent/none.jar", "--out",
+                           str(Path(tmp) / "page.png"), str(GOLDEN))
+        report_file = Path(tmp) / "page.report.txt"
+        on_disk = report_file.read_text(encoding="utf-8") if report_file.is_file() else None
+    if code != 2 or on_disk != out or "SUMMARY" in out:
+        return [f"skip: exit {code}, report file equals stdout: {on_disk == out}, "
+                f"SUMMARY printed: {'SUMMARY' in out}\n{out}"]
+    return []
 
 
 def check_a2_render_error():
@@ -1801,6 +1858,9 @@ CHECKS = [
     ("usage/no-args        ", check_usage_no_args),
     ("skip/missing-jar     ", check_skip_missing_jar),
     ("A1  golden page      ", check_a1_good_page),
+    ("A1b summary counts   ", check_a1b_summary_counts_match_the_blocks_and_the_report_file_equals_stdout),
+    ("A1c clean summary    ", check_a1c_clean_page_summary_says_nothing_to_fix),
+    ("A1d skip report file ", check_a1d_skip_keeps_its_report_on_disk_too),
     ("A2  render error     ", check_a2_render_error),
     ("A3  layout findings  ", check_a3_layout_findings),
     ("A3  --fail-on-layout ", check_a3_fail_on_layout),

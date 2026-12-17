@@ -70,6 +70,9 @@ READING THE RESULT — stdout is one `KEY: value` per line. Branch on the first 
 
   STATUS: ok            → open the path on the SCREENSHOT: line and LOOK at the image
   STATUS: render-error  → a real defect in the .zul; PHASE / MESSAGE / LOCATION say where
+  SUMMARY: …            → the second line of a render: the count of every block that has
+                          content (LAYOUT, HIDDEN, EMPTY, WARNINGS, NEXT …). Every block it
+                          names must be read; the whole report is also saved at the path it ends with
   PREVIEW_SKIPPED: …    → no preview was possible, and that is NOT a defect in the .zul.
                           Report it in one line and move on; never describe an image you
                           did not see. The NEXT: line says what would enable it.
@@ -172,6 +175,7 @@ JavaScript under `preview/js/`.
   _project.py              nearest pom.xml / build.gradle (shared with validate-zul.py)
 """
 
+import atexit
 import contextlib
 import signal
 import sys
@@ -184,7 +188,7 @@ from pathlib import Path
 # PYTHONSAFEPATH=1 (and python -P) removes it -- without this line the imports would fail
 # there and take the whole run with it.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from preview import common, report  # noqa: E402
+from preview import common, report, text_report  # noqa: E402
 from preview.cli import main  # noqa: E402
 from preview.common import EXIT_SKIPPED, ISSUE_URL, Skipped  # noqa: E402
 from preview.report import report_for_skip, write_report  # noqa: E402
@@ -195,6 +199,9 @@ if __name__ == "__main__":
     for sig in (signal.SIGINT, signal.SIGTERM):
         with contextlib.suppress(ValueError, OSError):
             signal.signal(sig, lambda *_: sys.exit(130))
+    # Everything printed below is also kept on disk beside the PNG (see preview/text_report.py).
+    text_report.start_recording_stdout()
+    atexit.register(text_report.save_recorded_stdout)
     try:
         sys.exit(main())
     except Skipped as skipped:

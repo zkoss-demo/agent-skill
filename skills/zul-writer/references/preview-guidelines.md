@@ -772,6 +772,27 @@ LISTENERS: 5 listeners on 5 components, 1 problem, 0 undetermined
   cannot be shown to be 2.0.0 or later (an unpinned `--launcher-jar`). The exit code never depends
   on this block.
 
+## The `SUMMARY:` line and the saved report
+
+A render prints `SUMMARY:` as the second line, right after `STATUS: ok`. It counts every later block
+that has content, in this order: `BINDINGS` (problems), `LAYOUT` (with a count per rule), `HIDDEN`,
+`DISABLED`, `EMPTY`, `WARNINGS`, then `NEXT yes` when a `NEXT:` block follows:
+
+```
+SUMMARY: LAYOUT 3 (low-contrast 2, clipped-text 1) · HIDDEN 11 · EMPTY 1 · WARNINGS 2 · NEXT yes — full report: /abs/page.report.txt
+SUMMARY: nothing to fix measured — full report: /abs/page.report.txt
+```
+
+A block that is empty is left out of the line, so every name on it is a block you must read. The line
+exists because a filtered report (`| head`, `| tail`, `| sed -n`, `| grep`) loses blocks silently, and
+an empty `grep` looks like "no problems" even when the render failed.
+
+The whole report is also written to `<png stem>.report.txt` beside the PNG (`--out /tmp/page.png` gives
+`/tmp/page.report.txt`) on every run that got as far as knowing the PNG path, including a skip or a
+render error; it equals stdout line for line, so `cat` it instead of re-running the render. A run
+that failed argument parsing writes none. A render error prints no `SUMMARY:` — its first lines already
+say so.
+
 ## The JSON report (`--report json`)
 
 `--report json` writes the whole run as one JSON object beside the PNG — the screenshot's path with
@@ -823,6 +844,10 @@ and it is always the last line printed.
      "argument": "value", "expression": "\\'go\\'", "inTemplate": true,  // kinds: expressionSyntax | missingValue |
      "message": "Failed to parse the expression […]"}]},              //        misplacedAnnotation; verbatim from the launcher
   "domDump": "/abs/page.dom.html",                                    // null unless --dump-dom was passed
+  "summary": {"layout": 4, "layoutRules": {"clipped-text": 4},        // the SUMMARY: line; only blocks with content
+              "hidden": 2, "empty": 1, "warnings": 1,                 // (bindings, layout, hidden, disabled, empty,
+              "next": false,                                          // warnings) appear; null on an error page
+              "fullReport": "/abs/page.report.txt"},
   "warnings": ["console error: boom"],                                // the WARNINGS: entries, verbatim
   "error": null                                                       // see the table below
 }
@@ -834,7 +859,7 @@ and it is always the last line printed.
 |---|---|---|---|
 | 0 | `ok` | everything | `null` |
 | 4 | `ok` | everything, and `layout.total` > 0 | `null` |
-| 1 | `render-error` | everything, but `layout` is `{"total": 0, "findings": []}` — the audit is skipped on the launcher's error page, which is not your UI | `{"phase", "message", "location", "trace"}` — the `PHASE:` / `MESSAGE:` / `LOCATION:` / `TRACE:` lines, each `null` when the error page carried nothing for it |
+| 1 | `render-error` | everything, but `layout` is `{"total": 0, "findings": []}` — the audit is skipped on the launcher's error page, which is not your UI; `summary` is `null` | `{"phase", "message", "location", "trace"}` — the `PHASE:` / `MESSAGE:` / `LOCATION:` / `TRACE:` lines, each `null` when the error page carried nothing for it |
 | 2 | `skipped` | only `status`, `exitCode`, `zul` and `error`; every pipeline key is `null` | `{"reason", "next"}` — the `PREVIEW_SKIPPED:` and `NEXT:` text, verbatim |
 | 3 | `usage-error` | the same four | `{"reason", "next"}` — `next` is `null`: the only exit-3 report is a missing file, and its one-line reason says everything |
 

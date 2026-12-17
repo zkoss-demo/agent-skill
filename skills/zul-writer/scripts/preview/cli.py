@@ -12,7 +12,7 @@ from pathlib import Path
 
 from _project import controller_files, is_stale, nearest_build_file, page_controllers
 
-from . import report
+from . import report, text_report
 from .capture import capture
 from .classpath import boundary_roots_for, launcher_classpath, resolve_classpath, resolve_docroot
 from .common import CONTROLLER_TIMEOUT, DEFAULT_ZK_VERSION, EXIT_LAYOUT, EXIT_OK, EXIT_RENDER_ERROR, EXIT_USAGE, LAUNCHER_VERSION, LISTENERS_SINCE, Skipped, Target, debug, debug_lines, enable_debug
@@ -20,6 +20,7 @@ from .emit import emit, emit_clicks, emit_layout, emit_probe, emit_warnings
 from .findings import emit_disabled, emit_empty, emit_hidden, emit_next_state, emit_state, literal_row_groups
 from .java import find_java
 from .launcher import Launcher, launcher_at_least, supports_classpath_file, zk_xml_status
+from .text_report import build_summary, emit_summary
 from .launcher_jar import LauncherJar, launcher_line, resolve_launcher
 from .listeners import emit_listeners, fetch_listeners, summarize_listeners
 from .bindings import check_bindings, emit_bindings
@@ -294,10 +295,11 @@ def size_value(args, out_path: Path) -> str:
 
 
 def report_success(target: Target, args, launcher: LauncherJar, warnings, controllers_value,
-                   layout, state, probes, dom, listeners, clicks, bindings):
+                   layout, state, probes, dom, listeners, clicks, bindings, summary):
     resolved = target.resolved
     zk_jars = [j.name for j in resolved["jars"] if re.match(r"zk-\d", j.name)]
     emit("STATUS", "ok")
+    emit_summary(summary)
     emit("SCREENSHOT", target.out_path)
     # Beside SCREENSHOT: because it is the same kind of thing -- an artifact this run wrote,
     # named by its path. Both are absent from a run that did not ask for them.
@@ -353,6 +355,7 @@ def main(argv=None):
     # runs is what the report is for. resolve() is happy with a path that does not exist.
     report.REPORT_ZUL = Path(args.zul).expanduser().resolve()
     report.REPORT_TARGET = report_target(args, report.REPORT_ZUL)
+    text_report.PATH = text_report.path_beside(screenshot_path(args, report.REPORT_ZUL))
     # No usage ping: validate-zul.py alone counts a skill run (D27 in doc/decisions.md).
     warnings = []
     controllers = {}
@@ -385,17 +388,21 @@ def main(argv=None):
 
     # Computed once, before either report: it can append a warning of its own.
     controllers_value = controllers_line(args, controllers, launcher, warnings)
+    summary = None    # a render error prints no SUMMARY: its first lines already say so
     if details is not None:
         code = report_render_error(target, args, details, warnings, controllers_value, dom)
     else:
         if status != 200:
             raise Skipped(f"the render server answered HTTP {status} for {request_path}",
                           "check that the .zul path is correct relative to the docroot")
+        summary = build_summary(layout_findings, bindings, state, warnings, controllers_value,
+                                target.zul, text_report.PATH)
         code = report_success(target, args, launcher, warnings, controllers_value,
-                             layout_findings, state, probes, dom, listeners, clicks, bindings)
+                             layout_findings, state, probes, dom, listeners, clicks, bindings,
+                             summary)
     # Last, and after the exit code exists: --fail-on-layout's 4 is decided on
     # report_success's final line, and REPORT: is the only line allowed after WARNINGS.
     write_report(report_for_run(code, args, target, launcher, warnings, controllers,
                                 layout_findings, state, details, probes, dom, listeners, clicks,
-                                bindings))
+                                bindings, summary))
     return code

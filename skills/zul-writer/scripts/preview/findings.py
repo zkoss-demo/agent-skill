@@ -362,14 +362,16 @@ def _next_targets(state, zul: Path):
     return named, total - len(named)
 
 
+def has_next_state(state, controllers_value, zul: Path) -> bool:
+    return controllers_value == "executed" and bool(_next_targets(state, zul)[0])
+
+
 def emit_next_state(state, controllers_value, zul: Path):
     """Omitted unless controllers executed and at least one hidden or empty component is worth
     naming."""
-    if controllers_value != "executed":
+    if not has_next_state(state, controllers_value, zul):
         return
     targets, omitted = _next_targets(state, zul)
-    if not targets:
-        return
     left_out = f" {omitted} more hidden or empty component(s) are not named (see HIDDEN: / EMPTY:)." if omitted else ""
     emit("NEXT", f"this image shows the page before anything is chosen. Not shown yet: "
                  f"{'; '.join(targets)}.{left_out} Render the state that fills them: --click for a "
