@@ -192,6 +192,11 @@ def render(target: Target, java: Path, jar: LauncherJar, args, warnings, control
         # Only for a page that rendered: an error page already names what is wrong.
         if details is None and status == 200:
             bindings.update(check_bindings(launcher.port, target.request_path, jar, args.timeout))
+            # Repeated in WARNINGS: writers filter the output to LAYOUT/WARN and miss the block.
+            count = len(bindings.get("problems") or [])
+            if count:
+                warnings.append(f"{count} binding problem{'s' if count > 1 else ''} — fix them "
+                                "first; see BINDINGS:")
         if args.listeners:
             listeners.update(list_listeners(launcher.port, target, jar, args, status, details))
         return status, details

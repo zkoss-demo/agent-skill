@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Every correct binding form SKILL.md Step 2 teaches under "MVVM binding expressions", one each.
+  Test A38 renders it with the ViewModel running: no binding problem, and the values computed.
+  ListenersViewModel.getItems() has two entries. Keep this in step with that SKILL.md block.
+-->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout viewModel="@id('vm') @init('zwriter.previewfixtures.ListenersViewModel')">
+        <label id="concat" value="@load((vm.items.size() += ' items'))"/>
+        <label id="ternaryConcat" value="@load(vm.items.size() gt 0 ? (vm.items.size() += ' rows') : 'none')"/>
+        <label id="wordOps" value="@load(vm.items.size() ne 0 and vm.items.size() ge 2 and not empty vm.items ? 'word-ops-ok' : 'word-ops-wrong')"/>
+        <label id="eq" value="@load(vm.items.size() eq 2 ? 'eq-ok' : 'eq-wrong')"/>
+        <label id="method" value="@load('first: '.concat(vm.items[0]))"/>
+        <button label="Pick" onClick="@command('pick', item=vm.items[0])"/>
+    </vlayout>
+</zk>

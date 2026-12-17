@@ -1248,6 +1248,11 @@ def check_a37_bindings_reports_each_problem():
     kinds = [p.get("kind") for p in ((data.get("bindings") or {}).get("problems") or [])]
     if kinds != ["expressionSyntax", "missingValue", "misplacedAnnotation"]:
         fails.append(f"bindings-broken: report.bindings.problems kinds are {kinds}")
+    # Writers filter the output (`| grep -e LAYOUT -e WARN`); WARNINGS: has to carry it too.
+    if "  - 3 binding problems — fix them first; see BINDINGS:" not in out:
+        fails.append(f"bindings-broken: WARNINGS has no '3 binding problems' line:\n{out}")
+    if "3 binding problems — fix them first; see BINDINGS:" not in (data.get("warnings") or []):
+        fails.append(f"bindings-broken: report.warnings lacks the binding line: {data.get('warnings')}")
     return fails
 
 
@@ -1258,6 +1263,8 @@ def check_a37b_bindings_quiet_when_nothing_is_wrong():
     code, out, _, _ = render(FIXTURES / "listeners-mvvm.zul", jar=bindings_jar())
     if not (value(out, "BINDINGS") or "").startswith("0 problems") or bindings_lines(out):
         fails.append(f"listeners-mvvm: expected 'BINDINGS: 0 problems', got:\n{out}")
+    if "binding problem" in out:
+        fails.append(f"listeners-mvvm: a clean page got a binding warning:\n{out}")
     code, out, _, _ = render(FIXTURES / "listeners-mvc.zul", jar=bindings_jar())
     if "nothing to check" not in (value(out, "BINDINGS") or ""):
         fails.append(f"listeners-mvc: expected 'BINDINGS: ... nothing to check', got:\n{out}")
@@ -1276,6 +1283,28 @@ def check_a37c_bindings_skipped_on_an_older_launcher():
         return [f"launcher 2.0.0: expected exit 0 and 'BINDINGS: skipped — ... cannot check "
                 f"bindings', got {code} / {head!r}"]
     return []
+
+
+def check_a38_taught_binding_forms_parse_and_compute():
+    """A38: every binding form SKILL.md Step 2 teaches parses (BINDINGS: 0 problems), runs with
+    the ViewModel (CONTROLLERS: executed, no loadExpr failure) and computes the right value."""
+    fails = []
+    with tempfile.TemporaryDirectory() as tmp:
+        png = Path(tmp) / "out.png"
+        code, out, _ = cli("--launcher-jar", bindings_jar(), "--out", str(png), "--run-controllers",
+                           "--dump-dom", str(FIXTURES / "bindings-syntax-ok.zul"))
+        dom_path = Path(value(out, "DOM") or tmp)  # no DOM: line leaves a directory, not a file
+        dom = dom_path.read_text() if dom_path.is_file() else ""
+    if code != 0 or value(out, "CONTROLLERS") != "executed":
+        fails.append(f"bindings-syntax-ok: expected exit 0 and 'CONTROLLERS: executed', got {code}:\n{out}")
+    if not (value(out, "BINDINGS") or "").startswith("0 problems"):
+        fails.append(f"bindings-syntax-ok: expected 'BINDINGS: 0 problems', got:\n{out}")
+    if not dom:
+        fails.append(f"bindings-syntax-ok: no DOM dump written:\n{out}")
+    for text in ("2 items", "2 rows", "word-ops-ok", "eq-ok", "first: a"):
+        if dom and f">{text}<" not in dom:
+            fails.append(f"bindings-syntax-ok: the page does not show {text!r}")
+    return fails
 
 
 def check_a37d_no_bindings_on_an_error_page():
@@ -1686,6 +1715,7 @@ CHECKS = [
     ("A37b bindings clean  ", check_a37b_bindings_quiet_when_nothing_is_wrong),
     ("A37c bindings old jar", check_a37c_bindings_skipped_on_an_older_launcher),
     ("A37d bindings errpage", check_a37d_no_bindings_on_an_error_page),
+    ("A38 binding forms    ", check_a38_taught_binding_forms_parse_and_compute),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

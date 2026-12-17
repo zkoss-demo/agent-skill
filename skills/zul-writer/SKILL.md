@@ -161,6 +161,20 @@ for the defaults and the `detect-pattern.py` scan. **Name every default you used
    - Use meaningful IDs and follow the [assets/template.zul](assets/template.zul) structure.
    - **Never put `--` inside an XML comment** — it is a hard parse error. Write separators with `=`:
      `<!-- ===== Left column ===== -->`.
+6. **MVVM binding expressions** — ZK reads `@load(...)` as `value=<EL>, key=<EL>, …` (no `${}`;
+   extra `key=` pairs are command or converter arguments), so a bare `=` inside the expression
+   splits it: the annotation silently gets no value (`loadExpr is null` once the binder runs) or
+   the page fails to build. Each form below was rendered and checked:
+   - Compare with `eq ne lt le gt ge`, combine with `and or not empty` — never `==`, `!=`, `<=`, `>=`:
+     `@load(vm.count ne 0 and not empty vm.items)`.
+   - Concatenate with `+=` only inside its own parentheses: `@load((vm.count += ' items'))`,
+     `@load(inv.overdue ? (inv.days += ' days') : 'Not due')`. For formatting, prefer a getter.
+   - Quote strings with `'…'` inside the `"…"` attribute, never `\'` (a parse error); after editing
+     the page with a script, `grep -n "\\\\'"` it.
+   - `@command('save', item=each)` goes on an `onXxx` event attribute only; value attributes take
+     `@load`/`@bind`/`@save`.
+   Anything else: `search_zk_docs` "EL expression data binding". Step 5's `BINDINGS:` checks
+   every annotation with ZK's own parser.
 
 ### Model-driven pages: write the data in, then take it out
 

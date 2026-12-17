@@ -384,7 +384,7 @@ BINDINGS: 3 problems (checked the whole page, templates included; ...)
 | Problem | What ZK does with it | Fix |
 |---|---|---|
 | expression syntax | throws when the expression is first evaluated, often only when the event fires | correct the expression; a `\'` left by a scripted edit is the usual cause |
-| missing value | an `=` inside the parentheses, as in `!=`, `>=` or `+=` (measured): ZK reads it as a named argument, the annotation gets no value, the page still renders, and the binder fails later with `loadExpr is null` (`==` is different: the page fails to build with `Illegal annotation`) | use the EL word operators (`ne`, `ge`, `le`, `eq`), or compute the value in the ViewModel |
+| missing value | an `=` inside the parentheses, as in `!=`, `>=` or `+=` (measured): ZK reads it as a named argument, the annotation gets no value, the page still renders, and the binder fails later with `loadExpr is null` (`==` is different: the page fails to build with `Illegal annotation`) | wrap a `+=` concatenation in its own parentheses (`@load((n += ' items'))`), write comparisons with `ne`, `ge`, `le`, `eq`, or compute the value in the ViewModel; the rules are in SKILL.md Step 2, *MVVM binding expressions* |
 | misplaced annotation | `@command`/`@global-command` on a value attribute (`selectedItem`, `value`): ignored without a word | move it to an event attribute (`onSelect`, `onChange`) |
 
 What it does not check: that `vm.*` properties and commands exist (`--listeners` reports a command
@@ -398,7 +398,8 @@ data. Other headers:
   component; nothing was checked.
 
 A binding problem never changes the exit code, and the block is absent from a render error page,
-which already names what is wrong.
+which already names what is wrong. When there are problems, `WARNINGS:` repeats their count in one
+entry (`3 binding problems — fix them first; see BINDINGS:`), so output filtered to `WARN` still shows them.
 
 ## Layout findings (the `LAYOUT:` block)
 
