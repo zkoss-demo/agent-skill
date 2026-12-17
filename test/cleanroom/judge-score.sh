@@ -8,6 +8,10 @@
 #             features it does not ask for are suggestions, not deductions (D17).
 # criteria:   judges the screen items (V) of the scenario's acceptance criteria.
 #
+# MOCKUP=<path> names the mockup the page was built from. criteria mode compares the
+# page with it (layout, component kinds, label text; never visual style); impeccable
+# mode does not get it and judges the page on its own.
+#
 # The judge never sees code, the transcript or which arm made the page: the
 # screenshots are copied under random names, and each call is a new session.
 set -euo pipefail
@@ -15,6 +19,7 @@ set -euo pipefail
 MODE="${1:?usage: judge-score.sh <impeccable|criteria> <scenario.md> <shots-dir> <out.json> [criteria.md]}"
 SCENARIO="$2"; SHOTS="$3"; OUT="$4"; CRITERIA="${5:-}"
 IMPECCABLE="$HOME/.claude/skills/impeccable/reference"
+MOCKUP="${MOCKUP:-}"
 CONFIG_DIR="$HOME/Documents/workspace/zul-writer-cleanroom/.claude-config"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/judge.XXXXXX")"
 
@@ -59,6 +64,19 @@ The screenshots, in order: '"$SHOT_LIST"'
 For each item decide pass or fail from what the screenshots show. If no screenshot shows enough to decide,
 answer "untestable". Reply with ONLY a JSON object, no prose:
 {"items":[{"id":"V1","verdict":"pass|fail|untestable","reason":"..."}]}'
+fi
+
+if [ -n "$MOCKUP" ]; then
+  [ -f "$MOCKUP" ] || { echo "no such mockup: $MOCKUP" >&2; exit 1; }
+  if [ "$MODE" = criteria ]; then
+    cp "$MOCKUP" "$WORK/mockup.png"
+    PROMPT="$PROMPT
+mockup.png is the mockup the page was built from. For each item, compare the page with it on layout, component kinds
+and label text. Ignore visual style: colours, fonts, spacing and icons are not part of any item."
+  else
+    PROMPT="PAGE-PURPOSE.md may mention a mockup that you do not have; judge the page on its own.
+$PROMPT"
+  fi
 fi
 
 cd "$WORK"

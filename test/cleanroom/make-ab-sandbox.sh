@@ -24,7 +24,8 @@ RUN_NAME="${3:?run name required}"
 # directory, and $HOME/.claude/CLAUDE.md is one of them, so a sandbox under $HOME hands the
 # writer this machine's personal instructions whatever CLAUDE_CONFIG_DIR says (measured
 # 2026-12-17: writers called withjdk.sh and answered in Chinese). run-ab.sh refuses such a sandbox.
-ROOT="${CLEANROOM_ROOT:-/Users/Shared/zul-writer-cleanroom}/ab/$RUN_NAME"
+# AB_SANDBOX_PARENT moves the run directories elsewhere (the improvement loop uses .../loop).
+ROOT="${AB_SANDBOX_PARENT:-${CLEANROOM_ROOT:-/Users/Shared/zul-writer-cleanroom}/ab}/$RUN_NAME"
 # The skill release under test.
 SKILL_REF="${SKILL_REF:-v3.3.3}"
 SKILL_VERSION="${SKILL_VERSION:-3.3.3}"
@@ -70,6 +71,10 @@ if [ "$ARM" = A ]; then
   # Recorded beside the sandbox, not in it, so the two arms' trees stay alike.
   echo "$(git -C "$REPO" rev-parse "$SKILL_REF^{commit}") $got" > "$ROOT.skill-ref"
 fi
+
+# A mockup beside the scenario is part of the request: the writer reads it from the project root.
+MOCKUP_SRC="$(dirname "$SCENARIO")/mockup.png"
+[ -f "$MOCKUP_SRC" ] && cp "$MOCKUP_SRC" "$ROOT/mockup.png"
 
 {
   if [ "$ARM" = A ]; then
