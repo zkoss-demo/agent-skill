@@ -62,7 +62,7 @@ MVC 是否另開一個階段，看第一階段結果再定。
 - `src/main/webapp/WEB-INF/web.xml`、`zk.xml`：從 showcase 原樣複製
 - 空的 `src/main/webapp/`、`src/main/java/erp/`
 - `BRIEF.md`：情境描述＋統一的技術設定段落（ZK 10.x、pattern、無 DB、1366×768、部署到 Tomcat、本專案沒有 server）
-- 只有 A 組：`.claude/skills/zul-writer/`：從 git 的固定 commit 取出的副本，不從工作目錄複製，也不是 symlink。預設是 tag `v3.3.0`（2026-12-16 起；之前的 pilot 用 `v3.2.0`），版本號不符就拒絕建立；實際用的 commit 記在 sandbox 旁的 `<run>.skill-ref`。被 gitignore 的執行期快取（`assets/utility-classes/`）不會帶進去，和使用者從 release 安裝的狀態相同
+- 只有 A 組：`.claude/skills/zul-writer/`：從 git 的固定 commit 取出的副本，不從工作目錄複製，也不是 symlink。預設是 tag `v3.3.2`（2026-12-17 起；之前的 pilot 用 `v3.2.0`），版本號不符就拒絕建立；實際用的 commit 記在 sandbox 旁的 `<run>.skill-ref`。被 gitignore 的執行期快取（`assets/utility-classes/`）不會帶進去，和使用者從 release 安裝的狀態相同
 - 已驗證：兩組除了 skill 目錄與專案路徑之外完全相同；`mvn -o compile` exit 0
 
 ## 3. 量測維度
@@ -167,7 +167,7 @@ jetty 比較接近企業使用者真正部署的 server。兩組使用同一套�
 - [x] 評審工具（S1 加難、S4）：`func-S1.py` 擴充到 F14、新增 `func-S4.py` → 已驗證，見 §8.5
 - [x] 固定 A 組的 skill 版本為 tag `v3.2.0` → 已驗證：副本與 `git archive v3.2.0` 逐檔相同；指定 3.1.0 的 commit 時腳本拒絕建立
 - [x] ZK 11 pilot：S4 兩組各 1 次，確認工具能用（結果見 §8.6）
-- [ ] 第一階段：S1、S4 × 2 組 × 3 次 = 12 runs，A/B 交錯，A 組用 skill 3.3.0
+- [ ] 第一階段：S1、S4 × 2 組 × 3 次 = 12 runs，A/B 交錯，A 組用 skill 3.3.2
 - [x] ~~skill 改進完成後，只重跑 A 組 6 次（D13）~~：改為先改 skill（3.3.0，`tasks/zul-writer-state-review.md`），第一階段直接用新版本，不再另外重跑 A 組
 - [ ] 依 §7 格式寫報告；可公開的摘要寫進 `doc/`
 
@@ -355,3 +355,4 @@ A 組照 skill 流程：載入 skill → 用 `preview-zul.py --run-controllers` 
 
 **改用 skill 3.3.0（2026-12-16，使用者指示）**：NS9 依 D18 先完成（`tasks/zul-writer-state-review.md`，tag `v3.3.0` = 9a96910），之後所有測試的 A 組都用 3.3.0：
 `make-ab-sandbox.sh` 的預設改為 `SKILL_REF=v3.3.0`。原本 D13 的安排（第一階段用 3.2.0、改完再只重跑 A 組）因此不再需要；3.2.0 的對照只剩上面的 S4 pilot。
+**改用 skill 3.3.2（2026-12-17，使用者指示）**：`make-ab-sandbox.sh` 的預設改為 `SKILL_REF=v3.3.2`（commit 602870f）。比 3.3.0 多的改動：3.3.1 把 SKILL.md 從 753 行刪減到 488 行（81f361f）；3.3.2 讓預覽少等瀏覽器關閉（0f7abc3），並說明 render 套用了哪個 zk.xml（d209fb1）。
