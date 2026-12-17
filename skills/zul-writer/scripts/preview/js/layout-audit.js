@@ -769,6 +769,139 @@
              ' elements)', {pairs: omitted.length, elements: omittedElements}, 'page');
   }
 
+  // --- rule 7: covered-content ---------------------------------------------------------------
+  // Text or a control that something else paints on top of: a `position: sticky|fixed|absolute`
+  // bar, header or panel with a background whose box lies over an unrelated element. The page
+  // renders without error and the picture looks plausible -- the covered words are simply
+  // absent from it.
+  //
+  // Decided by the browser's own hit test rather than by comparing rectangles: a point on the
+  // covered element's VISIBLE part is asked `elementFromPoint`, and when the answer is an
+  // unrelated element inside a positioned, painted box, that box is the cover. Rectangles alone
+  // are wrong in the case this rule most needs to be right about. Measured on a ZK borderlayout
+  // whose centre scrolls above an absolutely positioned south bar: the scrolled content's box
+  // runs 230px underneath the bar, yet none of it is covered, because the centre clips it first.
+  // So the point is taken from the box intersected with every ancestor that clips or scrolls.
+  //
+  // Silence is preferred to a guess, in the direction every rule here already leans:
+  //  - only what is inside the viewport can be hit-tested, so a part scrolled out of it is not
+  //    examined (it can still be covered once scrolled to);
+  //  - intentional overlays are not covers: popups, menus, tooltips, notifications and error
+  //    boxes, windows that float, and the mask and window of a modal -- everything behind a
+  //    modal is meant to be covered;
+  //  - a cover must paint (a background colour or image, effectively opaque). A transparent
+  //    layer hides nothing; and pointer interception alone is not a visual defect.
+  const COVER_POSITIONS = {sticky: 1, fixed: 1, absolute: 1};
+  // ZK's floating widgets, which sit above the page by design.
+  const INTENTIONAL_OVERLAY = '.z-popup, .z-menupopup, .z-notification, .z-errbox, ' +
+    '.z-tooltip, .z-modal-mask, .z-window-modal, .z-window-popup, .z-window-overlapped, ' +
+    '.z-window-highlighted, .z-combobox-popup, .z-bandbox-popup, .z-datebox-popup, ' +
+    '.z-timebox-popup, .z-colorbox-popup, .z-dropdown, .z-select-popup';
+  const INTERACTIVE = 'button, input:not([type=hidden]), select, textarea, a[href]';
+  const OPAQUE_ENOUGH = 0.9;
+  const MIN_COVER_PX = 2;
+  const MAX_COVERED_PER_COVER = 3;
+
+  // The part of `rect` no ancestor clips or scrolls away, or null when nothing is left.
+  const visiblePart = (el, rect) => {
+    let left = Math.max(rect.left, 0), top = Math.max(rect.top, 0);
+    let right = Math.min(rect.right, window.innerWidth), bottom = Math.min(rect.bottom, window.innerHeight);
+    for (let n = el.parentElement; n && n !== document.documentElement; n = n.parentElement) {
+      const cs = style(n);
+      if (!cs || (cs.overflowX === 'visible' && cs.overflowY === 'visible')) continue;
+      const box = paddingBox(n, cs);
+      if (cs.overflowX !== 'visible') { left = Math.max(left, box.left); right = Math.min(right, box.right); }
+      if (cs.overflowY !== 'visible') { top = Math.max(top, box.top); bottom = Math.min(bottom, box.bottom); }
+    }
+    return (right - left > 1 && bottom - top > 1) ? {left: left, top: top, right: right, bottom: bottom} : null;
+  };
+  // Where the element is drawn: one rectangle per line of its own text, or the box of a control.
+  const drawnRects = (el) => {
+    if (el.matches(INTERACTIVE)) return [el.getBoundingClientRect()];
+    const nodes = ownTextNodes(el);
+    if (!nodes.length) return [];
+    const range = document.createRange();
+    range.setStartBefore(nodes[0]);
+    range.setEndAfter(nodes[nodes.length - 1]);
+    return Array.prototype.slice.call(range.getClientRects());
+  };
+  const paintsOpaquely = (el) => {
+    const cs = style(el);
+    if (!cs) return false;
+    if (cs.backgroundImage && cs.backgroundImage !== 'none') return true;
+    const layer = parseColor(cs.backgroundColor);
+    return !!layer && layer.a * opacityUp(el) >= OPAQUE_ENOUGH;
+  };
+  // The positioned, painted box that `hit` belongs to, or null.
+  const coverOf = (hit) => {
+    let paintedBelow = false;
+    for (let n = hit; n && n.nodeType === 1 && n !== document.documentElement; n = n.parentElement) {
+      paintedBelow = paintedBelow || paintsOpaquely(n);
+      const cs = style(n);
+      if (cs && COVER_POSITIONS[cs.position]) return paintedBelow ? n : null;
+    }
+    return null;
+  };
+  // A component's own chrome (a combobox's input and its drop-down button) is not a cover for
+  // the component, so the test is made at the widget level as well as the DOM level.
+  const nodeOf = (w) => { try { return w.$n(); } catch (e) { return null; } };
+  const related = (a, b) => {
+    if (a.contains(b) || b.contains(a)) return true;
+    const wa = widgetOf(a), wb = widgetOf(b);
+    const na = wa && nodeOf(wa), nb = wb && nodeOf(wb);
+    return !!na && !!nb && (na.contains(nb) || nb.contains(na));
+  };
+  // The centre and the middle of each edge, so a bar that hides half a line, or its end, is
+  // found as well as one that hides all of it.
+  const SAMPLE_POINTS = [[0.5, 0.5], [0.5, 0.15], [0.5, 0.85], [0.1, 0.5], [0.9, 0.5]];
+  const coverAtSamples = (el, part) => {
+    for (let i = 0; i < SAMPLE_POINTS.length; i++) {
+      const x = part.left + (part.right - part.left) * SAMPLE_POINTS[i][0];
+      const y = part.top + (part.bottom - part.top) * SAMPLE_POINTS[i][1];
+      const hit = document.elementFromPoint(x, y);
+      if (!hit || related(el, hit)) continue;
+      const cover = coverOf(hit);
+      if (cover && !related(el, cover)) return cover;
+    }
+    return null;
+  };
+
+  const coveredBy = new Map();
+  for (let i = 0; i < all.length; i++) {
+    const el = all[i];
+    if (NOT_TEXT_TAGS[el.tagName] || hiddenSomewhere(el)) continue;
+    if (!el.matches(INTERACTIVE) && !ownTextNodes(el).length) continue;
+    if (opacityUp(el) < 0.1) continue;
+    const rects = drawnRects(el);
+    for (let k = 0; k < rects.length; k++) {
+      const part = visiblePart(el, rects[k]);
+      if (!part) continue;
+      const cover = coverAtSamples(el, part);
+      if (!cover || cover.closest(INTENTIONAL_OVERLAY)) continue;
+      const c = cover.getBoundingClientRect();
+      const width = Math.min(part.right, c.right) - Math.max(part.left, c.left);
+      const height = Math.min(part.bottom, c.bottom) - Math.max(part.top, c.top);
+      if (width < MIN_COVER_PX || height < MIN_COVER_PX) continue;
+      if (!coveredBy.has(cover)) coveredBy.set(cover, []);
+      coveredBy.get(cover).push({el: el, width: width, height: height});
+      break;      // one finding per element, however many of its lines are covered
+    }
+  }
+  coveredBy.forEach((victims, cover) => {
+    victims.forEach((victim, index) => {
+      if (index >= MAX_COVERED_PER_COVER) return;
+      record('covered-content', victim.el,
+             'under ' + locator(cover) + ' (' + px(victim.width) + 'x' + px(victim.height) + ' px)',
+             {cover: locator(cover), coverPosition: style(cover).position,
+              overlapWidth: victim.width, overlapHeight: victim.height});
+    });
+    if (victims.length > MAX_COVERED_PER_COVER) {
+      record('covered-content', cover,
+             (victims.length - MAX_COVERED_PER_COVER) + ' more elements covered by it',
+             {elements: victims.length}, locator(cover) + ' (cover)');
+    }
+  });
+
   return {total: total, findings: findings,
           viewport: {w: window.innerWidth, h: window.innerHeight}};
 }

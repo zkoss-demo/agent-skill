@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- covered-content: a bar fixed to the bottom of the viewport paints over the last things on the
+     page. `historyTitle` and `historyNote` sit in the 64px the bar occupies, so the bar hides them;
+     `intro` is above the bar and is fine. The bar's own label (`barText`) must not be reported
+     as covered by itself. Positions come from the viewport (`100vh`), so the overlap does not
+     depend on the viewport height the render uses. -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <div id="content" style="padding:16px">
+        <label id="intro" value="Order summary"/>
+        <div style="margin-top:calc(100vh - 100px)">
+            <label id="historyTitle" value="Workflow history"/>
+        </div>
+        <div style="margin-top:12px">
+            <label id="historyNote" value="Created by Daniel Kraus"/>
+        </div>
+    </div>
+    <div id="actionBar" style="position:fixed; left:0; right:0; bottom:0; height:64px; background:#fafafa; border-top:1px solid #ddd; padding:16px">
+        <label id="barText" value="Approve or reject this order"/>
+    </div>
+</zk>

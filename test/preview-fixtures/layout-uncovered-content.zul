@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- covered-content, the counter-fixture: the same fixed bottom bar, and nothing under it.
+     Three things that look like a cover but are not, and must not be reported:
+       - `leaveRoom`: page content ends above the bar (the page has room below it);
+       - `scrollBody`: a scrolling region whose content runs past its bottom edge, where an
+         absolutely positioned footer starts. The content's box overlaps the footer, but the
+         scroller clips it first, so nothing is hidden (this is how a ZK borderlayout centre
+         with a south bar behaves);
+       - the bar itself, whose own text is a descendant of the painted box. -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <div id="content" style="padding:16px">
+        <label id="leaveRoom" value="Order summary"/>
+        <div id="region" style="position:relative; height:200px; margin-top:16px; border:1px solid #ccc">
+            <div id="scrollBody" style="height:150px; overflow:auto">
+                <div style="height:450px; padding:8px">
+                    <label id="row1" value="First row"/>
+                    <div style="margin-top:160px"><label id="rowFar" value="Row far below the fold"/></div>
+                </div>
+            </div>
+            <div id="regionFooter" style="position:absolute; left:0; right:0; bottom:0; height:50px; background:#fafafa; padding:12px">
+                <label id="footerText" value="Region footer"/>
+            </div>
+        </div>
+    </div>
+    <div id="actionBar" style="position:fixed; left:0; right:0; bottom:0; height:64px; background:#fafafa; border-top:1px solid #ddd; padding:16px">
+        <label id="barText" value="Approve or reject this order"/>
+    </div>
+</zk>

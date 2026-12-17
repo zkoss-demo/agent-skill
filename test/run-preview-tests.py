@@ -1570,6 +1570,27 @@ def check_a41_low_contrast_is_measured_per_colour_pair():
     return []
 
 
+def check_a42_content_under_a_painted_positioned_box_is_covered():
+    """A42: text a fixed (or sticky, or absolute) painted box lies over is a LAYOUT finding, and
+    content that only SEEMS to lie under one is not.
+
+    The fixture's bottom bar sits on top of two labels. The counter-fixture has the same bar with
+    nothing under it, plus the near miss that matters in ZK: a scrolling body whose content box
+    overlaps an absolutely positioned footer but is clipped by the scroller first, as a
+    borderlayout centre is clipped by its south region.
+    """
+    fails = []
+    code, out, _, _ = render_own("layout-covered-content.zul")
+    got = [re.sub(r"\s+\|", " |", e) for e in layout_entries(out)]
+    expected = [f"covered-content | label#{name} | under div#actionBar" for name in ("historyTitle", "historyNote")]
+    if code != 0 or [e.split(" (")[0] for e in got] != expected:
+        fails.append(f"layout-covered-content: expected exit 0 and exactly {expected}, got {code}:\n{got}")
+    code, out, _, _ = render_own("layout-uncovered-content.zul")
+    if code != 0 or any(e.startswith("covered-content") for e in layout_entries(out)):
+        fails.append(f"layout-uncovered-content: nothing is covered, got {code}:\n{out}")
+    return fails
+
+
 def check_a40_hidden_lines_carry_selectors_the_flags_accept():
     """A40: every HIDDEN: line ends in a selector --probe finds, and a tab's panel names the
     click that opens it.
@@ -1918,6 +1939,7 @@ CHECKS = [
     ("A39 scrolled text    ", check_a39_text_below_a_scrolling_body_is_not_clipped),
     ("A40 hidden selectors ", check_a40_hidden_lines_carry_selectors_the_flags_accept),
     ("A41 low contrast     ", check_a41_low_contrast_is_measured_per_colour_pair),
+    ("A42 covered content  ", check_a42_content_under_a_painted_positioned_box_is_covered),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already
