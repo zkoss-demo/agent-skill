@@ -139,3 +139,43 @@ A 組照 skill 流程：載入 skill → 用 `preview-zul.py --run-controllers` 
 **改用 skill 3.3.0（2026-12-16，使用者指示）**：NS9 依 D18 先完成（`tasks/zul-writer-state-review.md`，tag `v3.3.0` = 9a96910），之後所有測試的 A 組都用 3.3.0：
 `make-ab-sandbox.sh` 的預設改為 `SKILL_REF=v3.3.0`。原本 D13 的安排（第一階段用 3.2.0、改完再只重跑 A 組）因此不再需要；3.2.0 的對照只剩上面的 S4 pilot。
 **改用 skill 3.3.2（2026-12-17，使用者指示）**：`make-ab-sandbox.sh` 的預設改為 `SKILL_REF=v3.3.2`（commit 602870f）。比 3.3.0 多的改動：3.3.1 把 SKILL.md 從 753 行刪減到 488 行（81f361f）；3.3.2 讓預覽少等瀏覽器關閉（0f7abc3），並說明 render 套用了哪個 zk.xml（d209fb1）。
+
+## 6. 第二次 pilot（skill 3.3.2；S1、S4 兩組各 1 次，2026-12-17）
+
+目的：skill 更新到 3.3.2 後重跑 pilot，並分析 A 組的成本（分析見 [`zul-writer-skill-cost.md`](zul-writer-skill-cost.md)）。
+A 組 skill 取自 tag `v3.3.2`（602870f，`.skill-ref` 有記錄）。sandbox 在 `/Users/Shared/zul-writer-cleanroom/ab/pilot2-*`，第一次在 `$HOME` 之外執行，寫作 session 讀不到個人 CLAUDE.md。
+4 次寫作同時開跑；ZK 11.0.0 Beta、Sonnet 5.5 寫、Opus 5.5 評。評審 8 個 session 合計 1.39 USD。
+
+| # | 維度 | S1 A | S1 B | S4 A | S4 B |
+|---|---|---|---|---|---|
+| 1 | 總耗時 | 2.1 分（14 回合） | 1.0 分（6 回合） | 2.3 分（14 回合） | 1.4 分（6 回合） |
+| 2 | 過程錯誤（不計分） | 0 | 0 | 0 | 0 |
+| 3 | 交付殘留錯誤 | 0 | 0 | 0 | 1：選客戶就跳出 `LocalDate cannot be cast to java.util.Date`，和第一次 S4 pilot 的 B 組同一個錯 |
+| 4 | 輸出 token／cache 讀／成本 | 14.7k／511k／0.44 USD | 9.7k／130k／0.26 USD | 17.8k／391k／0.46 USD | 12.2k／135k／0.30 USD |
+| 5 | 功能項 | 9/14 | 13/14 | 12/12 | 0/12（server 錯誤之後全部判不通過） |
+| 6 | 畫面項 | 1/1 | 1/1 | 2/2 | 2/2 |
+| 7 | 美觀與易用 | 25/40；P0 2、P1 3 | 29/40；P0 0、P1 1 | 31/40；P0 0、P1 0 | 21/40；P0 1、P1 6 |
+
+**S1 A 組有 5 項不通過，其中 F3、F5、F6、F13 是交付物真的錯**：ZUL 寫成
+`selectedItem="@bind(vm.vendor) @command('vendorChanged')"`，產品與單價欄也一樣。`@command` 放在值屬性上不會執行，
+所以 `vendorChanged`、`productChanged`、`amountChanged` 都沒跑：選了 Vendor 後 Currency 仍空白，選了產品後 UOM、單價不帶入，金額與總計停在 0。
+model 裡的值其實是對的，刪掉一行讓整張表重畫後金額就正確（F7 看到 26.25），只是畫面沒有收到通知。
+評審從截圖抓到同一件事（P0 2 個：金額與總計停在 0）。這種錯可以編譯、初始畫面也正常，skill 的 validate（全部通過）和預覽（只畫初始畫面，明細是空的）都看不到。
+F9 的前半（沒選 Vendor 按 Complete）有擋下並列出原因；後半（只選 Warehouse、沒有明細再按 Complete）腳本沒偵測到新訊息，狀態仍是 Drafted。
+腳本只認「按下後新出現的文字」。如果畫面上留著和前一次相同的訊息，就會判成沒有回應，所以這一項可能是腳本誤判，**尚未確認**。
+其餘 4 項（F3、F5、F6、F13）確定是上面的 binding 錯誤造成。
+
+**S1 B 組 F8 不通過**：數量輸入 0 或 -1 時，只把欄位變紅，沒有文字訊息。
+
+**`func-S4.py` 的腳本錯誤（已修）**：S4 A 組的 Customer 是 `selectbox`（原生 `<select>`），只有 4 個客戶。
+`scan_customers` 會試第 0 到第 7 個客戶，靠「選項不夠」的訊號停下來；`pick()` 對 combobox 有這個檢查，對原生 select 沒有，
+所以選第 5 個時 Playwright 等到逾時，全部判成無法測。`ab_judge_lib.pick()` 補上同樣的檢查後重跑：12/12。
+這個修改只影響「原生 select 選項不夠」的情況，那種情況以前一定逾時，所以不影響之前的結果。錯誤的那次結果保留在 `pilot2-S4-A.judge/func-scriptbug/`。
+
+**skill 的另一個 bug**：A 組兩次都跑了 `inspect-project.py`，回報 `PATTERN: mixed`、`USE: mvc`。
+原因是 `detect-pattern.py` 掃描 `.zul` 時沒有略過 `.claude/`，把 skill 自己的範本（`.claude/skills/zul-writer/assets/*.zul`）當成專案頁面。
+把 skill 裝在專案層級的使用者都會遇到。兩次 A 組都照 BRIEF 用 MVVM，沒有被誤導。
+
+**和第一次 pilot 比較**：
+- S4 的差異和第一次相同：B 組再次踩到 `LocalDate` 錯誤，A 組沒有。
+- S1 這次反過來：A 組功能 9/14、B 組 13/14。n=1，還不能下結論。但它顯示 skill 的驗證工具抓不到「操作後才出錯」的 binding 錯誤，和執行記錄 §3 的第三個假設一致。

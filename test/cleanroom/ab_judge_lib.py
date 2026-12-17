@@ -101,7 +101,11 @@ def pick(page, handle, index):
     """Choose the index-th option of a ZK combobox, select-mold listbox or native select."""
     tag = handle.evaluate("e => e.tagName")
     if tag == "SELECT":
-        handle.select_option(index=index + handle.evaluate("e => e.options[0] && !e.options[0].value && /select|choose|--/i.test(e.options[0].text) ? 1 : 0"))
+        skip = handle.evaluate("e => e.options[0] && !e.options[0].value && /select|choose|--/i.test(e.options[0].text) ? 1 : 0")
+        count = handle.evaluate("e => e.options.length") - skip
+        if count <= index:  # select_option would wait for the missing option until it times out
+            raise Untestable(f"dropdown has {count} items, need {index + 1}")
+        handle.select_option(index=index + skip)
         settle(page)
         return
     btn = handle.evaluate_handle("e => e.parentElement.querySelector('[class$=-button]')").as_element()

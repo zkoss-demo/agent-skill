@@ -174,6 +174,7 @@ jetty 比較接近企業使用者真正部署的 server。兩組使用同一套�
 - [x] 評審工具（S1 加難、S4）：`func-S1.py` 擴充到 F14、新增 `func-S4.py` → 已驗證，見執行記錄 §4
 - [x] 固定 A 組的 skill 版本為 tag `v3.2.0` → 已驗證：副本與 `git archive v3.2.0` 逐檔相同；指定 3.1.0 的 commit 時腳本拒絕建立（之後改為 `v3.3.2`，見 §2.2）
 - [x] ZK 11 pilot：S4 兩組各 1 次，確認工具能用（結果見執行記錄 §5）
+- [x] 第二次 pilot（skill 3.3.2）：S1、S4 兩組各 1 次 → 結果見執行記錄 §6；成本分析工具 `test/cleanroom/ab-cost.py`，分析見 `tasks/zul-writer-skill-cost.md`
 - [ ] 第一階段：S1、S4 × 2 組 × 3 次 = 12 runs，A/B 交錯，A 組用 skill 3.3.2
 - [x] ~~skill 改進完成後，只重跑 A 組 6 次（D13）~~：改為先改 skill（3.3.0，`tasks/zul-writer-state-review.md`），第一階段直接用新版本，不再另外重跑 A 組
 - [ ] 依 §7 格式寫報告；可公開的摘要寫進 `doc/`
