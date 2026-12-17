@@ -177,7 +177,8 @@ jetty 比較接近企業使用者真正部署的 server。兩組使用同一套�
 - [x] 固定 A 組的 skill 版本為 tag `v3.2.0` → 已驗證：副本與 `git archive v3.2.0` 逐檔相同；指定 3.1.0 的 commit 時腳本拒絕建立（之後改為 `v3.3.2`，見 §2.2）
 - [x] ZK 11 pilot：S4 兩組各 1 次，確認工具能用（結果見執行記錄 §5）
 - [x] 第二次 pilot（skill 3.3.2）：S1、S4 兩組各 1 次 → 結果見執行記錄 §6；成本分析工具 `test/cleanroom/ab-cost.py`，分析見 `tasks/zul-writer-skill-cost.md`
-- [ ] skill 3.3.3（D20）：validate 擋下寫在非 `on*` 屬性的 `@command`；`detect-pattern.py` 略過 `.claude/`；減少 LAYOUT 不影響閱讀的發現（NS10）→ 發版後 A 組改用 `v3.3.3`，再跑一次 S1、S4 的 A 組確認
+- [x] skill 3.3.3（D20）：validate 擋下寫在非 `on*` 屬性的 `@command`（`6515783`）；掃描專案時略過隱藏目錄（`b36493c`）；NS10 改為修正 `clipped-text` 對省略號標題的漏報（`9f4dac6`，原本的「2px 以內不報」會藏住真的截斷，見 `tasks/zul-writer-skill-cost.md` §3）。3.3.3 另含另一個 session 的條件段落外移（`459ab8b`，`tasks/skill-md-conditional-split.md`）
+- [x] 用 3.3.3（`9f4dac6`）再跑一次 S1、S4 的 A 組確認 → 執行記錄 §8
 - [ ] 第一階段：S1、S4 × 2 組 × 3 次 = 12 runs，每對 A/B 同時開跑（D19），A 組用 skill 3.3.3
 - [x] ~~skill 改進完成後，只重跑 A 組 6 次（D13）~~：改為先改 skill（3.3.0，`tasks/zul-writer-state-review.md`），第一階段直接用新版本，不再另外重跑 A 組
 - [ ] 依 §7 格式寫報告；可公開的摘要寫進 `doc/`

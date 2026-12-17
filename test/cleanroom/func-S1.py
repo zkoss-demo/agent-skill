@@ -24,6 +24,25 @@ os.makedirs(OUT, exist_ok=True)
 results, console_errors, shot_no = {}, [], [0]
 
 
+# The brief's two statuses. A page may show the status as a badge with no "Document Status" label.
+STATUS_WORDS = ("Drafted", "Completed")
+
+
+def doc_status(page):
+    """The document status: the value after its label, or else the one visible element whose
+    whole text is a status word. Anything else is untestable, never a guess."""
+    try:
+        return read(value_after(page, "Document Status"))
+    except Untestable:
+        pass
+    found = page.evaluate("""words => Array.from(document.querySelectorAll('body *'))
+        .filter(e => !e.children.length && e.offsetParent && words.includes((e.innerText || '').trim()))
+        .map(e => e.innerText.trim())""", list(STATUS_WORDS))
+    if len(found) != 1:
+        raise Untestable(f"no 'Document Status' label, and {len(found)} visible status words: {found}")
+    return found[0]
+
+
 def shot(page, name):
     shot_no[0] += 1
     page.screenshot(path=os.path.join(OUT, f"{shot_no[0]:02d}-{name}.png"))
@@ -75,7 +94,7 @@ def f1(page):
 
 @item("F14")
 def f14(page):
-    status = read(value_after(page, "Document Status"))
+    status = doc_status(page)
     return "draft" in status.lower(), f"status={status!r}"
 
 
@@ -93,7 +112,7 @@ def f9a(page):
     before = page_text(page)
     button(page, r"^\s*complete\s*$").click()
     msg = feedback_after(page, before)
-    status = read(value_after(page, "Document Status"))
+    status = doc_status(page)
     shot(page, "complete-empty")
     dismiss(page)
     return bool(msg) and "complet" not in status.lower(), f"msg={msg[:120]!r} status={status!r}"
@@ -121,7 +140,7 @@ def f9b(page):
     before = page_text(page)
     button(page, r"^\s*complete\s*$").click()
     msg = feedback_after(page, before)
-    status = read(value_after(page, "Document Status"))
+    status = doc_status(page)
     dismiss(page)
     return bool(msg) and "complet" not in status.lower(), f"msg={msg[:120]!r} status={status!r}"
 
@@ -231,7 +250,7 @@ def f10(page):
     button(page, r"^\s*complete\s*$").click()
     settle(page, 800)
     dismiss_confirm(page)
-    status = read(value_after(page, "Document Status"))
+    status = doc_status(page)
     shot(page, "completed")
     still = []
     for lab in ("Vendor", "Warehouse", "Date Ordered", "Description"):
@@ -273,7 +292,7 @@ def f11(page):
     before = page_text(page)
     button(page, r"^\s*complete\s*$").click()
     msg = feedback_after(page, before)
-    status = read(value_after(page, "Document Status"))
+    status = doc_status(page)
     shot(page, "complete-no-warehouse")
     dismiss(page)
     return bool(msg) and "complet" not in status.lower(), f"msg={msg[:120]!r} status={status!r}"
