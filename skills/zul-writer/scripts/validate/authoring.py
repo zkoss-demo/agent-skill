@@ -16,6 +16,10 @@ DYNAMIC_STYLE_VALUE = re.compile(r'\$\{|@\s*(?:load|bind|init)\s*\(')
 # `@\s*command` cannot match @global-command, whose own placement is not judged here.
 COMMAND_BINDING = re.compile(r'@\s*command\s*\(')
 # The event that fires when the user changes each value attribute, for the fix hint.
+# Both annotations whose arguments after the command name must be written key=value.
+COMMAND_ANNOTATION = re.compile(r'@\s*(command|global-command)\s*\(')
+KEYED_ARGUMENT = re.compile(r'\s*[\w$.-]+\s*=(?!=)')
+OPENERS, CLOSERS = "([{", ")]}"
 VALUE_EVENTS = {"selectedItem": "onSelect", "selectedIndex": "onSelect", "selectedItems": "onSelect",
                 "value": "onChange", "checked": "onCheck", "open": "onOpen"}
 
@@ -305,6 +309,55 @@ def _check_command_on_value_attribute(findings: _Findings, elem, tag: str, attrs
                 f'{name}="@bind(...)" {VALUE_EVENTS.get(name, "on<Event>")}="@command(...)".')
 
 
+def _annotation_arguments(value: str, start: int) -> list[str]:
+    """The top-level, comma-separated arguments of the annotation whose `(` ends at `start`.
+    Quotes and brackets are tracked so a comma inside 'a, b' or f(x, y) does not split."""
+    arguments, current, depth, quote = [], [], 0, None
+    index = start
+    while index < len(value):
+        char = value[index]
+        index += 1
+        if quote:
+            current.append(char)
+            if char == "\\" and index < len(value):
+                current.append(value[index])
+                index += 1
+            elif char == quote:
+                quote = None
+        elif char in "'\"":
+            quote = char
+            current.append(char)
+        elif char in OPENERS:
+            depth += 1
+            current.append(char)
+        elif char in CLOSERS and depth == 0:
+            break
+        elif char in CLOSERS:
+            depth -= 1
+            current.append(char)
+        elif char == "," and depth == 0:
+            arguments.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+    arguments.append("".join(current))
+    return arguments
+
+
+def _check_command_positional_argument(findings: _Findings, elem, tag: str, attrs: dict) -> None:
+    # The binder rejects the page at load ("only allow one string of @command"), so unlike
+    # most layer 9 rules the page does not render at all.
+    for name, value in attrs.items():
+        for annotation in COMMAND_ANNOTATION.finditer(value or ""):
+            arguments = _annotation_arguments(value, annotation.end())
+            bare = [a.strip() for a in arguments[1:] if not KEYED_ARGUMENT.match(a)]
+            if bare:
+                findings.errors.append(
+                    f'{_where(elem)}<{tag} {name}="{value.strip()}">: `{bare[0]}` is an argument '
+                    f'without a key, and the binder rejects the page at load. Write arguments as '
+                    f'key=value: @{annotation.group(1)}(\'name\', key={bare[0]}).')
+
+
 def _collect_unbound_bindings(findings: _Findings, elem, tag: str, attrs: dict,
                               scope: _Scope) -> None:
     # Inside a <template> the scope is wherever the template is applied, which the file
@@ -354,6 +407,7 @@ def _walk(elem, findings: _Findings, scope: _Scope) -> None:
         _check_charts_width(findings, elem, tag, attrs)
         _check_mvc_tree_template_each(findings, elem, tag, scope)
     _check_command_on_value_attribute(findings, elem, tag, attrs)
+    _check_command_positional_argument(findings, elem, tag, attrs)
     _collect_unbound_bindings(findings, elem, tag, attrs, scope)
     _check_duplicate_id(findings, elem, attrs, scope)
 
@@ -381,6 +435,8 @@ def check_authoring_rules(file_path: Path) -> tuple[list[str], list[str]]:
         error instead of the page (debug eval C7)
       - @command(...) in an attribute that is not an event (selectedItem="@bind(x)
         @command('y')"): the command never runs and nothing reports it (A/B pilot 2, S1 A)
+      - a @command / @global-command argument after the name that is not key=value
+        (@command('x', self.value)): the binder rejects the page at load
     Advisories are conventions or cases a parent page can legitimately change:
       - a binding with no viewModel above it (evaluates to nothing, silently -- unless
         the file is <include>d into a page that has one)

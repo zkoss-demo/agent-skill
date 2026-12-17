@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The accepted spellings of @command / @global-command arguments: none, key=value pairs
+     (the value may hold commas, quotes, calls and comparisons), and a command name that
+     is itself a quoted string. Must stay clean next to command-positional-argument.zul. -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <window viewModel="@id('vm') @init('org.example.SearchVM')">
+        <textbox value="@bind(vm.query)" onChange="@command('search', value=self.value)"/>
+        <button label="Add" onClick="@command('add', id=vm.pick('a, b'), flag=(vm.x == 1))"/>
+        <button label="Reset" onClick="@global-command('reset')"/>
+        <button label="Both" onClick="@command('save', a=1, b='x,y') @global-command('refresh', scope=vm.scope)"/>
+        <button label="Many" onClick="@command(vm.commandName)"/>
+    </window>
+</zk>

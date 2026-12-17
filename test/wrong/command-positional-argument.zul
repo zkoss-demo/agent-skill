@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A @command argument without `key=` is rejected by the binder when the page loads
+     ("only allow one string of @command"), so the page never renders. Seen in the
+     improvement-loop cleanroom runs: onChange="@command('x', self.value)" shipped past
+     validate and preview. Arguments are written key=value: @command('x', value=self.value). -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <window viewModel="@id('vm') @init('org.example.SearchVM')">
+        <textbox onChange="@command('search', self.value)"/>
+        <button label="Reset" onClick="@global-command('reset', vm.query)"/>
+    </window>
+</zk>
