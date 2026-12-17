@@ -424,6 +424,22 @@ Read the renders once more for these before you stop:
 - Informational text is not in the error colour.
 - One outcome gets one message, not a notification plus an inline line repeating it.
 
+These are usability defects, not pixel matching against a mockup: the rule is still *structure, not pixels*.
+
+- **Button hierarchy**: one primary action per view; secondary and destructive actions look different
+  (`sclass` or a Marble class from the Step 1 manifest), never every button in the primary style.
+- **Read-only values** use `readonly`, not `disabled` — a disabled input reads as faint grey.
+- **Column widths follow content**: no name column truncated while others have slack (`hflex` weights);
+  numbers right-aligned (`align="right"` on the `<column>`/`<listheader>`).
+- **Scroll areas**: a fixed height must not cut a row in half with no cue, and a list must not be so
+  short it shows one or two rows.
+- **First screen** (1366×768): the primary action and the key content are visible without scrolling.
+- **Notifications** do not cover the data or control the user needs next (`Clients.showNotification`
+  takes a reference component and a position); a success outcome gives feedback, in a success style.
+- **Validation errors** appear at the field with a worded message (`constraint`, `Clients.wrongValue`),
+  not as framework default text or a distant banner.
+- **Clickable items** (rows, links, cards) look clickable: cursor, hover or link style.
+
 ### How many rounds
 
 A round is: render, read, list defects from *What to fix*, fix them, re-run Step 3.
