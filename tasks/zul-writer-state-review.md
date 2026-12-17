@@ -1,6 +1,6 @@
 # zul-writer：自我檢查補上「頁面狀態」（NS9）
 
-來源：`tasks/zul-writer-ab-comparison.md` §8.6 的 S4 pilot。A 組（skill 3.2.0）功能 12/12，但美觀與易用評分扣在各種頁面狀態沒有顧到。
+來源：`tasks/zul-writer-ab-runlog.md` §5 的 S4 pilot。A 組（skill 3.2.0）功能 12/12，但美觀與易用評分扣在各種頁面狀態沒有顧到。
 使用者指示：先改 skill；能用腳本做到的優先，做不到才用文字描述。
 
 第一階段的 A 組仍固定用 tag `v3.2.0`（`make-ab-sandbox.sh` 的 `SKILL_REF`），所以這裡的修改不影響第一階段；改完後依 D13 只重跑 A 組。
