@@ -243,11 +243,13 @@ class Grid:
         return inp.first.element_handle()
 
 
-# The last two alternatives are the source location ZK appends to a binding or EL error
-# ("loadExpr is null for component <Label z_zj>, attr value at [file:/.../page.zul, line:124]"),
-# whose text names no exception and carries no stack trace.
+# ZK's binding and EL errors name no exception and carry no stack trace. They are caught by the
+# source location ZK appends ("loadExpr is null for component <Label z_zj>, attr value at
+# [file:/.../page.zul, line:124]") or by the expression they quote ("Failed to parse the expression
+# [${\'amountChanged\'}]"), which a page's own message never contains.
 EXCEPTION_RE = re.compile(r"cannot be cast|Exception\b|NullPointer|No such property|Property .* not found"
-                          r"|\bat [\w.$]+\(|for component <\w+ [\w$]+>|\[file:[^\]]*line:\s*\d+\]", re.I)
+                          r"|\bat [\w.$]+\(|for component <\w+ [\w$]+>|\[file:[^\]]*line:\s*\d+\]"
+                          r"|Failed to parse the expression|\$\{[^}]*\}", re.I)
 
 
 def zk_error_texts(page):
