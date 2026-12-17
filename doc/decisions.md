@@ -186,6 +186,33 @@ fix rounds each took".
 - **Rejected (C): keep pinging per invocation, only stop losing events on fast exits.** Keeps the mixed
   metric and makes every invocation wait for the send.
 
+### D28 — `SKILL.md` keeps the rules; reference files keep the detail; this file keeps the stories · **decided: A**
+
+By 3.3.0 `SKILL.md` had grown to 753 lines (~8,300 words), well past the ~500-line budget for a
+skill body loaded on every trigger. Step 5 alone was 42% of it, and much of that restated, block by
+block, what `references/preview-guidelines.md` already documents in full.
+
+- Chosen (A): every *operating rule* stays in `SKILL.md`, stated once with a one-sentence reason;
+  per-block and per-layer detail moves to the reference that already held it (or to the new
+  `references/styling.md`); the evaluation history behind the rules moves here. Result: 488 lines,
+  ~4,750 words. Kept in `SKILL.md` on purpose because they change a judgment, not just explain one:
+  the `CONTROLLERS:` table, the `LAYOUT:` rule table, *What to fix*, *What you cannot judge*,
+  *Disabled and empty*, *What no measurement covers* and *How many rounds*.
+- **Rejected (B): only remove duplicates and stories (~650 lines).** Lowest risk, but still over budget.
+- **Rejected (C): move all of Step 5 to a reference, leaving a ~40-line entry.** Step 5 is the
+  most-used step, and the self-review rules are exactly what a model skips when they sit behind a link.
+- Stated risk: rules now point to references for their detail more often. A cleanroom A/B (3.3.0
+  against the trimmed body) is the check that self-review quality did not drop.
+
+The evidence behind two *How many rounds* rules, removed from `SKILL.md` by this decision:
+
+- **At most four fix rounds per pass** — no page in six measured runs needed more than three, so
+  reaching four is itself a finding rather than a normal stop.
+- **Diagnosis renders are uncapped** — one evaluation run spent six renders isolating a chart
+  animation that was clipping every screenshot, and that was the right call; a cap that made it feel
+  like a transgression was measuring the wrong thing. The budget exists to stop editing on successive
+  guesses, not to stop measuring.
+
 ### D20 — The skill version stays at 2.0.0 until the branch converges · **live constraint**
 
 Several changes have landed (a `LAYOUT` rule, a new script, a whole Step 1 section) with the version
