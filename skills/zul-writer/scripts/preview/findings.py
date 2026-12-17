@@ -307,3 +307,27 @@ def emit_empty(state, clicked=False):
         print(f"  - {locator} | {message}")
     if total > len(shown):
         print(f"  ... and {total - len(shown)} more")
+
+
+# --- The states this image never reached ---------------------------------------
+# HIDDEN: and EMPTY: are facts; whether to act on them was left to a rule in the skill's docs,
+# and in a measured comparison writers acted on it in 2 runs of 8 -- one shipped invoice columns
+# that were blank once a customer was picked. The preview output is the one thing a writer
+# always reads, so the instruction is stated here, where the facts are. Only after a render
+# whose controllers ran: an isolated render has no controller to preselect from, and HIDDEN:'s
+# own header already points at --click.
+def emit_next_state(state, controllers_value):
+    """Omitted unless controllers executed and something is hidden or empty."""
+    if controllers_value != "executed":
+        return
+    hidden = (state.get("hidden") or {}).get("total", 0)
+    empty = (state.get("empty") or {}).get("total", 0)
+    if not (hidden or empty):
+        return
+    counts = ", ".join(part for part in (f"{hidden} hidden" if hidden else "",
+                                         f"{empty} empty" if empty else "") if part)
+    emit("NEXT", f"this image shows the page before anything is chosen ({counts} above). Render the "
+                 f"state that fills them: --click for a client-side opener; otherwise preselect the "
+                 f"record with the most data in the controller's init, render with --run-controllers, "
+                 f"then put it back -- and once more with one input the page must reject. See "
+                 f"*Rendering the other states* in references/preview-guidelines.md.")

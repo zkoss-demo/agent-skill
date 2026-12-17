@@ -1165,6 +1165,33 @@ def check_a27_hidden_at_first_paint_is_listed():
     return fails
 
 
+def check_a36_next_asks_for_the_unreached_state():
+    """A36: after a render whose controllers ran, a list still empty (or a region still hidden)
+    is a state the image never reached, so a NEXT: line asks for it -- after EMPTY:, before
+    WARNINGS:. An isolated render of the same page has no controller to preselect from and
+    prints no NEXT:, and neither does a controller render with nothing empty or hidden."""
+    fixture = FIXTURES / "empty-after-controllers.zul"
+    fails = []
+    code, out, _, _ = render(fixture, "--run-controllers")
+    if code != 0 or value(out, "CONTROLLERS") != "executed":
+        return [f"empty-after-controllers --run-controllers: expected exit 0 and executed:\n{out}"]
+    nxt = value(out, "NEXT")
+    if not nxt or "1 empty" not in nxt or "Rendering the other states" not in nxt:
+        fails.append(f"empty-after-controllers: expected a NEXT line naming 1 empty list:\n{out}")
+    printed = blocks(out)
+    if "NEXT" in printed and "EMPTY" in printed:
+        if printed.index("NEXT") < printed.index("EMPTY"):
+            fails.append(f"empty-after-controllers: NEXT printed before EMPTY: {printed}")
+        if "WARNINGS" in printed and printed.index("NEXT") > printed.index("WARNINGS"):
+            fails.append(f"empty-after-controllers: NEXT printed after WARNINGS: {printed}")
+    code, out, _, _ = render(fixture)
+    if "NEXT" in blocks(out):
+        fails.append(f"empty-after-controllers isolated: printed a NEXT line:\n{out}")
+    code, out, _, _ = render(FIXTURES / "header-composer.zul", "--run-controllers")
+    if "NEXT" in blocks(out):
+        fails.append(f"header-composer --run-controllers: nothing empty or hidden, yet NEXT:\n{out}")
+    return fails
+
 def check_a31_rows_out_of_view_needs_a_short_cut_no_scrollbar_shows():
     """A31: a fixed-height list that cuts one row off a short list is reported, naming the
     component and how many rows show; a long list that is meant to scroll is not. Same height
@@ -1560,6 +1587,7 @@ CHECKS = [
     ("A33 browser killed   ", check_a33_browser_is_killed_not_closed),
     ("A34 project zk.xml   ", check_a34_project_zk_xml_is_named_and_its_failure_reported),
     ("A35 ellipsis edge    ", check_a35_an_ellipsis_box_is_measured_at_its_content_edge),
+    ("A36 next state       ", check_a36_next_asks_for_the_unreached_state),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

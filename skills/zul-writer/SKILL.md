@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.3.3"
+  version: "3.3.4"
 ---
 # ZUL Writer
 
@@ -314,6 +314,7 @@ them, so they are facts. Locators use the ZUL id (`label#total`) or a distinguis
 | `WARNINGS:` | missing assets, `console error/warning:`, **`ZK client error:`** | a client error means the page did not come up even with `STATUS: ok` — often a pale red `N Errors` panel in the PNG. First paint only, so empty is not proof |
 | `HIDDEN:` | components hidden at first paint, with their `visible` expression | a state this image never reached — see *Other states* |
 | `DISABLED:` / `EMPTY:` | disabled actions; grids/listboxes/trees with no rows and their `emptyMessage` | not a defect by itself — read *Disabled and empty* in [references/preview-guidelines.md](references/preview-guidelines.md) |
+| `NEXT:` | after a `--run-controllers` render with something hidden or empty: the states this image never reached | render them before you judge the page — see *Other states* |
 
 **When `LAYOUT:` has findings**, look each rule up in the table under *Layout findings* in
 [references/preview-guidelines.md](references/preview-guidelines.md) for what it means and its fix.
@@ -377,8 +378,8 @@ binding names the wrong property. In both modes you cannot judge:
 
 ### Other states
 
-**When `HIDDEN:` lists a region the request expects to be seen, or the page has content driven by a
-selection or by input validation**, read *Rendering the other states* in
+**When the preview prints a `NEXT:` line, or `HIDDEN:` lists a region the request expects to be
+seen, or the page has content driven by a selection or by input validation**, read *Rendering the other states* in
 [references/preview-guidelines.md](references/preview-guidelines.md) and render them — the
 largest record and one rejected input at least. Those are diagnosis renders, not fix rounds.
 

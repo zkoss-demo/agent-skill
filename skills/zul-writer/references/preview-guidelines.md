@@ -333,8 +333,10 @@ a width that moves between the states is the defect.
 
 ## Rendering the other states
 
-Read this when `HIDDEN:` lists a region the request expects to be seen, or the page has content
-driven by a selection or by input validation. A detail pane gated on a selection or a "no results"
+Read this when the preview prints a `NEXT:` line, when `HIDDEN:` lists a region the request expects
+to be seen, or when the page has content driven by a selection or by input validation. `NEXT:` is
+printed after a render whose controllers ran (`CONTROLLERS: executed`) when anything is still hidden
+or empty, between `EMPTY:` and `WARNINGS:`; an isolated render never prints it. A detail pane gated on a selection or a "no results"
 message has a second layout the first paint never reached, and defects hide there preferentially.
 For each `HIDDEN:` entry the request expects to be seen, render the state that shows it:
 

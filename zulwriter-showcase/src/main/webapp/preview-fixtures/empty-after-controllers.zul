@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  A36: a page whose controller runs and still leaves a list empty, the way a page waiting for a
+  selection does. With - -run-controllers the preview must print a NEXT: line asking for the state
+  that fills the list; without it (isolated), it must not.
+-->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <div apply="zwriter.previewfixtures.HeaderComposer" hflex="1">
+        <label id="filledByComposer" value=""/>
+        <listbox id="payments" emptyMessage="Select a customer to see payments" width="400px">
+            <listhead><listheader label="Payment"/></listhead>
+        </listbox>
+    </div>
+</zk>
