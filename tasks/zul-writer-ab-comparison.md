@@ -85,13 +85,56 @@ transcript 全部保留，供報告 §5 引用具體例子；工具呼叫次數�
 
 - `impeccable critique` 原生輸出是 Nielsen 10 項啟發式、每項 0–4 分，總分 /40。
   **直接用原始總分（/40），不換算**（原本換算成 1–10，2026-12-16 依使用者指示取消）。若評審把某項判為不適用，寫成「總分/實際滿分」。另外記 P0–P3 缺陷數量。
-- 只用 impeccable 的評分標準（`critique-rubric.md` 與 `critique.md` 的 P0–P3 定義），不跑完整的 `critique` 流程：
+- 只用 impeccable 的評分標準（`critique-rubric.md` 與 `critique.md` 的 P0–P3 定義，內容見 §3.2），不跑完整的 `critique` 流程：
   完整流程會讀原始碼、跑 detector，違反「評審只看截圖」（§8.2 第 4 點）。工具：`test/cleanroom/judge-score.sh`。
 - 每次評分都在**全新、空的目錄**執行：critique 會讀取 `.impeccable/critique/` 的前次紀錄並做趨勢比較，共用目錄會互相影響。
 - 評分可信度檢查：
   - **negative control**：用一個刻意做差的頁面（全部欄位疊在一個 vbox、沒有分組、沒有對齊）評分，必須明顯低於所有正式產出；做不到，這一輪分數作廢。
   - **重測一致性**：挑 2 份產出各評兩次，差距超過 1 分就在結果中標註評分雜訊的大小。
   - 人工抽查 2 份作為最後一道把關：skill 的 Step 5 是 AI 看圖，impeccable 也是 AI，兩者可能有同樣的盲點。
+
+### 3.2 impeccable 評分標準的內容
+
+**檔案在哪裡**：不在本 repo。impeccable 是安裝在本機的個人 skill（版本 4.13.16），檔案在
+`~/.claude/skills/impeccable/reference/critique-rubric.md` 與同目錄的 `critique.md`。
+`judge-score.sh` 每次評分時把 `critique-rubric.md` 全文，加上 `critique.md` 裡「Issue Severity」那一段，
+合成一份 `rubric.md` 放進評審的空目錄。impeccable 升級後內容可能改變，所以正式評分期間不要更新它；報告註明版本。
+
+**`critique-rubric.md` 有三部分，評審只被要求用第二部分打分**：
+1. Cognitive Load Assessment（認知負擔 8 項檢查）：不計分。
+2. **Heuristics Scoring Guide（Nielsen 10 項啟發式，各 0–4 分）：總分就是美觀與易用分數。**
+3. Persona-Based Design Testing（5 種使用者角色走一遍）：不計分。
+
+第 1、3 部分仍在評審讀到的檔案裡，可能影響它寫出的缺陷，但不直接進分數。
+
+**10 項啟發式**（每項 0 分 = 完全沒有，4 分 = 非常好；原文要求「4 分是真的優秀，不是夠用」）：
+
+| # | 名稱 | 看什麼 | 0 分 | 4 分 |
+|---|---|---|---|---|
+| 1 | Visibility of System Status（系統狀態看得見） | 操作後有沒有回饋：載入中、儲存成功、驗證訊息、目前位置 | 沒有回饋，使用者只能猜 | 每個動作都有確認，進度隨時看得到 |
+| 2 | Match Between System and Real World（用使用者的語言） | 用詞是否是業務用語、資訊順序是否符合直覺 | 滿是技術術語 | 全篇都是使用者熟悉的說法 |
+| 3 | User Control and Freedom（使用者能退出、能復原） | 取消、復原、清除選取、回到安全狀態 | 卡住，只能重新整理 | 到處都能取消、復原、返回 |
+| 4 | Consistency and Standards（一致性） | 同一件事是否同一個詞、同一種外觀、同一種操作 | 像好幾個產品拼起來 | 整體一致、行為可預期 |
+| 5 | Error Prevention（事先防錯） | 限制輸入範圍、合理預設值、破壞性動作前確認 | 很容易出錯，沒有任何防護 | 透過限制幾乎不可能出錯 |
+| 6 | Recognition Rather Than Recall（看得到就不用記） | 選項、說明是否就在畫面上，不必記住前一步 | 要記住路徑與指令 | 一切都找得到，不用記 |
+| 7 | Flexibility and Efficiency of Use（熟手的捷徑） | 快捷鍵、批次操作、自訂 | 只有一條固定路徑 | 多種路徑、進階功能 |
+| 8 | Aesthetic and Minimalist Design（簡潔、有層次） | 只顯示必要資訊、視覺層次清楚、沒有裝飾雜訊 | 所有東西搶注意力 | 每個元素都有存在理由 |
+| 9 | Help Users Recognize, Diagnose, and Recover from Errors（錯誤訊息幫得上忙） | 錯誤訊息是否白話、指出哪裡錯、建議怎麼改、不清空已輸入內容 | 只有錯誤代碼或什麼都沒有 | 指出問題、建議修法、保留使用者的輸入 |
+| 10 | Help and Documentation（說明） | 情境說明、提示、文件好不好找 | 完全沒有說明 | 在需要的時候給對的說明 |
+
+`critique.md` 補充：多數真實介面落在 20–32/40。只有某項確實不適用於這類頁面時才能標成不適用，總分改寫成「總分/實際滿分」（例如 24/32）。
+
+**缺陷嚴重度**（`critique.md`）：
+- **P0（阻擋）**：無法完成任務。
+- **P1（重大）**：造成明顯困難或混淆，上線前要修。原文的判斷法：使用者會為這件事聯絡客服，就至少是 P1。
+- **P2（輕微）**：令人困擾，但有變通方法。
+- **P3（打磨）**：修了比較好，對使用者沒有實際影響。
+
+**本實驗對原始標準加的規則**（寫在 `judge-score.sh` 的提示詞，不在 impeccable 檔案裡）：
+- 只看截圖判斷，不猜截圖看不到的行為。
+- **範圍（D17）**：需求沒要求的功能（例如全選、自動分配、排序、復原、說明提示）沒做不扣分、不列缺陷，改列在 `suggestions`。
+  這會影響第 3、7、10 項：照原始標準，沒有復原、捷徑、說明會被扣分；本實驗只在需求有要求時才扣。
+- 頁面壞掉導致某項看不出表現時，不能標成不適用，要依看到的情況給分。
 
 ## 4. 評審方式
 
