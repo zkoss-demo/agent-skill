@@ -404,10 +404,14 @@ binding names the wrong property. In both modes you cannot judge:
 
 ### Other states
 
-**When the preview prints a `NEXT:` line, or `HIDDEN:` lists a region the request expects to be
-seen, or the page has content driven by a selection or by input validation**, read *Rendering the other states* in
-[references/preview-guidelines.md](references/preview-guidelines.md) and render them — the
-largest record and one rejected input at least. Those are diagnosis renders, not fix rounds.
+**List the states the requirements describe** — after a selection, after a step change, after a
+rejected input, the largest record, a list at its longest, an empty result — plus every `NEXT:` line
+and every `HIDDEN:` region the request expects to be seen. **Render each one before you stop**; defects
+hide in the states the first paint never reached. Server-driven states: preselect in the controller's
+init for a diagnosis render, then put it back. Client-side openings (tab, popup, dropdown): `--click`.
+Details: *Rendering the other states* in
+[references/preview-guidelines.md](references/preview-guidelines.md). These are diagnosis renders, not
+fix rounds. A state you could not render is reported as **unchecked**, never as fine.
 
 ### What no measurement covers
 
