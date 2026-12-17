@@ -435,6 +435,7 @@ These are usability defects, not pixel matching against a mockup: the rule is st
   is your own modal `<window>` with the variants, the safe choice as the primary.
 - **Sample data agrees with itself**: a total, KPI or chart equals the rows or series it summarises,
   in every period or view the page can switch to. A judge reads a contradiction as a wrong page.
+  Counts and totals shown beside a filter follow the filter, or say plainly that they cover all rows.
 - **Read-only values** use `readonly`, not `disabled` — a disabled input reads as faint grey.
 - **Column widths follow content**: no name column truncated while others have slack (`hflex` weights);
   numbers right-aligned (`align="right"` on the `<column>`/`<listheader>`).
@@ -452,7 +453,10 @@ These are usability defects, not pixel matching against a mockup: the rule is st
   recipient) is visible next to the button that posts, pays or approves.
 - **Validation errors** appear at the field with a worded message (`constraint`, `Clients.wrongValue`),
   not as framework default text or a distant banner.
-- **Clickable items** (rows, links, cards) look clickable: cursor, hover or link style.
+- **Clickable items** (rows, links, cards) look clickable: cursor, hover or link style. A small
+  control (toggle, icon button) is at least 24×24 px and does not overlap another click target.
+- **The selection stays findable**: when a collapse, filter or page change hides the selected item,
+  show where it is (expand to it, mark its collapsed parent) or clear the selection and its details.
 
 ### How many rounds
 
