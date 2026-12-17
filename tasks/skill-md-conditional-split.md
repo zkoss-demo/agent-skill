@@ -52,4 +52,4 @@ What no measurement covers／How many rounds。
 - SKILL.md：489 → 419 行（未達 400 的原因：路由表、What to fix、輪數規則等必讀內容保留不動）。
 - 驗證：連結全部存在；SKILL.md 中 12 處「*節名* in [檔案]」都對得到標題；21 個被移段落的關鍵句（指令、flag、規則）全部能在 skill 內找到；`test/run-version-consistency.py` 通過。
 - 版本 3.3.2 → 3.3.3。
-- 未做：驗證第 6 項 cleanroom A/B（待使用者決定）。
+- [x] 驗證第 6 項 cleanroom A/B（D1 = A）：new 不比 old 差；額外狀態畫面兩組都只有 1/4 次。詳見 `tasks/zul-writer-ab-runlog.md` §7。
