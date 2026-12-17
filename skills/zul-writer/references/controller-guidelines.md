@@ -38,10 +38,12 @@ Each of these passed Step 3, Layer 7 and `BINDINGS:`, and broke the running page
   a number input delivered the value as a String (`"4"`), so a Java `v instanceof Number` check
   rejected every valid edit. Bind the property instead — `value="@bind(vm.qty)"` — and validate with a
   `validator` or a `constraint`; or pass `v=self.value`.
-- **Every extra `@command` argument needs `key=`.** `@command('x', self.value)` is a syntax error the
-  binder rejects at load (`only allow one string of @command`). Write `@command('x', picked=self.value)`.
-  Avoid `value` as the key: it is the annotation's default attribute and was read as a second positional
-  argument.
+- **Every extra `@command` argument needs a `key=`, and the key is never `value`.** The command name
+  is the annotation's unnamed argument, stored under the default key `value`, and ZK keeps only the last
+  unnamed argument: `@command('save', item)` loads without error but loses `'save'` — the command
+  name becomes the value of `item`. A key named `value` collides with the command name instead:
+  `@command('x', value=self.value)` is rejected at load (`only allow one string of @command`).
+  Write `@command('x', picked=self.value)`.
 - **Notify the property the bound expression reads.** Notifying a name only refreshes expressions that
   read that name. `@load(vm.lineTotal(row))` did not refresh when the code notified the row's
   `lineTotal`. Bind a row property (`@load(row.lineTotal)`) and notify it on the row
