@@ -956,7 +956,7 @@ def check_a23_an_unidentified_launcher_is_not_given_a_version():
         if "sha256:" not in launcher:
             fails.append(f"LAUNCHER: does not say what it actually has -- the digest is the only "
                          f"identity an unpinned jar has: {launcher!r}")
-        if str(altered) not in launcher or "named explicitly" not in launcher:
+        if str(altered) not in launcher or "named by" not in launcher:
             fails.append(f"LAUNCHER: does not say the jar was named explicitly, and which: "
                          f"{launcher!r}")
         # A jar the caller named is a choice, not a fault: it is stated once on the LAUNCHER:
@@ -968,7 +968,7 @@ def check_a23_an_unidentified_launcher_is_not_given_a_version():
         code, out, _, _ = render(GOLDEN, explicit_jar=False,
                                  env={"ZUL_WRITER_LAUNCHER_JAR": str(altered)})
         launcher = value(out, "LAUNCHER") or ""
-        if "named explicitly" not in launcher or "WARNINGS" in blocks(out):
+        if "named by" not in launcher or "WARNINGS" in blocks(out):
             fails.append(f"env jar: expected the LAUNCHER: note and no warning:\n{out}")
 
         # The control: the pinned jar itself must still be named, or the rule reports nothing.

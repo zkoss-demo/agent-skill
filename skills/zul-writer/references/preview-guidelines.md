@@ -72,12 +72,12 @@ executed.
 
 **A version on that line is a claim the digest backs.** A jar carries no version of its own — the
 manifest has none and the cache stores it under a plain name — so when the bytes are not the pinned
-ones the line reads `<path> (named explicitly, not the pinned <version> build; unidentified build
+ones the line reads `<path> (named by --launcher-jar, not the pinned <version> build; unidentified build
 sha256:<first 12 hex>)` instead of naming a release. Worth reading rather than skimming: what the `WARNINGS` asset lines mean depends on which
 launcher ran, since serving files from the docroot arrived in **1.0.3**. On an older jar a missing
 image is the server's limitation; from 1.0.3 it is a missing file.
 
-`--launcher-version <ver>` rolls forward or back without editing the script. A non-default version
+`--launcher-version <ver>` rolls forward or back without editing the script. With a named jar it states that jar's version instead — the way to keep `--listeners`, the classpath file and the zk.xml status on a self-built jar, which as an unidentified build has them switched off; `ZUL_WRITER_LAUNCHER_VERSION` is its environment twin. A non-default version
 has no digest pinned in the script, so it is verified against the `.sha256` published beside the
 release instead, with a `WARNINGS:` entry saying so; that checksum is cached beside the jar, so later
 runs re-verify offline. If the release publishes no usable checksum, the run skips rather than

@@ -1,6 +1,7 @@
 """Argument parsing and main(): the pipeline, one call per step."""
 
 import argparse
+import os
 import re
 import struct
 import sys
@@ -53,10 +54,15 @@ def parse_args(argv):
                              "a -jakarta suffix selects the jakarta servlet variant)")
     parser.add_argument("--java", help="java executable to run the renderer (default: auto-detected JDK 17+)")
     parser.add_argument("--launcher-jar", help="local zk-preview-launcher.jar instead of the pinned download")
-    parser.add_argument("--launcher-version", default=LAUNCHER_VERSION,
-                        help=f"launcher release to download (default: {LAUNCHER_VERSION}, the one "
-                             "this skill pins); any other version is verified against the checksum "
-                             "published beside that release, not the digest pinned here")
+    # The env twin of --launcher-version, for the same callers ZUL_WRITER_LAUNCHER_JAR serves: an
+    # invocation that cannot be edited. With a named jar it is the caller's claim of that build's
+    # version, which is what gates --listeners, the classpath file and the zk.xml status; without
+    # it a self-built jar is an unidentified build and those features are switched off.
+    parser.add_argument("--launcher-version", default=os.environ.get("ZUL_WRITER_LAUNCHER_VERSION") or LAUNCHER_VERSION,
+                        help=f"launcher release to download (default: $ZUL_WRITER_LAUNCHER_VERSION, else "
+                             f"{LAUNCHER_VERSION}, the one this skill pins); any other version is verified "
+                             "against the checksum published beside that release, not the digest pinned "
+                             "here; with --launcher-jar it states that jar's version")
     parser.add_argument("--browser-channel", help="chrome | msedge | chromium (default: chrome, then msedge)")
     parser.add_argument("--timeout", type=int, default=120, help="browser phase budget in seconds (default: 120)")
     parser.add_argument("--refresh", action="store_true", help="ignore the cached classpath and re-resolve")

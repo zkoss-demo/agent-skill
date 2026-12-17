@@ -29,8 +29,8 @@ def launcher_line(launcher: LauncherJar) -> str:
     """The LAUNCHER: value. A jar named by hand whose digest is not the pin is a build this
     script cannot name, so it is identified by path and digest instead of by a version."""
     if launcher.named_not_pinned:
-        return (f"{launcher.path} (named explicitly, not the pinned {LAUNCHER_VERSION} build; "
-                f"{launcher.version})")
+        return (f"{launcher.path} (named by {launcher.source}, not the pinned {LAUNCHER_VERSION} "
+                f"build; {launcher.version})")
     return f"{launcher.version} ({launcher.source})"
 
 
