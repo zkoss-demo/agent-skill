@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- below-fold, the counter-fixture, rendered at 1280x600: everything titled is where a reader
+     of the first screen can see it.
+       - `summary`: a groupbox fully on the first screen;
+       - `longList`: a section whose title is visible and whose body is far taller than the
+         screen (the first screen shows plenty of it), so it is not "below the fold";
+       - `Notes`: a heading and its body, both inside a scrolling region and in view;
+       - a long page below: untitled filler, which is not a section and is not reported;
+       - `hiddenTab`: a section under a collapsed (display:none) parent, which is not rendered
+         at all and is the HIDDEN: block's business. -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <style>
+        .doc-section { font-weight: bold; font-size: 16px; }
+    </style>
+    <div id="content" style="padding:16px">
+        <groupbox id="summary" closable="false">
+            <caption label="Summary"/>
+            <div style="height:80px; padding:8px">Totals</div>
+        </groupbox>
+        <div id="region" style="height:200px; overflow:auto; border:1px solid #ccc; margin-top:12px">
+            <label sclass="doc-section" value="Notes"/>
+            <div style="height:60px; background:#f4f4f4"/>
+            <div style="height:300px"/>
+        </div>
+        <panel id="longList" title="History" border="normal" style="margin-top:12px">
+            <panelchildren><div style="height:1500px; padding:8px">Rows</div></panelchildren>
+        </panel>
+        <div style="height:400px"/>
+        <div visible="false">
+            <groupbox id="hiddenTab"><caption label="Collapsed section"/><div>Hidden</div></groupbox>
+        </div>
+    </div>
+</zk>

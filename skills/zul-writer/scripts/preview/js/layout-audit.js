@@ -1,4 +1,4 @@
-(collectCap) => {
+({collectCap, fullPage}) => {
   const zk = window.zk;
   const findings = [], seen = new Set(), claimed = new Set();
   let total = 0;
@@ -901,6 +901,126 @@
              {elements: victims.length}, locator(cover) + ' (cover)');
     }
   });
+
+  // --- rule 8: below-fold ----------------------------------------------------------------------
+  // INFORMATIONAL. A titled section that the first screen does not show: its title lies outside
+  // what the viewport and every scrolling or clipping ancestor leave visible, or only a sliver of
+  // its body does. The PNG of such a page just looks like a page that ends, so the reviewer never
+  // learns a section exists. It is a prompt to decide whether that section is key content (then
+  // move it up or give it room) and not a defect by itself: a long form legitimately runs below
+  // the fold.
+  //
+  // What counts as a titled section is kept small and decided by the markup, not by guessing at
+  // layout: a ZK panel, groupbox or window that has a caption or title, or a heading -- an h1-h6
+  // or an element whose own (non-`z-`) style class names a title, heading or section. A heading's
+  // body is the siblings that follow it up to the next heading.
+  //
+  // Only the vertical extent is measured, at scroll position 0, and every ancestor that clips OR
+  // scrolls counts, unlike the rules above: a scrolling region is exactly where a section hides.
+  // Not measured under --full-page: that capture shows the whole page, so below the viewport is
+  // not below what the reader sees (the viewport itself is unchanged, see capture.py).
+  const SECTION_BOX = '.z-panel, .z-groupbox, .z-window';
+  const SECTION_TITLE = '.z-caption, .z-panel-header, .z-window-header, .z-groupbox-header';
+  const HEADING_CLASS = /(^|[-_])(title|heading|section)([-_]|$)/i;
+  const NATIVE_HEADING = /^H[1-6]$/;
+  const REPEATED_ITEM = 'tr, li, .z-row, .z-listitem, .z-treerow, .z-menuitem';
+  const MAX_HEADING_CHARS = 80;
+  const MAX_NAME_CHARS = 40;
+  const TITLE_SEEN_FRACTION = 0.5;
+  const BODY_SEEN_FRACTION = 0.5;
+  const BODY_SEEN_ENOUGH_PX = 160;
+  const MAX_BELOW_FOLD = 8;
+
+  const isHeading = (el) => {
+    if (NOT_TEXT_TAGS[el.tagName]) return false;
+    if (el.closest(SECTION_TITLE) || el.closest(REPEATED_ITEM)) return false;
+    const text = ownText(el);
+    if (!text || text.length > MAX_HEADING_CHARS) return false;
+    if (NATIVE_HEADING.test(el.tagName)) return true;
+    const classes = typeof el.className === 'string' ? el.className.split(/\s+/) : [];
+    return classes.some((c) => c && c.indexOf('z-') !== 0 && HEADING_CLASS.test(c));
+  };
+  const hasBox = (el) => {
+    const rect = el.getBoundingClientRect();
+    const cs = style(el);
+    return rect.height > 0 && !!cs && cs.position !== 'absolute' && cs.position !== 'fixed';
+  };
+  const unionRect = (rects) => ({
+    left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)),
+    top: Math.min(...rects.map((r) => r.top)), bottom: Math.max(...rects.map((r) => r.bottom))});
+  const seenHeight = (el, rect) => {
+    const part = visiblePart(el, rect);
+    return part ? part.bottom - part.top : 0;
+  };
+  // What ends the visible area at the bottom: the viewport, or the scroll container that ends
+  // above it (null means the viewport).
+  const limitOfBottom = (el) => {
+    let limit = window.innerHeight;
+    let by = null;
+    for (let n = el.parentElement; n && n !== document.documentElement; n = n.parentElement) {
+      const cs = style(n);
+      if (!cs || cs.overflowY === 'visible') continue;
+      const box = paddingBox(n, cs);
+      if (box.bottom < limit) { limit = box.bottom; by = n; }
+    }
+    return by;
+  };
+  const sectionAt = (el) => {
+    if (el.matches(SECTION_BOX)) {
+      const titles = Array.prototype.slice.call(el.querySelectorAll(SECTION_TITLE));
+      const title = titles.find((t) => t.closest(SECTION_BOX) === el);
+      const name = title && title.textContent.replace(/\s+/g, ' ').trim();
+      if (!name) return null;
+      const widget = widgetOf(el);
+      return {el: el, title: title, kind: widget ? zulTag(widget) : 'section', name: name,
+              titleRect: title.getBoundingClientRect(), bodyRect: el.getBoundingClientRect()};
+    }
+    if (!isHeading(el)) return null;
+    const rects = [el.getBoundingClientRect()];
+    for (let sib = el.nextElementSibling; sib && !isHeading(sib); sib = sib.nextElementSibling) {
+      if (hasBox(sib)) rects.push(sib.getBoundingClientRect());
+    }
+    return {el: el, title: el, kind: 'heading', name: ownText(el),
+            titleRect: rects[0], bodyRect: unionRect(rects)};
+  };
+  const belowFold = (section) => {
+    const titleHeight = section.titleRect.height;
+    const titleHidden = titleHeight > 0 &&
+      seenHeight(section.title, section.titleRect) < titleHeight * TITLE_SEEN_FRACTION;
+    const bodyHeight = section.bodyRect.bottom - section.bodyRect.top;
+    const bodySeen = seenHeight(section.el, section.bodyRect);
+    const bodyMostlyHidden = bodySeen < bodyHeight * BODY_SEEN_FRACTION &&
+                             bodySeen < BODY_SEEN_ENOUGH_PX;
+    if (!titleHidden && !bodyMostlyHidden) return null;
+    const by = limitOfBottom(section.el);
+    return {section: section, titleHidden: titleHidden, bodySeen: bodySeen, bodyHeight: bodyHeight, by: by};
+  };
+
+  if (!fullPage) {
+    const cuts = [];
+    for (let i = 0; i < all.length; i++) {
+      const el = all[i];
+      if (hiddenSomewhere(el) || el.closest(INTENTIONAL_OVERLAY)) continue;
+      const section = sectionAt(el);
+      const cut = section && belowFold(section);
+      // A section inside one already reported is part of that finding.
+      if (cut && !cuts.some((c) => c.section.el.contains(el))) cuts.push(cut);
+    }
+    cuts.slice(0, MAX_BELOW_FOLD).forEach((cut) => {
+      const section = cut.section;
+      record('below-fold', section.title,
+             px(cut.bodySeen) + ' of ' + px(cut.bodyHeight) + ' px visible' +
+               (cut.titleHidden ? ', title not visible' : '') +
+               ' (' + (cut.by ? 'scroll container ' + locator(cut.by) : 'below the viewport') + ')',
+             {seenPx: cut.bodySeen, heightPx: cut.bodyHeight, titleHidden: cut.titleHidden},
+             section.kind + ' "' + snip(section.name, MAX_NAME_CHARS) + '"');
+    });
+    if (cuts.length > MAX_BELOW_FOLD) {
+      record('below-fold', document.body,
+             (cuts.length - MAX_BELOW_FOLD) + ' more sections below the first screen',
+             {sections: cuts.length}, 'page');
+    }
+  }
 
   return {total: total, findings: findings,
           viewport: {w: window.innerWidth, h: window.innerHeight}};

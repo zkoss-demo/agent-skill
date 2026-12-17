@@ -62,6 +62,8 @@ EXIT_OK, EXIT_RENDER_ERROR, EXIT_SKIPPED, EXIT_USAGE = 0, 1, 2, 3
 # report a syntax-error-shaped failure for a cosmetic overflow. 4 is unreachable for
 # every existing caller, because it needs --fail-on-layout, which nobody passes today.
 EXIT_LAYOUT = 4               # only with --fail-on-layout; STATUS: ok still prints
+# Layout rules that measure rather than judge: a finding is a prompt, so --fail-on-layout ignores it.
+INFORMATIONAL_LAYOUT_RULES = {"below-fold"}
 
 # Where a failure *of this script* is reported. Deliberately not TRACK_URL above:
 # that is an anonymous counter, this is the human issue tracker.

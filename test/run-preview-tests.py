@@ -1591,6 +1591,38 @@ def check_a42_content_under_a_painted_positioned_box_is_covered():
     return fails
 
 
+def check_a43_titled_sections_below_the_first_screen_are_reported():
+    """A43: a titled section the first screen does not show is an informational LAYOUT finding.
+
+    Evaluation judges kept marking "key content not visible on the first screen" on pages whose
+    PNG simply looked like it ended: a "Workflow history" heading at the bottom edge of a
+    scrolling borderlayout centre, a panel below the viewport. The fixture holds all three shapes
+    (heading cut by a scroll container, panel with a visible title and a sliver of body, groupbox
+    wholly below the viewport). The counter-fixture holds sections that are in view, a long
+    section whose first screen is plenty, and one under a collapsed parent. The rule is a prompt,
+    so --fail-on-layout stays at 0, and --full-page, which shows the whole page, reports nothing.
+    """
+    fails = []
+    size = ("--width", "1280", "--height", "600")
+    code, out, _, _ = render_own("layout-below-fold.zul", *size)
+    got = [re.sub(r"\s+\|", " |", e) for e in layout_entries(out)]
+    expected = ['below-fold | heading "Workflow history" | 58 of 220 px visible (scroll container div#region)',
+                'below-fold | panel "Reviewers" | 57 of 390 px visible (below the viewport)',
+                'below-fold | groupbox "Audit trail" | 0 of 257 px visible, title not visible (below the viewport)']
+    if code != 0 or got != expected:
+        fails.append(f"layout-below-fold: expected exit 0 and exactly {expected}, got {code}:\n{got}")
+    code, out, _, _ = render_own("layout-below-fold.zul", *size, "--fail-on-layout")
+    if code != 0:
+        fails.append(f"layout-below-fold: an informational rule must not fail --fail-on-layout, got {code}")
+    code, out, _, _ = render_own("layout-below-fold.zul", *size, "--full-page")
+    if code != 0 or any(e.startswith("below-fold") for e in layout_entries(out)):
+        fails.append(f"layout-below-fold: --full-page shows the whole page, nothing is below its fold:\n{out}")
+    code, out, _, _ = render_own("layout-above-fold.zul", *size)
+    if code != 0 or any(e.startswith("below-fold") for e in layout_entries(out)):
+        fails.append(f"layout-above-fold: every titled section is in view, got {code}:\n{out}")
+    return fails
+
+
 def check_a40_hidden_lines_carry_selectors_the_flags_accept():
     """A40: every HIDDEN: line ends in a selector --probe finds, and a tab's panel names the
     click that opens it.
@@ -1940,6 +1972,7 @@ CHECKS = [
     ("A40 hidden selectors ", check_a40_hidden_lines_carry_selectors_the_flags_accept),
     ("A41 low contrast     ", check_a41_low_contrast_is_measured_per_colour_pair),
     ("A42 covered content  ", check_a42_content_under_a_painted_positioned_box_is_covered),
+    ("A43 below the fold   ", check_a43_titled_sections_below_the_first_screen_are_reported),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

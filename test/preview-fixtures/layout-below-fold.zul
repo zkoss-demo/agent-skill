@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- below-fold, rendered at 1280x600: titled sections that start outside the first screen.
+       - `auditTrail`: a groupbox that begins below the viewport (title and body unseen);
+       - `Workflow history`: a heading label inside a scrolling region, whose title sits at the
+         region's bottom edge while its body is cut off by the region (the centre of a
+         borderlayout behaves the same way);
+       - `Reviewers`: a panel whose title is on the first screen but only a sliver of its 300px body
+         is (title visible, body mostly not). -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <style>
+        .doc-section { font-weight: bold; font-size: 16px; }
+    </style>
+    <div id="content" style="padding:16px">
+        <label id="intro" value="Order summary"/>
+        <div id="region" style="height:480px; overflow:auto; border:1px solid #ccc; margin-top:16px">
+            <div style="height:420px"/>
+            <label sclass="doc-section" value="Workflow history"/>
+            <div style="height:200px; background:#f4f4f4"/>
+        </div>
+        <panel id="reviewers" title="Reviewers" border="normal" style="margin-top:12px">
+            <panelchildren><div style="height:300px; padding:8px">Reviewer list</div></panelchildren>
+        </panel>
+        <div style="margin-top:300px">
+            <groupbox id="auditTrail" closable="false">
+                <caption label="Audit trail"/>
+                <div style="height:200px; padding:8px">Entries</div>
+            </groupbox>
+        </div>
+    </div>
+</zk>

@@ -15,7 +15,7 @@ from _project import controller_files, is_stale, nearest_build_file, page_contro
 from . import report, text_report
 from .capture import capture
 from .classpath import boundary_roots_for, launcher_classpath, resolve_classpath, resolve_docroot
-from .common import CONTROLLER_TIMEOUT, DEFAULT_ZK_VERSION, EXIT_LAYOUT, EXIT_OK, EXIT_RENDER_ERROR, EXIT_USAGE, LAUNCHER_VERSION, LISTENERS_SINCE, Skipped, Target, debug, debug_lines, enable_debug
+from .common import CONTROLLER_TIMEOUT, DEFAULT_ZK_VERSION, EXIT_LAYOUT, EXIT_OK, EXIT_RENDER_ERROR, EXIT_USAGE, INFORMATIONAL_LAYOUT_RULES, LAUNCHER_VERSION, LISTENERS_SINCE, Skipped, Target, debug, debug_lines, enable_debug
 from .emit import emit, emit_clicks, emit_layout, emit_probe, emit_warnings
 from .findings import emit_disabled, emit_empty, emit_hidden, emit_next_state, emit_state, literal_row_groups
 from .java import find_java
@@ -325,7 +325,8 @@ def report_success(target: Target, args, launcher: LauncherJar, warnings, contro
     emit_probe(probes)
     emit_listeners(listeners)
     emit_warnings(warnings)
-    if args.fail_on_layout and (layout.get("findings") or []):
+    if args.fail_on_layout and any(f["rule"] not in INFORMATIONAL_LAYOUT_RULES
+                                   for f in layout.get("findings") or []):
         return EXIT_LAYOUT
     return EXIT_OK
 

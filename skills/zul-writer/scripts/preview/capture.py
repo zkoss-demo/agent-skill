@@ -528,7 +528,8 @@ def _measure(page, args, layout, state, probes, client_errors, literal_groups):
     never costs the caller the others or the render."""
     with contextlib.suppress(Exception):
         started = time.monotonic()
-        audited = page.evaluate(LAYOUT_AUDIT_JS, LAYOUT_COLLECT_CAP)
+        audited = page.evaluate(LAYOUT_AUDIT_JS, {"collectCap": LAYOUT_COLLECT_CAP,
+                                                  "fullPage": bool(args.full_page)})
         layout["total"] = audited["total"]
         layout["findings"] = audited["findings"]
         debug("layout", f"{audited['total']} findings in "
