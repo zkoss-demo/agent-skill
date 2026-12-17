@@ -33,23 +33,30 @@
     if (!nth) return named;
     return named + ':nth-child(' + (Array.prototype.indexOf.call(el.parentElement.children, el) + 1) + ')';
   };
-  const addressOf = (w) => {
-    if (ownId(w)) return '$' + ownId(w);
-    const el = nodeOf(w);
-    if (!el) return '';
-    let anchor = null;
-    for (let p = w.parent; p && !anchor; p = p.parent) if (ownId(p) && nodeOf(p)) anchor = p;
-    const root = anchor ? nodeOf(anchor) : document.body;
-    const prefix = anchor ? '$' + ownId(anchor) + ' ' : '';
+  const nearestAnchor = (w) => {
+    for (let p = w.parent; p; p = p.parent) if (ownId(p) && nodeOf(p)) return p;
+    return null;
+  };
+  // The shortest chain of steps below `root` whose first match is `el`: by class alone while that
+  // is enough, by position among siblings when it is not.
+  const pathWithin = (root, el) => {
     for (const nth of [false, true]) {
       const steps = [];
       for (let n = el; n && n !== root; n = n.parentElement) {
         steps.unshift(step(n, nth));
         const css = steps.join(' > ');
-        if (root.querySelector(css) === el) return prefix + css;
+        if (root.querySelector(css) === el) return css;
       }
     }
     return '';
+  };
+  const addressOf = (w) => {
+    if (ownId(w)) return '$' + ownId(w);
+    const el = nodeOf(w);
+    if (!el) return '';
+    const anchor = nearestAnchor(w);
+    const css = pathWithin(anchor ? nodeOf(anchor) : document.body, el);
+    return css && (anchor ? '$' + ownId(anchor) + ' ' : '') + css;
   };
   // What a user clicks to show the component, when the client alone can do it: an unselected
   // tabpanel opens from its tab. Anything else reveals through the server, which the preview
