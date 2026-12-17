@@ -56,7 +56,7 @@ MVC 是否另開一個階段，看第一階段結果再定。
 ### 2.2 受測者的 sandbox
 
 是一個 **Maven webapp 專案**，由 `test/cleanroom/make-ab-sandbox.sh` 產生在 repo 外
-（`~/Documents/workspace/zul-writer-cleanroom/ab/<run>`）：
+（2026-12-17 起為 `/Users/Shared/zul-writer-cleanroom/ab/<run>`，可用 `CLEANROOM_ROOT` 改；之前在 `~/Documents/workspace/zul-writer-cleanroom/ab/<run>`）：
 
 - `pom.xml`：war packaging，ZK `11.0.0-Beta-Eval`（zkmax、zuti、zhtml、zkcharts），Java 11；**移除 jetty plugin**，artifactId 改成中性的 `erp-ui`
 - `src/main/webapp/WEB-INF/web.xml`、`zk.xml`：從 showcase 原樣複製
@@ -247,6 +247,7 @@ jetty 比較接近企業使用者真正部署的 server。兩組使用同一套�
 ### 8.2 Pilot 對計畫的修正
 
 1. **隔離**：`claude -p` 的參數擋不住 `~/.claude/CLAUDE.md`、Orca plugin（由環境變數帶入）；改為 `env -i`＋獨立設定目錄。
+   **2026-12-17 補正：** 這樣仍擋不住 `~/.claude/CLAUDE.md`。Claude Code 會讀工作目錄每一層上層的 CLAUDE.md，而 sandbox 在 `$HOME` 底下，`$HOME/.claude/CLAUDE.md` 就是其中一層。實測結果：在 `~/Documents/...` 的 sandbox 會讀到這個檔並引述 `withjdk.sh` 那行；同樣設定放在 `/Users/Shared/...` 就讀不到。slim A/B 有 4 輪 writer 呼叫了 `withjdk.sh`，也有 writer 用中文回覆。兩組都受影響，所以 D28 的結論不變。已把 sandbox 根目錄移到 `$HOME` 之外，`run-ab.sh` 遇到任何一層上層有 CLAUDE.md 會直接拒絕執行。帳號同步的 skills（`anthropic-skills:*`）仍會出現；兩組相同，沒有處理。
 2. **安全上限**：pilot 最長 3 分鐘，上限定為 30 分鐘。
 3. **功能腳本的穩定性**：初版用 `fill()` 填值，同一頁面重跑結果會變（F6、F8 時過時不過）。改成逐字輸入、離開欄位後等 ZK 回應，兩組各重跑 4 次結果完全一致。
 4. **impeccable 的用法**：完整的 `critique` 需要讀原始碼、跑 detector、開瀏覽器，違反「評審只看截圖」。改為只用它的評分標準（`critique-rubric.md` 的 Nielsen 10 項＋`critique.md` 的 P0–P3 定義），由只看截圖的評審 session 打分。negative control 通過，表示這個用法分得出好壞。

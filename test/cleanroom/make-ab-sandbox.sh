@@ -20,7 +20,11 @@ SHOWCASE="$REPO/zulwriter-showcase"
 SCENARIO="${1:?usage: make-ab-sandbox.sh <scenario.md> <A|B> <run-name>}"
 ARM="${2:?arm must be A or B}"
 RUN_NAME="${3:?run name required}"
-ROOT="$HOME/Documents/workspace/zul-writer-cleanroom/ab/$RUN_NAME"
+# Outside $HOME on purpose: Claude Code reads CLAUDE.md from every ancestor of the working
+# directory, and $HOME/.claude/CLAUDE.md is one of them, so a sandbox under $HOME hands the
+# writer this machine's personal instructions whatever CLAUDE_CONFIG_DIR says (measured
+# 2026-12-17: writers called withjdk.sh and answered in Chinese). run-ab.sh refuses such a sandbox.
+ROOT="${CLEANROOM_ROOT:-/Users/Shared/zul-writer-cleanroom}/ab/$RUN_NAME"
 # The skill release under test.
 SKILL_REF="${SKILL_REF:-v3.3.0}"
 SKILL_VERSION="${SKILL_VERSION:-3.3.0}"

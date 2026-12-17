@@ -27,7 +27,8 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SHOWCASE="$REPO/zulwriter-showcase"
 MOCKUP_NAME="${1:?usage: make-sandbox.sh <mockup name without .png> [sandbox-name]}"
 SANDBOX_NAME="${2:-pilot-01}"
-ROOT="$HOME/Documents/workspace/zul-writer-cleanroom/$SANDBOX_NAME"
+# Outside $HOME: see make-ab-sandbox.sh for why an ancestor's CLAUDE.md is a leak.
+ROOT="${CLEANROOM_ROOT:-/Users/Shared/zul-writer-cleanroom}/$SANDBOX_NAME"
 
 MOCKUP="$SHOWCASE/ui-screenshots/$MOCKUP_NAME.png"
 [ -f "$MOCKUP" ] || { echo "no such mockup: $MOCKUP" >&2; exit 1; }

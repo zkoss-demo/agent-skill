@@ -24,6 +24,17 @@ PROMPT="Read BRIEF.md in the current directory and do what it asks."
 
 [ -f "$SANDBOX/BRIEF.md" ] || { echo "not a sandbox: $SANDBOX" >&2; exit 1; }
 [ -d "$CONFIG_DIR" ] || { echo "config dir missing; log in first (see header)" >&2; exit 1; }
+# Claude Code loads CLAUDE.md from the working directory and every ancestor, and
+# CLAUDE_CONFIG_DIR does not stop it; $HOME/.claude/CLAUDE.md is such an ancestor file.
+dir="$SANDBOX"
+while :; do
+  for f in CLAUDE.md CLAUDE.local.md .claude/CLAUDE.md; do
+    [ -e "$dir/$f" ] && { echo "refusing: $dir/$f would be loaded into the writer's context;" \
+      "build the sandbox outside \$HOME (make-ab-sandbox.sh does by default)" >&2; exit 1; }
+  done
+  [ "$dir" = / ] && break
+  dir="$(dirname "$dir")"
+done
 [ -e "$OUT" ] && { echo "refusing to overwrite $OUT" >&2; exit 1; }
 mkdir -p "$OUT"
 
