@@ -13,6 +13,48 @@
   const hidden = (w) => {
     try { return typeof w.isVisible === 'function' && w.isVisible() === false; } catch (e) { return false; }
   };
+  // The selector a --click or --probe can be given for a widget: `$id` when the .zul named it;
+  // otherwise the shortest CSS path from the nearest ancestor that has an id (or from <body>)
+  // that still lands on this widget's own node. ZK's DOM ids are generated, so a path built
+  // from them would not survive the next render. '' when the widget has no node to point at
+  // (Enterprise Edition draws a hidden region on demand).
+  const ownId = (w) => (w.id && w.id !== w.uuid) ? w.id : '';
+  const nodeOf = (w) => { try { return w.$n() || null; } catch (e) { return null; } };
+  const step = (el, nth) => {
+    const zClass = Array.prototype.find.call(el.classList, (c) => c.indexOf('z-') === 0);
+    const named = zClass ? '.' + zClass : el.tagName.toLowerCase();
+    if (!nth) return named;
+    return named + ':nth-child(' + (Array.prototype.indexOf.call(el.parentElement.children, el) + 1) + ')';
+  };
+  const addressOf = (w) => {
+    if (ownId(w)) return '$' + ownId(w);
+    const el = nodeOf(w);
+    if (!el) return '';
+    let anchor = null;
+    for (let p = w.parent; p && !anchor; p = p.parent) if (ownId(p) && nodeOf(p)) anchor = p;
+    const root = anchor ? nodeOf(anchor) : document.body;
+    const prefix = anchor ? '$' + ownId(anchor) + ' ' : '';
+    for (const nth of [false, true]) {
+      const steps = [];
+      for (let n = el; n && n !== root; n = n.parentElement) {
+        steps.unshift(step(n, nth));
+        const css = steps.join(' > ');
+        if (root.querySelector(css) === el) return prefix + css;
+      }
+    }
+    return '';
+  };
+  // What a user clicks to show the component, when the client alone can do it: an unselected
+  // tabpanel opens from its tab. Anything else reveals through the server, which the preview
+  // never runs.
+  const revealOf = (w) => {
+    let tab = null;
+    try { tab = typeof w.getLinkedTab === 'function' ? w.getLinkedTab() : null; } catch (e) {}
+    if (!tab) return null;
+    let label = '';
+    try { label = String(tab.getLabel() || ''); } catch (e) {}
+    return {locator: addressOf(tab), label: label.slice(0, 40)};
+  };
   const all = document.querySelectorAll('body *');
   for (let i = 0; i < all.length; i++) {
     const el = all[i];
@@ -36,7 +78,8 @@
       for (const getter of ['getValue', 'getLabel', 'getTitle']) {
         try { if (!text && typeof w[getter] === 'function' && w[getter]()) text = String(w[getter]()); } catch (e) {}
       }
-      items.push({tag: tag, id: (w.id && w.id !== w.uuid) ? w.id : '', text: text.slice(0, 40)});
+      items.push({tag: tag, id: ownId(w), text: text.slice(0, 40), locator: addressOf(w),
+                  reveal: revealOf(w)});
     }
   }
   return {total: total, items: items};

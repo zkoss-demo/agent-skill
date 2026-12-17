@@ -1439,6 +1439,37 @@ def check_a39_text_below_a_scrolling_body_is_not_clipped():
     return fails
 
 
+def check_a40_hidden_lines_carry_selectors_the_flags_accept():
+    """A40: every HIDDEN: line ends in a selector --probe finds, and a tab's panel names the
+    click that opens it.
+
+    A bare `- tabpanel` or `- vlayout` cannot be fed to --click or --probe, so the one list of
+    what the image does not show left the reader to guess a selector for each entry. The
+    fixture has panels and a layout with no id, which is where a bare tag name was all there was.
+    """
+    code, out, _, _ = render_own("hidden-locators.zul")
+    fails = []
+    hidden = re.findall(r"^  - (.*)$", out.split("HIDDEN:", 1)[-1].split("\n\n")[0], re.M)
+    if code != 0 or len(hidden) != 4:
+        return [f"hidden-locators: expected exit 0 and 4 HIDDEN entries, got {code}:\n{out}"]
+    selectors = [m.group(1) for line in hidden if (m := re.search(r" \| at '([^']+)'", line))]
+    if len(selectors) != len(hidden):
+        fails.append(f"hidden-locators: an entry has no `at '<selector>'`:\n{hidden}")
+    reveals = [m.group(1) for line in hidden if (m := re.search(r"reveal: --click '([^']+)'", line))]
+    if len(reveals) != 2:
+        fails.append(f"hidden-locators: both unselected tabpanels should name their tab:\n{hidden}")
+    probes = [arg for selector in selectors for arg in ("--probe", selector)]
+    clicks = [arg for selector in reveals for arg in ("--click", selector)]
+    code, out, _, _ = render_own("hidden-locators.zul", *probes)
+    if "0 matches" in out or "no match" in out:
+        fails.append(f"hidden-locators: a printed selector matched nothing:\n{out}")
+    code, out, _, _ = render_own("hidden-locators.zul", *clicks)
+    opened = re.findall(r"^  - ok \| ", out.split("CLICKS:", 1)[-1].split("\nBINDINGS")[0], re.M)
+    if len(opened) != len(reveals):
+        fails.append(f"hidden-locators: {len(reveals)} reveal clicks, {len(opened)} ran ok:\n{out}")
+    return fails
+
+
 def check_a34_project_zk_xml_is_named_and_its_failure_reported():
     """A34: the ZKXML: line names the docroot's WEB-INF/zk.xml and whether it applied.
 
@@ -1750,6 +1781,7 @@ CHECKS = [
     ("A37d bindings errpage", check_a37d_no_bindings_on_an_error_page),
     ("A38 binding forms    ", check_a38_taught_binding_forms_parse_and_compute),
     ("A39 scrolled text    ", check_a39_text_below_a_scrolling_body_is_not_clipped),
+    ("A40 hidden selectors ", check_a40_hidden_lines_carry_selectors_the_flags_accept),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

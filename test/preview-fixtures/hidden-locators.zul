@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- HIDDEN: must print something a click or probe flag can be fed for every hidden component, and
+     the click that reveals a tab's panel. Hidden here: the two unselected tabpanels (one under
+     a tab with an id, one under a tab with only a label), a vlayout with no id of its own
+     inside a window that has one, and a div that has an id. -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <window id="host" width="500px">
+        <tabbox id="steps">
+            <tabs>
+                <tab id="first" label="First"/>
+                <tab id="second" label="Second"/>
+                <tab label="Third"/>
+            </tabs>
+            <tabpanels>
+                <tabpanel><label value="one"/></tabpanel>
+                <tabpanel><label value="two"/></tabpanel>
+                <tabpanel><label value="three"/></tabpanel>
+            </tabpanels>
+        </tabbox>
+        <vlayout visible="false"><label value="Detail"/></vlayout>
+        <div id="notice" visible="false"><label value="Saved"/></div>
+    </window>
+</zk>

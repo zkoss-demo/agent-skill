@@ -235,6 +235,17 @@ def _zul_visible_expressions(zul: Path) -> dict:
     return found
 
 
+def _selector_notes(item) -> str:
+    """` | at '<selector>'` for --click / --probe, and ` | reveal: --click '<selector>' (tab "X")`
+    when the client alone can show it. A bare tag name is not something either flag accepts."""
+    notes = f" | at '{item['locator']}'" if item.get("locator") else ""
+    reveal = item.get("reveal")
+    if reveal and reveal.get("locator"):
+        label = f' (tab "{reveal["label"]}")' if reveal.get("label") else ""
+        notes += f" | reveal: --click '{reveal['locator']}'{label}"
+    return notes
+
+
 def emit_hidden(state, zul: Path, clicked=False):
     """Omitted entirely when nothing is hidden, so most pages print what they always did.
     After --click the image is no longer the first paint, so the header stops calling it that."""
@@ -252,7 +263,8 @@ def emit_hidden(state, zul: Path, clicked=False):
         locator = (f"{item['tag']}#{item['id']}" if item["id"]
                    else f'{item["tag"]} "{item["text"]}"' if item.get("text") else item["tag"])
         expression = expressions.get(item["id"]) if item["id"] else None
-        print(f"  - {locator}" + (f' | visible="{expression}"' if expression is not None else ""))
+        print(f"  - {locator}" + (f' | visible="{expression}"' if expression is not None else "")
+              + _selector_notes(item))
     if total > min(len(items), HIDDEN_PRINT_CAP):
         print(f"  ... and {total - min(len(items), HIDDEN_PRINT_CAP)} more")
 
