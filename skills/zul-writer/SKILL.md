@@ -169,12 +169,16 @@ for the defaults and the `detect-pattern.py` scan. **Name every default you used
      `@load(vm.count ne 0 and not empty vm.items)`.
    - Concatenate with `+=` only inside its own parentheses: `@load((vm.count += ' items'))`,
      `@load(inv.overdue ? (inv.days += ' days') : 'Not due')`. For formatting, prefer a getter.
-   - Quote strings with `'…'` inside the `"…"` attribute, never `\'` (a parse error); after editing
-     the page with a script, `grep -n "\\\\'"` it.
+   - Quote strings with `'…'` inside the `"…"` attribute, never `\'` (a parse error).
    - `@command('save', item=each)` goes on an `onXxx` event attribute only; value attributes take
      `@load`/`@bind`/`@save`.
    Anything else: `search_zk_docs` "EL expression data binding". Step 5's `BINDINGS:` checks
-   every annotation with ZK's own parser.
+   every annotation with ZK's own parser. Rules that check cannot see (command arguments, notifying a
+   bound expression): *MVVM binding pitfalls* in
+   [references/controller-guidelines.md](references/controller-guidelines.md).
+7. **Edit files with your editor tool, not `sed -i`.** BSD `sed -i` on macOS reads the next argument
+   as a backup suffix, so `sed -i 's/…/'` fails and the file stays unchanged. After any scripted edit,
+   confirm the change landed (`grep -n`, plus `grep -n "\\\\'"` for a stray `\'`) before you render.
 
 ### Model-driven pages: write the data in, then take it out
 

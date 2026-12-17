@@ -30,6 +30,24 @@ When writing a ViewModel for the MVVM pattern:
 5. **Notification**: Use the `@NotifyChange` annotation on `@Command` methods to explicitly declare which properties have changed and require UI re-rendering (e.g., `@NotifyChange({"filteredList", "totalSize", "activePage"})`).
 6. **Data Processing**: Keep filtering, sorting, and paging logic inside the ViewModel acting on the sample data to provide a fully functional example of data manipulation.
 
+### MVVM binding pitfalls
+
+Each of these passed Step 3, Layer 7 and `BINDINGS:`, and broke the running page.
+
+- **Do not read `event.value` of an input's `onChange`.** `onChange="@command('x', v=event.value)"` on
+  a number input delivered the value as a String (`"4"`), so a Java `v instanceof Number` check
+  rejected every valid edit. Bind the property instead — `value="@bind(vm.qty)"` — and validate with a
+  `validator` or a `constraint`; or pass `v=self.value`.
+- **Every extra `@command` argument needs `key=`.** `@command('x', self.value)` is a syntax error the
+  binder rejects at load (`only allow one string of @command`). Write `@command('x', picked=self.value)`.
+  Avoid `value` as the key: it is the annotation's default attribute and was read as a second positional
+  argument.
+- **Notify the property the bound expression reads.** Notifying a name only refreshes expressions that
+  read that name. `@load(vm.lineTotal(row))` did not refresh when the code notified the row's
+  `lineTotal`. Bind a row property (`@load(row.lineTotal)`) and notify it on the row
+  (`BindUtils.postNotifyChange(row, "lineTotal")`), or notify the property the expression reads
+  (`vm`, `"items"`).
+
 ## Data Model Usage (Listbox & Grid)
 
 ZK components like `Listbox` and `Grid` use a model-driven rendering approach. Developers should manipulate the data model rather than the UI components directly.
