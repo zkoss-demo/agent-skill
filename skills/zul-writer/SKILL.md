@@ -429,6 +429,8 @@ These are usability defects, not pixel matching against a mockup: the rule is st
 - **Button hierarchy**: one primary action per view; secondary and destructive actions look different,
   never every button in the primary style. On ZK 11 use the theme's button variants
   (*Button variants* in [references/styling.md](references/styling.md)); before 11, an `sclass` of yours.
+  `Messagebox` draws every button alike, so a confirmation whose choices include a destructive one
+  is your own modal `<window>` with the variants, the safe choice as the primary.
 - **Sample data agrees with itself**: a total, KPI or chart equals the rows or series it summarises,
   in every period or view the page can switch to. A judge reads a contradiction as a wrong page.
 - **Read-only values** use `readonly`, not `disabled` — a disabled input reads as faint grey.
