@@ -442,7 +442,9 @@ These are usability defects, not pixel matching against a mockup: the rule is st
 
 ### How many rounds
 
-A round is: render, read, list defects from *What to fix*, fix them, re-run Step 3.
+A round is: render, read, list defects from *What to fix*, fix them, re-run Step 3. **Every pass ends
+on a render of the final markup whose image you read** — the last edit is never the last action. The
+final report claims only what that last image shows; anything else is *unchecked*.
 
 - **Fix one defect at most twice.** Two edits that changed nothing mean your theory of the cause is
   wrong; a third edit changes working markup. Diagnose instead, or report it.
