@@ -4,7 +4,7 @@
      is itself a quoted string. Must stay clean next to command-positional-argument.zul. -->
 <zk xmlns="http://www.zkoss.org/2005/zul">
     <window viewModel="@id('vm') @init('org.example.SearchVM')">
-        <textbox value="@bind(vm.query)" onChange="@command('search', value=self.value)"/>
+        <textbox value="@bind(vm.query)" onChange="@command('search', picked=self.value)"/>
         <button label="Add" onClick="@command('add', id=vm.pick('a, b'), flag=(vm.x == 1))"/>
         <button label="Reset" onClick="@global-command('reset')"/>
         <button label="Both" onClick="@command('save', a=1, b='x,y') @global-command('refresh', scope=vm.scope)"/>

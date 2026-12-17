@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- A @command argument without `key=` is rejected by the binder when the page loads
-     ("only allow one string of @command"), so the page never renders. Seen in the
-     improvement-loop cleanroom runs: onChange="@command('x', self.value)" shipped past
-     validate and preview. Arguments are written key=value: @command('x', value=self.value). -->
+<!-- ZK keeps only the LAST unnamed argument of an annotation, so:
+     - a second unnamed argument silently replaces the command name (`search` is lost);
+     - an unnamed argument beside a key called `value` is concatenated with it and the binder
+       rejects the page at load ("only allow one string of @command").
+     Arguments after the name are written key=value, and `value` is not a usable key. -->
 <zk xmlns="http://www.zkoss.org/2005/zul">
     <window viewModel="@id('vm') @init('org.example.SearchVM')">
         <textbox onChange="@command('search', self.value)"/>
         <button label="Reset" onClick="@global-command('reset', vm.query)"/>
+        <combobox onChange="@command('changeStatus', value=self.value)"/>
     </window>
 </zk>

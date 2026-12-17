@@ -18,7 +18,7 @@ COMMAND_BINDING = re.compile(r'@\s*command\s*\(')
 # The event that fires when the user changes each value attribute, for the fix hint.
 # Both annotations whose arguments after the command name must be written key=value.
 COMMAND_ANNOTATION = re.compile(r'@\s*(command|global-command)\s*\(')
-KEYED_ARGUMENT = re.compile(r'\s*[\w$.-]+\s*=(?!=)')
+KEYED_ARGUMENT = re.compile(r'\s*([\w$.-]+)\s*=(?!=)')
 OPENERS, CLOSERS = "([{", ")]}"
 VALUE_EVENTS = {"selectedItem": "onSelect", "selectedIndex": "onSelect", "selectedItems": "onSelect",
                 "value": "onChange", "checked": "onCheck", "open": "onOpen"}
@@ -344,18 +344,27 @@ def _annotation_arguments(value: str, start: int) -> list[str]:
     return arguments
 
 
-def _check_command_positional_argument(findings: _Findings, elem, tag: str, attrs: dict) -> None:
-    # The binder rejects the page at load ("only allow one string of @command"), so unlike
-    # most layer 9 rules the page does not render at all.
+def _check_command_arguments(findings: _Findings, elem, tag: str, attrs: dict) -> None:
+    # ZK's annotation parser keeps only the LAST unnamed argument. So a second unnamed
+    # argument silently replaces the command name (measured on ZK 9.6, 10.1, 11), and an
+    # unnamed argument beside a key called `value` is concatenated with it and rejected when
+    # the page loads ("only allow one string of @command").
     for name, value in attrs.items():
         for annotation in COMMAND_ANNOTATION.finditer(value or ""):
             arguments = _annotation_arguments(value, annotation.end())
-            bare = [a.strip() for a in arguments[1:] if not KEYED_ARGUMENT.match(a)]
-            if bare:
+            unnamed = [a.strip() for a in arguments if not KEYED_ARGUMENT.match(a)]
+            keys = [KEYED_ARGUMENT.match(a).group(1) for a in arguments if KEYED_ARGUMENT.match(a)]
+            where = f'{_where(elem)}<{tag} {name}="{value.strip()}">'
+            if len(unnamed) > 1:
                 findings.errors.append(
-                    f'{_where(elem)}<{tag} {name}="{value.strip()}">: `{bare[0]}` is an argument '
-                    f'without a key, and the binder rejects the page at load. Write arguments as '
-                    f'key=value: @{annotation.group(1)}(\'name\', key={bare[0]}).')
+                    f'{where}: {len(unnamed)} unnamed arguments, and only the last one is kept -- '
+                    f'the command name is lost and `{unnamed[-1]}` becomes the name. Give every '
+                    f'argument after the name a key: @{annotation.group(1)}(\'name\', '
+                    f'key={unnamed[1]}).')
+            if unnamed and "value" in keys:
+                findings.errors.append(
+                    f'{where}: `value` is the annotation\'s default key, so it collides with the '
+                    f'command name and the binder rejects the page at load. Rename the key.')
 
 
 def _collect_unbound_bindings(findings: _Findings, elem, tag: str, attrs: dict,
@@ -407,7 +416,7 @@ def _walk(elem, findings: _Findings, scope: _Scope) -> None:
         _check_charts_width(findings, elem, tag, attrs)
         _check_mvc_tree_template_each(findings, elem, tag, scope)
     _check_command_on_value_attribute(findings, elem, tag, attrs)
-    _check_command_positional_argument(findings, elem, tag, attrs)
+    _check_command_arguments(findings, elem, tag, attrs)
     _collect_unbound_bindings(findings, elem, tag, attrs, scope)
     _check_duplicate_id(findings, elem, attrs, scope)
 
@@ -435,8 +444,8 @@ def check_authoring_rules(file_path: Path) -> tuple[list[str], list[str]]:
         error instead of the page (debug eval C7)
       - @command(...) in an attribute that is not an event (selectedItem="@bind(x)
         @command('y')"): the command never runs and nothing reports it (A/B pilot 2, S1 A)
-      - a @command / @global-command argument after the name that is not key=value
-        (@command('x', self.value)): the binder rejects the page at load
+      - @command / @global-command with two unnamed arguments (the command name is silently
+        lost), or an unnamed argument beside a key called `value` (rejected at page load)
     Advisories are conventions or cases a parent page can legitimately change:
       - a binding with no viewModel above it (evaluates to nothing, silently -- unless
         the file is <include>d into a page that has one)
