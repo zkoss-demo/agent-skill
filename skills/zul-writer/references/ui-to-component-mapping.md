@@ -2,6 +2,18 @@
 
 Map visual UI elements from screenshots/mockups to ZK components. Use ZK components first; fall back to `<div>` + CSS only when no suitable ZK component exists.
 
+## From a mockup (Visual Analysis)
+
+Read this when the user hands you a UI image (screenshot or mockup). Do it before Step 1; its
+findings feed Step 1 and Step 2.
+
+1. **Visual Breakdown**: identify every UI element (layout, inputs, buttons, tables, navigation).
+2. **Component & Layout Strategy**: map each to a ZK component with the tables below and pick the
+   overall layout (`<borderlayout>`, nested `<vlayout>`, …).
+3. **Tab Content Scope**: items that switch with tabs go INSIDE `<tabpanel>`. See
+   [../assets/content-tabbox.zul](../assets/content-tabbox.zul).
+4. **Custom Styling**: mark areas that need fallback HTML elements or custom CSS.
+
 ## Layout Components
 
 | UI Pattern | ZK Component | Notes |

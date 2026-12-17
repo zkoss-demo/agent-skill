@@ -138,6 +138,13 @@ own, with its own `WARNINGS` line, and the rest of the file still applies.
 
 Exit code 2. None of these is a defect in the ZUL.
 
+**What to do with a skip.** Report it in one line — *"Skipped the rendered preview: &lt;reason&gt;"* —
+and finish normally. Never describe a screenshot you did not see, and never let a skipped preview
+stand in for a passed one. If the `NEXT:` line looks fixable, spend **one** retry with `--debug`
+(classpath, commands and renderer output to stderr), then report either way. A page that never
+finished mounting is slow, not skipped: raise `--timeout`. The other flags (`--browser-channel`,
+`--classpath`, `--webapp`, …) are paired with their reasons in the table below.
+
 | Reason | Remedy |
 |---|---|
 | `no JDK 17+ found` | Install a JDK 17+, or pass `--java /path/to/jdk-17/bin/java`. The message lists the JVMs it did find. `JAVA_HOME` pointing at an older JDK is the usual cause. |
@@ -323,6 +330,40 @@ of another customer's 3. Do the same for a page whose list can come back empty, 
 1, or a panel that starts collapsed. Judge the pane's
 *geometry* across the two, not just its contents — `--probe` on the container reports the width, and
 a width that moves between the states is the defect.
+
+## Rendering the other states
+
+Read this when `HIDDEN:` lists a region the request expects to be seen, or the page has content
+driven by a selection or by input validation. A detail pane gated on a selection or a "no results"
+message has a second layout the first paint never reached, and defects hide there preferentially.
+For each `HIDDEN:` entry the request expects to be seen, render the state that shows it:
+
+- **Opened client-side** (a tab, popup, dropdown, collapsed groupbox or tree item): `--click` what a
+  user would click — `--click '$t2'` for `<tab id="t2">`, `--click '$cb .z-combobox-button'`. Never
+  `#id`. `CLICKS:` reports `ok`, `no match`, `failed`, or `server event` (its effect is not in the
+  image). See *Clicking before the capture*.
+- **Produced by the server**: a second render — preselect in `@Init`, render, put it back — and
+  compare the pane's *geometry* across the two, as *A page with an empty state has two first paints*
+  above describes.
+
+After the first paint, render two more states the same way. They are diagnosis renders, not fix
+rounds:
+
+1. **The largest record** — preselect the item with the longest lists, not `items.get(0)` (usually
+   the smallest); `rows-out-of-view` then reports a list that cuts rows off.
+2. **One rejected input** — preset a value the page must refuse, so `clipped-text` measures whether
+   its error message fits.
+
+## Disabled and empty (the `DISABLED:` and `EMPTY:` blocks)
+
+`DISABLED:` lists disabled actions; `EMPTY:` lists grids, listboxes and trees with no rows, with
+their `emptyMessage`. Neither is a defect by itself — a page waiting for a selection starts with
+both. Read each line as the user's question and fix the page when the answer is no:
+
+- **A disabled action**: can the user see, near it, what will enable it? Say it beside the button or
+  in the empty message of the list that feeds it.
+- **An empty list**: does its message say what to do next ("Select a customer to see payments")
+  rather than claim nothing exists? A list with no `emptyMessage` shows a blank box.
 
 ## Layout findings (the `LAYOUT:` block)
 

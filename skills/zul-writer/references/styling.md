@@ -46,3 +46,15 @@ box and the class own the appearance.
 A colour or width that comes from data (`style="@load('background-color:'.concat(tag.color))"`)
 cannot be a static class. Keep that one declaration inline and leave the rest in the class.
 Validation Layer 5 skips such data-driven styles on purpose and lists every static one.
+
+## Theme and density (Step 1, question 7)
+
+Read the project's `THEME:` and `DENSITY:` lines from `inspect-project.py`. For a data-dense page
+not already `compact`, suggest:
+
+- **ZK 11+**: the library property `org.zkoss.theme.marble.density=compact` in `zk.xml` — tighter
+  controls, rows and padding without switching themes.
+- **ZK 10 and earlier**: the free compact theme `iceblue_c`.
+
+The preview applies `zk.xml`'s look-and-feel settings, so the change shows in the next render; its
+`ZKXML:` line names the file it read.

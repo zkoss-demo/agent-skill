@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.3.2"
+  version: "3.3.3"
 ---
 # ZUL Writer
 
@@ -23,7 +23,8 @@ metadata:
 4. **Generate Controller Class** — ViewModel or Composer
 5. **Preview & Self-Review** — render the page to an image and check it against the requirements
 
-**Alternative entry**: given a UI image (screenshot/mockup), do the **Visual Analysis** below first.
+**Alternative entry**: given a UI image (screenshot/mockup), first do the visual analysis in
+*From a mockup* in [references/ui-to-component-mapping.md](references/ui-to-component-mapping.md).
 
 All scripts live in this skill's base directory (the "Base directory for this skill:" header) and run
 as `uv run <skill-base-dir>/scripts/<script>.py`.
@@ -69,20 +70,6 @@ step below.
 
 ---
 
-## Visual Analysis (for Images/Mockups)
-
-1. **Visual Breakdown**: identify every UI element (layout, inputs, buttons, tables, navigation).
-2. **Component & Layout Strategy**: map to ZK components with
-   [references/ui-to-component-mapping.md](references/ui-to-component-mapping.md) and pick the overall
-   layout (`<borderlayout>`, nested `<vlayout>`, …).
-3. **Tab Content Scope**: items that switch with tabs go INSIDE `<tabpanel>`. See
-   [assets/content-tabbox.zul](assets/content-tabbox.zul).
-4. **Custom Styling**: mark areas that need fallback HTML elements or custom CSS.
-
-These findings feed Step 1 and Step 2.
-
----
-
 ## Step 1: Clarify User Requirements
 
 Ask only what is still open. A version in `pom.xml`, a pattern visible in the markup, a layout
@@ -102,11 +89,8 @@ source is newer than the compiled class). Questions 1, 3, 6 and 7 start from the
 
 1. **ZK Version** — from `ZK_VERSION:`. If it fell back to the default, ask: 9 or before / 10.x / 11.x.
    **ZK 11+: fetch the utility-class list now** — Marble's `z-*` classes differ between versions and
-   the skill carries no copy:
-   ```bash
-   uv run <skill-base-dir>/scripts/extract-utility-classes.py --project <project-root> [--zk-version <detected-version>]
-   ```
-   Then read [references/marble-utility-classes.md](references/marble-utility-classes.md).
+   the skill carries no copy; read [references/marble-utility-classes.md](references/marble-utility-classes.md)
+   and run the command in its *Fetching the list*.
 2. **Page Purpose** — data entry form, data list/grid, dashboard, dialog/popup, master-detail,
    search and results, other.
 3. **MVC or MVVM** — present both with equal weight, neither marked "(Recommended)":
@@ -131,10 +115,7 @@ source is newer than the compiled class). Questions 1, 3, 6 and 7 start from the
 6. **ZK Charts** (only when needed) — read `ZKCHARTS:` and follow
    [references/charts-guidelines.md](references/charts-guidelines.md) before writing chart code.
 7. **Theme and density** — from `THEME:`/`DENSITY:`. For a data-dense page not already `compact`,
-   suggest: on ZK 11+ the library property `org.zkoss.theme.marble.density=compact` in `zk.xml`
-   (tighter controls, rows and padding without switching themes); on ZK 10 and earlier the free
-   compact theme `iceblue_c`. The preview applies `zk.xml`'s look-and-feel settings, so the change
-   shows in the next render; its `ZKXML:` line names the file it read.
+   suggest compact density: see *Theme and density* in [references/styling.md](references/styling.md).
 
 ### When there is no one to ask
 
@@ -185,17 +166,10 @@ for the defaults and the `detect-pattern.py` scan. **Name every default you used
 
 Read [references/model-driven-pages.md](references/model-driven-pages.md) when question 4 was
 answered *model-driven*, when moving a page's data into its controller, or when the page has a
-`<charts>`. In short:
-
-- **Pass 1 — literal data, real shape.** Literal values shaped like the real data; settle the layout
-  in Step 5 against them. The Step 4 controller holds behaviour, not data, in this pass.
-- **Pass 2 — extraction, after Step 5.** Save a copy of the Pass 1 file, move the literals into the
-  controller, point the ZUL at them, **delete the literal rows**, change nothing else —
-  `check-extraction.py <pass1> <pass2>` confirms it — then re-render once with `--run-controllers`.
-- **A chart has no Pass 1**: `<charts>` has no literal form, so its data is in the controller from
-  the first render.
-- **An existing page whose controller already exists and compiles has nothing to extract** — render
-  with `--run-controllers` from the start.
+`<charts>`. In short: literal data first, settle the layout in Step 5, then move the data into the
+controller and re-render with `--run-controllers` — except a chart, whose data is in the controller
+from the first render, and an existing page whose controller already compiles, which has nothing to
+extract.
 
 ### Layout & Component Patterns
 
@@ -235,9 +209,8 @@ When Layer 6, 7 or 9 reports something, or to judge how far a silent one can be 
 [references/validation-layers.md](references/validation-layers.md); it also covers *Running without
 uv* (Layers 2–3 need `lxml`, which `uv run` provisions).
 
-**Usage tracking.** The script fires an anonymous, aggregate usage ping (skill name + version only)
-on a background thread that never delays validation. Opt out with `DO_NOT_TRACK=1` or `TRACK_URL=""`,
-or per run with `--dev` — which runs made while developing or testing the skill itself should pass.
+**Pass `--dev` on runs made while developing or testing the skill itself** — it skips the anonymous
+usage ping; see *Usage tracking* in [references/validation-layers.md](references/validation-layers.md).
 
 **Asked only to validate:** report the failing layers, quote the lines the script names, say what
 each means — then stop.
@@ -306,9 +279,8 @@ Build first (`mvn compile` / `gradle classes`); the script warns about missing o
 Details, including `--controller-timeout`: *Running controllers* in
 [references/preview-guidelines.md](references/preview-guidelines.md).
 
-**Viewport** — default 1280x900; `SIZE:` reports the one used. Against a mockup pass
-`--width-from <mockup>`; for a page meant to scroll, `--full-page`; for a `vflex` shell, raise
-`--height`. See *Choosing the viewport* in [references/preview-guidelines.md](references/preview-guidelines.md).
+**Viewport** — default 1280x900 (`SIZE:`). Against a mockup, a page meant to scroll or a `vflex`
+shell, see *Choosing the viewport* in [references/preview-guidelines.md](references/preview-guidelines.md).
 
 **Requires Java 17+ and Chrome or Edge.** The first run downloads and verifies the render helper
 (~500 KB) into `~/.cache/zul-writer/`. Then **read the PNG** with your image tool; if the user gave a
@@ -316,13 +288,9 @@ mockup, re-read it and compare the two side by side.
 
 ### When there is no preview
 
-Exit **2** with a `PREVIEW_SKIPPED:` line (no ZK jars, no Java 17+, no browser, helper not
-downloadable) **is not a defect in the ZUL**. Report it in one line — *"Skipped the rendered preview:
-&lt;reason&gt;"* — and finish normally. Never describe a screenshot you did not see, and never let a
-skipped preview stand in for a passed one. If the `NEXT:` line looks fixable, spend **one** retry
-with `--debug` (classpath, commands and renderer output to stderr), then report either way. A page
-that never finished mounting is slow, not skipped: raise `--timeout`. Other flags
-(`--browser-channel`, `--classpath`, `--webapp`, …) are paired with their skip reasons in
+Exit **2** with a `PREVIEW_SKIPPED:` line **is not a defect in the ZUL**. Report it in one line and
+finish normally; never describe a screenshot you did not see. For the one allowed retry and each
+reason's remedy, read *`PREVIEW_SKIPPED:` reasons* in
 [references/preview-guidelines.md](references/preview-guidelines.md).
 
 ### Read the `CONTROLLERS:` line first — the judging rules invert on it
@@ -341,21 +309,15 @@ them, so they are facts. Locators use the ZUL id (`label#total`) or a distinguis
 
 | Block | What it says | How to act |
 |---|---|---|
-| `LAYOUT:` | measured defects, one per line `rule \| locator \| measurement`; covers the whole document, also below the fold; never changes the exit code | see the rule table below |
+| `LAYOUT:` | measured defects, one per line `rule \| locator \| measurement`; covers the whole document, also below the fold; never changes the exit code | fix these first — see the paragraph below the table |
 | `STATE:` | each `groupbox`/`nav`/`detail`/`treeitem` with children, `open` or `closed` | compare against the design line by line; a mismatch is fixed with `open` only; if nothing says which state is wanted, leave it and say so |
 | `WARNINGS:` | missing assets, `console error/warning:`, **`ZK client error:`** | a client error means the page did not come up even with `STATUS: ok` — often a pale red `N Errors` panel in the PNG. First paint only, so empty is not proof |
-| `HIDDEN:` | components hidden at first paint, with their `visible` expression | a state this image never reached — see *Hidden states* |
-| `DISABLED:` / `EMPTY:` | disabled actions; grids/listboxes/trees with no rows and their `emptyMessage` | see *Disabled and empty* |
+| `HIDDEN:` | components hidden at first paint, with their `visible` expression | a state this image never reached — see *Other states* |
+| `DISABLED:` / `EMPTY:` | disabled actions; grids/listboxes/trees with no rows and their `emptyMessage` | not a defect by itself — read *Disabled and empty* in [references/preview-guidelines.md](references/preview-guidelines.md) |
 
-| `LAYOUT:` rule | What it means | Fix |
-|---|---|---|
-| `clipped-text` | text does not fit the box that clips it | widen the box (`width`/`hflex`), let it wrap, or shorten the text |
-| `zero-size` | component occupies no space; its content is invisible | a missing `height`/`vflex` on it or an ancestor, or a `width: 0` rule |
-| `escapes-parent` | content sticks out of a clipping ancestor | give the parent room, or stop the child overflowing |
-| `viewport-overflow` | page wider than the viewport; names the widest offender | drop its fixed width, or make it `hflex`/percentage |
-| `rows-out-of-view` | a fixed-height list hides one or two rows with no scrollbar drawn, so it looks complete | room for its rows (`rows`, `vflex`, taller `height`), or a list long enough to plainly scroll |
-| `icon-not-rendered` | a font icon will draw as an empty box | move the class to a carrier that keeps the icon font (`iconSclass`, a plain container) — trust this over a webfont theory |
-| `literal-rows-discarded` | literal rows are not on the page because a model replaced them; the PNG cannot show this | delete the literal `<listitem>`/`<row>`/`<treeitem>` after checking the controller supplies them |
+**When `LAYOUT:` has findings**, look each rule up in the table under *Layout findings* in
+[references/preview-guidelines.md](references/preview-guidelines.md) for what it means and its fix.
+Trust `icon-not-rendered` over a theory about webfonts.
 
 Under `CONTROLLERS: skipped (isolated)`, check a `clipped-text` on placeholder text against a
 `--run-controllers` render before widening a column. Per-rule details, `STATE:` and `WARNINGS:`
@@ -383,16 +345,9 @@ Judge **structure**, not pixels and not data. Fix only these:
 
 ### When the image shows a defect but not its cause
 
-An empty icon box, a missing component, an unrequested colour or width: re-rendering gives the same
-PNG. **Probe instead.** `--probe '<css-selector>'` reports every match as the browser built it —
-opening tag, measured box, computed styles. A ZUL id is written `$id` (`label#total` →
-`--probe '$total'`, `'$total .z-label'` reaches inside); other selectors are plain CSS. `--dump-dom`
-writes the post-mount DOM to grep when you do not know what to ask yet. Details: *Probing the
-rendered DOM* in [references/preview-guidelines.md](references/preview-guidelines.md).
-
-```bash
-uv run --with playwright preview-zul.py page.zul --probe '[class*="z-icon-"]'
-```
+Re-rendering gives the same PNG. **Probe instead**: `--probe '<css-selector>'` (a ZUL id is written
+`$id`, never `#id`) or `--dump-dom` — see *Probing the rendered DOM* in
+[references/preview-guidelines.md](references/preview-guidelines.md).
 
 ### What you cannot judge from this image
 
@@ -420,37 +375,12 @@ binding names the wrong property. In both modes you cannot judge:
 - **In a `--full-page` capture, the image height and where a `position: fixed` element sits** —
   both refer to the `SIZE:` viewport.
 
-### Hidden states, and the states the request implies
+### Other states
 
-**`HIDDEN:`** — a detail pane gated on a selection or a "no results" message has a second layout the
-image never reached, and defects hide there preferentially. For each entry the request expects to
-be seen, render the state that shows it:
-
-- Opened client-side (a tab, popup, dropdown, collapsed groupbox or tree item): `--click` what a user
-  would click — `--click '$t2'` for `<tab id="t2">`, `--click '$cb .z-combobox-button'`. Never
-  `#id`. `CLICKS:` reports `ok`, `no match`, `failed`, or `server event` (its effect is not in the
-  image).
-- Produced by the server: a second render — preselect in `@Init`, render, put it back — and compare
-  the pane's *geometry* across the two. See *A page with an empty state* in
-  [references/preview-guidelines.md](references/preview-guidelines.md).
-
-After the first paint, render two more states the same way. They are diagnosis renders, not fix
-rounds:
-
-1. **The largest record** — preselect the item with the longest lists, not `items.get(0)` (usually
-   the smallest); `rows-out-of-view` then reports a list that cuts rows off.
-2. **One rejected input** — preset a value the page must refuse, so `clipped-text` measures whether
-   its error message fits.
-
-### Disabled and empty
-
-Neither is a defect by itself — a page waiting for a selection starts with both. Read each line as
-the user's question and fix the page when the answer is no:
-
-- **A disabled action**: can the user see, near it, what will enable it? Say it beside the button or
-  in the empty message of the list that feeds it.
-- **An empty list**: does its message say what to do next ("Select a customer to see payments")
-  rather than claim nothing exists? A list with no `emptyMessage` shows a blank box.
+**When `HIDDEN:` lists a region the request expects to be seen, or the page has content driven by a
+selection or by input validation**, read *Rendering the other states* in
+[references/preview-guidelines.md](references/preview-guidelines.md) and render them — the
+largest record and one rejected input at least. Those are diagnosis renders, not fix rounds.
 
 ### What no measurement covers
 

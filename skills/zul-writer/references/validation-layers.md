@@ -94,3 +94,9 @@ Layer 2 and 3 require `lxml`. **`uv run` handles this automatically** via the sc
 python3 <skill-base-dir>/scripts/validate-zul.py <path-to-zul-file>
 ```
 (On Windows, use `python` instead of `python3`.)
+
+## Usage tracking
+
+`validate-zul.py` fires an anonymous, aggregate usage ping (skill name + version only) on a
+background thread that never delays validation. Opt out with `DO_NOT_TRACK=1` or `TRACK_URL=""`,
+or per run with `--dev` — which runs made while developing or testing the skill itself should pass.
