@@ -1180,8 +1180,8 @@ def check_a36_next_asks_for_the_unreached_state():
     if code != 0 or value(out, "CONTROLLERS") != "executed":
         return [f"empty-after-controllers --run-controllers: expected exit 0 and executed:\n{out}"]
     nxt = value(out, "NEXT")
-    if not nxt or "1 empty" not in nxt or "Rendering the other states" not in nxt:
-        fails.append(f"empty-after-controllers: expected a NEXT line naming 1 empty list:\n{out}")
+    if not nxt or "listbox#payments is empty" not in nxt or "Rendering the other states" not in nxt:
+        fails.append(f"empty-after-controllers: expected a NEXT line naming the empty list:\n{out}")
     printed = blocks(out)
     if "NEXT" in printed and "EMPTY" in printed:
         if printed.index("NEXT") < printed.index("EMPTY"):
@@ -1194,6 +1194,60 @@ def check_a36_next_asks_for_the_unreached_state():
     code, out, _, _ = render(FIXTURES / "header-composer.zul", "--run-controllers")
     if "NEXT" in blocks(out):
         fails.append(f"header-composer --run-controllers: nothing empty or hidden, yet NEXT:\n{out}")
+    return fails
+
+
+def check_a36b_next_names_a_few_distinct_actionable_targets():
+    """A36b: the NEXT: hint names at most NEXT_TARGET_CAP targets, one per kind, and says how
+    many components it left out.
+
+    It used to repeat one generic sentence whatever was hidden, so it pointed at a placeholder
+    label, at 34 rows of a collapsed tree and at a button a server action reveals -- and was
+    read as noise. Fed a state shaped like those cases, it has to name only what a render can
+    reach: a tab's panel, a region the .zul gates on data, a list that is empty. Rows and
+    anything inside them, a literal visible="false", and a second component of a kind already
+    named are counted, not listed."""
+    sys.path.insert(0, str(SCRIPT.parent))
+    from preview.findings import NEXT_TARGET_CAP, emit_next_state
+    import contextlib
+    import io
+
+    def hidden(tag, ident="", **extra):
+        return {"tag": tag, "id": ident, "text": "", "locator": f"${ident}" if ident else "",
+                "reveal": None, "repeated": False, **extra}
+
+    tab = {"locator": "$t2", "label": "Details"}
+    hidden_items = ([hidden("treechildren", repeated=True) for _ in range(34)]
+                    + [hidden("label", "none"), hidden("button", "approve"),
+                       hidden("tabpanel", reveal=tab), hidden("tabpanel", reveal=tab),
+                       hidden("div", "detail")])
+    empty_items = [{"tag": "listbox", "id": "orders", "message": "", "repeated": False},
+                   {"tag": "grid", "id": "", "message": "", "repeated": True}]
+    state = {"hidden": {"total": len(hidden_items), "items": hidden_items},
+             "empty": {"total": len(empty_items), "items": empty_items}}
+    with tempfile.TemporaryDirectory() as tmp:
+        zul = Path(tmp) / "p.zul"
+        zul.write_text('<zk><label id="none" visible="false"/><button id="approve" visible="false"/>'
+                       '<div id="detail" visible="@load(not empty vm.picked)"/></zk>')
+        shown = io.StringIO()
+        with contextlib.redirect_stdout(shown):
+            emit_next_state(state, "executed", zul)
+            emit_next_state(state, "skipped (isolated)", zul)
+    lines = [l for l in shown.getvalue().splitlines() if l.startswith("NEXT: ")]
+    fails = []
+    if len(lines) != 1:
+        return [f"expected exactly one NEXT line (none when isolated), got:\n{shown.getvalue()}"]
+    line = lines[0]
+    named = line.split("Not shown yet: ", 1)[1].split(". ", 1)[0].split("; ")
+    if len(named) != NEXT_TARGET_CAP or not named[0].startswith("--click '$t2'"):
+        fails.append(f"expected {NEXT_TARGET_CAP} targets starting with the tab click: {named}")
+    for unwanted in ("label", "none", "approve", "treechildren", "grid"):
+        if any(unwanted in n for n in named):
+            fails.append(f"NEXT named {unwanted!r}, which a render cannot reach: {named}")
+    if sum("--click" in n for n in named) != 1:
+        fails.append(f"two tabpanels are one kind and are named once: {named}")
+    if "more hidden or empty component(s) are not named" not in line:
+        fails.append(f"NEXT does not say how many it left out: {line}")
     return fails
 
 
@@ -1775,6 +1829,7 @@ CHECKS = [
     ("A34 project zk.xml   ", check_a34_project_zk_xml_is_named_and_its_failure_reported),
     ("A35 ellipsis edge    ", check_a35_an_ellipsis_box_is_measured_at_its_content_edge),
     ("A36 next state       ", check_a36_next_asks_for_the_unreached_state),
+    ("A36b next targets   ", check_a36b_next_names_a_few_distinct_actionable_targets),
     ("A37 bindings         ", check_a37_bindings_reports_each_problem),
     ("A37b bindings clean  ", check_a37b_bindings_quiet_when_nothing_is_wrong),
     ("A37c bindings old jar", check_a37c_bindings_skipped_on_an_older_launcher),

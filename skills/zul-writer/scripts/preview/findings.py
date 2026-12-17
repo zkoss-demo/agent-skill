@@ -328,18 +328,52 @@ def emit_empty(state, clicked=False):
 # always reads, so the instruction is stated here, where the facts are. Only after a render
 # whose controllers ran: an isolated render has no controller to preselect from, and HIDDEN:'s
 # own header already points at --click.
-def emit_next_state(state, controllers_value):
-    """Omitted unless controllers executed and something is hidden or empty."""
+NEXT_TARGET_CAP = 3
+
+
+def _next_targets(state, zul: Path):
+    """The few places worth rendering again, one per kind of component, and how many of the
+    hidden and empty components were left out. A hidden region is named only when the client can
+    open it (a tab's panel) or the .zul gates it on data (`visible="@load(...)"`): one revealed
+    by a server event cannot be reached by preselecting anything, and one repeated per row is
+    already one of its siblings. Naming all of them buried the two that matter."""
+    expressions = _zul_visible_expressions(zul)
+    candidates = []
+    for item in (state.get("hidden") or {}).get("items") or []:
+        reveal = item.get("reveal")
+        expression = expressions.get(item["id"]) if item["id"] else None
+        if item.get("repeated"):
+            continue
+        if reveal and reveal.get("locator"):
+            label = f' (tab "{reveal["label"]}")' if reveal.get("label") else ""
+            candidates.append((item["tag"], f"--click '{reveal['locator']}'{label}"))
+        elif expression and _BINDING.match(expression):
+            candidates.append((item["tag"], f'{item.get("locator") or item["tag"]} (visible="{expression}")'))
+    for item in (state.get("empty") or {}).get("items") or []:
+        if not item.get("repeated"):
+            locator = f"{item['tag']}#{item['id']}" if item["id"] else item["tag"]
+            candidates.append((item["tag"], f"{locator} is empty"))
+    kinds, named = set(), []
+    for kind, text in candidates:
+        if kind not in kinds and len(named) < NEXT_TARGET_CAP:
+            kinds.add(kind)
+            named.append(text)
+    total = sum((state.get(key) or {}).get("total", 0) for key in ("hidden", "empty"))
+    return named, total - len(named)
+
+
+def emit_next_state(state, controllers_value, zul: Path):
+    """Omitted unless controllers executed and at least one hidden or empty component is worth
+    naming."""
     if controllers_value != "executed":
         return
-    hidden = (state.get("hidden") or {}).get("total", 0)
-    empty = (state.get("empty") or {}).get("total", 0)
-    if not (hidden or empty):
+    targets, omitted = _next_targets(state, zul)
+    if not targets:
         return
-    counts = ", ".join(part for part in (f"{hidden} hidden" if hidden else "",
-                                         f"{empty} empty" if empty else "") if part)
-    emit("NEXT", f"this image shows the page before anything is chosen ({counts} above). Render the "
-                 f"state that fills them: --click for a client-side opener; otherwise preselect the "
-                 f"record with the most data in the controller's init, render with --run-controllers, "
-                 f"then put it back -- and once more with one input the page must reject. See "
-                 f"*Rendering the other states* in references/preview-guidelines.md.")
+    left_out = f" {omitted} more hidden or empty component(s) are not named (see HIDDEN: / EMPTY:)." if omitted else ""
+    emit("NEXT", f"this image shows the page before anything is chosen. Not shown yet: "
+                 f"{'; '.join(targets)}.{left_out} Render the state that fills them: --click for a "
+                 f"client-side opener; otherwise preselect the record with the most data in the "
+                 f"controller's init, render with --run-controllers, then put it back -- and once "
+                 f"more with one input the page must reject. See *Rendering the other states* in "
+                 f"references/preview-guidelines.md.")

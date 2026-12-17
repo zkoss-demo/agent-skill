@@ -19,6 +19,13 @@
       return v == null ? '' : String(v);
     } catch (e) { return ''; }
   };
+  // A row, or anything inside one, is one of many alike: a collapsed tree's children, a nested
+  // list in every record. Those are repeated by the data, not placed by the author.
+  const ROW = {row: 1, listitem: 1, treeitem: 1, treerow: 1};
+  const inRow = (w) => {
+    for (let p = w; p; p = p.parent) if (ROW[zulTag(p)]) return true;
+    return false;
+  };
   const hidden = (w) => {
     try { return typeof w.isVisible === 'function' && w.isVisible() === false; } catch (e) { return false; }
   };
@@ -34,7 +41,8 @@
     if (MESH[tag] && shown(w) && !hasRows(w, MESH[tag])) {
       total++;
       if (items.length < collectCap) {
-        items.push({tag: tag, id: (w.id && w.id !== w.uuid) ? w.id : '', message: emptyMessage(w)});
+        items.push({tag: tag, id: (w.id && w.id !== w.uuid) ? w.id : '', message: emptyMessage(w),
+                    repeated: inRow(w.parent)});
       }
     }
     for (let c = w.firstChild; c; c = c.nextSibling) visit(c);

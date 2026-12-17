@@ -10,6 +10,13 @@
     const cls = String(w.className || w.widgetName || '');
     return cls.substring(cls.lastIndexOf('.') + 1).toLowerCase();
   };
+  // A row, or anything inside one, is one of many alike: a collapsed tree's children, a nested
+  // list in every record. Those are repeated by the data, not placed by the author.
+  const ROW = {row: 1, listitem: 1, treeitem: 1, treerow: 1};
+  const inRow = (w) => {
+    for (let p = w; p; p = p.parent) if (ROW[zulTag(p)]) return true;
+    return false;
+  };
   const hidden = (w) => {
     try { return typeof w.isVisible === 'function' && w.isVisible() === false; } catch (e) { return false; }
   };
@@ -79,7 +86,7 @@
         try { if (!text && typeof w[getter] === 'function' && w[getter]()) text = String(w[getter]()); } catch (e) {}
       }
       items.push({tag: tag, id: ownId(w), text: text.slice(0, 40), locator: addressOf(w),
-                  reveal: revealOf(w)});
+                  reveal: revealOf(w), repeated: inRow(w)});
     }
   }
   return {total: total, items: items};

@@ -313,7 +313,7 @@ def report_success(target: Target, args, launcher: LauncherJar, warnings, contro
     emit_hidden(state, target.zul, clicked=bool(args.click))
     emit_disabled(state, clicked=bool(args.click))
     emit_empty(state, clicked=bool(args.click))
-    emit_next_state(state, controllers_value)
+    emit_next_state(state, controllers_value, target.zul)
     emit_probe(probes)
     emit_listeners(listeners)
     emit_warnings(warnings)
