@@ -385,11 +385,17 @@ def evaluate_delivery(sandbox, case_dir, brief, criteria_md, mockup):
     scored = [d for d in impeccables if "score" in d]
     if scored:
         first = scored[0]
-        evaluation["impeccable"] = {"score": round(sum(d["score"] for d in scored) / len(scored), 1),
-                                    "max": first["max"], "scores": [d["score"] for d in scored],
-                                    **first["by_severity"]}
+        evaluation["impeccable"] = impeccable_summary(scored)
     evaluation["judge_cost_usd"] = sum(d.get("_judge_cost_usd") or 0 for d in [criteria] + impeccables)
     return evaluation
+
+
+def impeccable_summary(scored):
+    """Mean of the judgments on the /40 scale. A judge may mark a heuristic not applicable, which
+    lowers its max (e.g. 26/28); averaging raw totals would read that as a much worse page."""
+    on_40 = [d["score"] * 40 / d["max"] for d in scored]
+    return {"score": round(sum(on_40) / len(on_40), 1), "max": 40,
+            "scores": [f"{d['score']}/{d['max']}" for d in scored], **scored[0]["by_severity"]}
 
 
 def case_files(case_dir):

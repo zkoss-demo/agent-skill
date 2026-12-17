@@ -182,3 +182,10 @@ def test_pick_page_prefers_the_reported_page():
     assert loop.pick_page(urls, ["pages/main.zul"]) == urls[2]
     assert loop.pick_page(urls, ["missing.zul"]) == urls[1]
     assert loop.pick_page(urls[:1]) == urls[0]
+
+
+def test_impeccable_summary_scales_not_applicable_judgments_to_40():
+    sev = {"P0": 0, "P1": 0, "P2": 1, "P3": 2}
+    got = loop.impeccable_summary([{"score": 39, "max": 40, "by_severity": sev},
+                                   {"score": 26, "max": 28, "by_severity": sev}])
+    assert got["score"] == 38.1 and got["max"] == 40 and got["scores"] == ["39/40", "26/28"]
