@@ -55,7 +55,7 @@ LAUNCHER_VERSION = re.search(r'^LAUNCHER_VERSION = "([^"]+)"',
 # CONTROLLERS and WARNINGS when the audit found something, REPORT is appended by --report, and
 # WARNINGS prints only when a warning was actually raised -- which a clean run against the
 # published jar no longer does.
-BLOCK_ORDER = ["STATUS", "SCREENSHOT", "SIZE", "DOCROOT", "CLASSPATH", "ZK", "LAUNCHER",
+BLOCK_ORDER = ["STATUS", "SCREENSHOT", "SIZE", "DOCROOT", "ZKXML", "CLASSPATH", "ZK", "LAUNCHER",
                "CONTROLLERS"]
 
 RENDER_TIMEOUT = 300
@@ -1230,6 +1230,47 @@ def check_a33_browser_is_killed_not_closed():
     return fails
 
 
+ZKXML_FIXTURES = REPO_ROOT / "test" / "preview-zkxml"
+
+
+def check_a34_project_zk_xml_is_named_and_its_failure_reported():
+    """A34: the ZKXML: line names the docroot's WEB-INF/zk.xml and whether it applied.
+
+    Launcher 2.0.0 applies the look-and-feel settings of the project's zk.xml (measured: a
+    density setting changed a button's height, a theme-uri stylesheet was linked) and says so
+    nowhere a caller could read: a file it cannot parse is reported on its stderr only, and the
+    page still renders, just without the theme. Three docroots: one whose theme-uri must show up
+    in the rendered DOM, one with no zk.xml, one that is not well-formed.
+    """
+    fails = []
+    with tempfile.TemporaryDirectory() as tmp:
+        root = ZKXML_FIXTURES / "applied"
+        png = Path(tmp) / "applied.png"
+        code, out, _ = cli("--launcher-jar", JAR, "--webapp", str(root), "--out", str(png),
+                           "--dump-dom", "--report", "json", str(root / "page.zul"))
+        line = value(out, "ZKXML") or ""
+        if code != 0 or str(root / "WEB-INF" / "zk.xml") not in line or "applied" not in line:
+            fails.append(f"applied: ZKXML does not name the file as applied: {line!r} (exit {code})")
+        dom = png.with_suffix(".dom.html")
+        if not dom.is_file() or "zkxml-probe.css" not in dom.read_text(encoding="utf-8"):
+            fails.append("applied: the zk.xml theme-uri stylesheet is not in the rendered DOM, "
+                         "so the line claims something the page does not show")
+        report = json.loads(png.with_suffix(".json").read_text(encoding="utf-8"))
+        if report.get("zkXml", {}).get("applied") is not True:
+            fails.append(f"applied: report.zkXml is {report.get('zkXml')}")
+    code, out, _, _ = render(ZKXML_FIXTURES / "none" / "page.zul", "--webapp",
+                             str(ZKXML_FIXTURES / "none"))
+    if not (value(out, "ZKXML") or "").startswith("none"):
+        fails.append(f"none: ZKXML is {value(out, 'ZKXML')!r}, expected 'none ...'")
+    root = ZKXML_FIXTURES / "unreadable"
+    code, out, _, _ = render(root / "page.zul", "--webapp", str(root))
+    if "ignored" not in (value(out, "ZKXML") or ""):
+        fails.append(f"unreadable: ZKXML is {value(out, 'ZKXML')!r}, expected it to say ignored")
+    if not any("zk.xml could not be read" in w for w in real_warnings(out)):
+        fails.append(f"unreadable: the launcher's notice did not reach WARNINGS:\n{out}")
+    return fails
+
+
 def check_a30_click_runs_client_side_and_names_server_events():
     """A30: --click opens what the first paint hides, client-side, and says so per selector:
     `ok` for a tab and a dropdown, `server event` for a button whose handler the preview never
@@ -1494,6 +1535,7 @@ CHECKS = [
     ("A31 rows out of view ", check_a31_rows_out_of_view_needs_a_short_cut_no_scrollbar_shows),
     ("A32 disabled + empty ", check_a32_disabled_and_empty_are_listed_after_hidden),
     ("A33 browser killed   ", check_a33_browser_is_killed_not_closed),
+    ("A34 project zk.xml   ", check_a34_project_zk_xml_is_named_and_its_failure_reported),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

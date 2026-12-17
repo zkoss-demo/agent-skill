@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A34 fixture: one look-and-feel setting the preview keeps (theme-uri) and one it drops
+     (a listener, which names a class). The stylesheet link in the rendered DOM proves it applied. -->
+<zk>
+	<desktop-config>
+		<theme-uri>/zkxml-probe.css</theme-uri>
+	</desktop-config>
+	<listener>
+		<listener-class>com.example.NotOnTheClasspath</listener-class>
+	</listener>
+</zk>

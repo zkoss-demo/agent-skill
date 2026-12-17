@@ -115,6 +115,25 @@ what tells you a non-pinned jar is in play.
 The `.zul` **must** live inside the docroot. The render server rejects anything resolving outside it,
 so a `../` path cannot work — hence the `outside-docroot` skip below.
 
+### The project's `zk.xml` (the `ZKXML:` line)
+
+From launcher 2.0.0 the preview applies the docroot's `WEB-INF/zk.xml`, but **only the settings that
+change how a page looks**: theme, Marble brand and density, label locations and charsets, paging and
+responsive switches, `*.mold` defaults, and `theme-uri`. Anything that names a class — a `<listener>`,
+an init or a richlet — is dropped, because it would run project code. So a density or theme set in
+`zk.xml` shows in the image (measured: `org.zkoss.theme.marble.density=compact` took a button from
+36px to 30px), and the `ZKXML:` line says which file that was:
+
+| `ZKXML:` says | Meaning |
+|---|---|
+| `<path>  (applied: …)` | its look-and-feel settings are in this render |
+| `none  (no WEB-INF/zk.xml under the docroot …)` | ZK's defaults; a theme the real app sets is missing here, so do not "fix" it in the `.zul` |
+| `<path>  (ignored: the launcher could not read it …)` | not well-formed; `WARNINGS` quotes the parser |
+| `<path>  (not read: launcher … predates 2.0.0)` | an older pinned jar; the render uses ZK's defaults |
+
+A single setting ZK would reject (say a `<library-property>` without a `<value>`) is dropped on its
+own, with its own `WARNINGS` line, and the rest of the file still applies.
+
 ## `PREVIEW_SKIPPED:` reasons and their remedies
 
 Exit code 2. None of these is a defect in the ZUL.
@@ -690,6 +709,8 @@ and it is always the last line printed.
   "screenshot": "/abs/page.png",
   "size":     {"width": 1280, "height": 900, "fullPage": false},
   "docroot":  {"path": "/abs/webapp", "rule": "WAR webapp"},          // the DOCROOT: line, split
+  "zkXml":    {"path": "/abs/webapp/WEB-INF/zk.xml", "applied": true}, // the ZKXML: line; path null for none,
+                                                                      // applied null for an unidentified launcher
   "classpath": {"source": "maven", "cached": true,                    // the CLASSPATH: line, split
                 "jars": 31, "outputRoots": 1, "resourceRoots": 1},
   "zk": "zk-10.3.0.1-Eval.jar",                                       // null when none — the line says "unknown"

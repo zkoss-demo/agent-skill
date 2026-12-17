@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A34 fixture: not well-formed (desktop-config is never closed), so the launcher ignores the file. -->
+<zk>
+	<desktop-config>
+		<theme-uri>/zkxml-probe.css</theme-uri>
+</zk>

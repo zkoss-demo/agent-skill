@@ -37,6 +37,8 @@ CLASSPATH_FILE_THRESHOLD = 8000
 CLASSPATH_FILE_SINCE = (1, 0, 8)
 # `GET /<path>.zul?listeners=json` (--listeners) first shipped in launcher 2.0.0.
 LISTENERS_SINCE = (2, 0, 0)
+# The project's WEB-INF/zk.xml (its look-and-feel settings only) first applied in launcher 2.0.0.
+ZK_XML_SINCE = (2, 0, 0)
 
 # ZK CE coordinates for the fallback used when the .zul belongs to no project we
 # can resolve. Renders against stock ZK, which is right for a standalone page and

@@ -18,7 +18,7 @@ from .common import CONTROLLER_TIMEOUT, DEFAULT_ZK_VERSION, EXIT_LAYOUT, EXIT_OK
 from .emit import emit, emit_clicks, emit_layout, emit_probe, emit_warnings
 from .findings import emit_disabled, emit_empty, emit_hidden, emit_state, literal_row_groups
 from .java import find_java
-from .launcher import Launcher, launcher_at_least, supports_classpath_file
+from .launcher import Launcher, launcher_at_least, supports_classpath_file, zk_xml_status
 from .launcher_jar import LauncherJar, resolve_launcher
 from .listeners import emit_listeners, fetch_listeners, summarize_listeners
 from .mockup import mockup_width, png_size
@@ -187,6 +187,7 @@ def render(target: Target, java: Path, jar: LauncherJar, args, warnings, control
         url = f"http://127.0.0.1:{launcher.port}{target.request_path}"
         status, details = capture(url, target.out_path, args, warnings, controllers, layout,
                                   state, probes, dom, clicks, literal_row_groups(target.zul))
+        warnings.extend(launcher.notices)
         if args.listeners:
             listeners.update(list_listeners(launcher.port, target, jar, args, status, details))
         return status, details
@@ -289,6 +290,7 @@ def report_success(target: Target, args, launcher: LauncherJar, warnings, contro
         emit("DOM", dom["path"])
     emit("SIZE", size_value(args, target.out_path))
     emit("DOCROOT", f"{target.docroot}  (rule: {target.layout})")
+    emit("ZKXML", zk_xml_status(target.docroot, launcher, warnings)["note"])
     emit("CLASSPATH", f"{resolved['kind']}, {len(resolved['jars'])} jars + "
                       f"{len(resolved['output_roots'])} output roots + "
                       f"{len(resolved['resource_roots'])} resource roots")

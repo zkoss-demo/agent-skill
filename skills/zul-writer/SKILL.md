@@ -133,7 +133,8 @@ source is newer than the compiled class). Questions 1, 3, 6 and 7 start from the
 7. **Theme and density** — from `THEME:`/`DENSITY:`. For a data-dense page not already `compact`,
    suggest: on ZK 11+ the library property `org.zkoss.theme.marble.density=compact` in `zk.xml`
    (tighter controls, rows and padding without switching themes); on ZK 10 and earlier the free
-   compact theme `iceblue_c`.
+   compact theme `iceblue_c`. The preview applies `zk.xml`'s look-and-feel settings, so the change
+   shows in the next render; its `ZKXML:` line names the file it read.
 
 ### When there is no one to ask
 

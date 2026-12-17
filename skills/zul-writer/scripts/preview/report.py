@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .common import Target, write_json_atomic
 from .emit import emit
+from .launcher import zk_xml_status
 
 
 # --- The JSON report -----------------------------------------------------
@@ -38,7 +39,7 @@ def report_skeleton():
     it describes actually happened; `zul` is the exception, because it is the request rather
     than the work, and `warnings` is always an array."""
     return {"status": None, "exitCode": None, "zul": None, "screenshot": None, "size": None,
-            "docroot": None, "classpath": None, "zk": None, "launcher": None,
+            "docroot": None, "zkXml": None, "classpath": None, "zk": None, "launcher": None,
             "controllers": None, "clicks": None, "layout": None, "state": None, "hidden": None, "disabled": None, "empty": None, "probe": None, "listeners": None, "domDump": None,
             "warnings": [], "error": None}
 
@@ -82,6 +83,7 @@ def report_for_run(exit_code, args, target: "Target", launcher, warnings, contro
         screenshot=str(target.out_path),
         size={"width": args.width, "height": args.height, "fullPage": bool(args.full_page)},
         docroot={"path": str(target.docroot), "rule": target.layout},
+        zkXml={k: v for k, v in zk_xml_status(target.docroot, launcher, warnings).items() if k != "note"},
         classpath={"source": kind[:-len(suffix)] if cached else kind, "cached": cached,
                    "jars": len(resolved["jars"]),
                    "outputRoots": len(resolved["output_roots"]),

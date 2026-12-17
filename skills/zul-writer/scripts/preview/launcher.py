@@ -13,7 +13,7 @@ import threading
 import time
 from pathlib import Path
 
-from .common import CLASSPATH_FILE_SINCE, CLASSPATH_FILE_THRESHOLD, CONTROLLER_TIMEOUT, STARTUP_TIMEOUT, Skipped, debug, debug_lines
+from .common import CLASSPATH_FILE_SINCE, CLASSPATH_FILE_THRESHOLD, CONTROLLER_TIMEOUT, STARTUP_TIMEOUT, ZK_XML_SINCE, Skipped, debug, debug_lines
 
 
 # --- The launcher process ------------------------------------------------
@@ -28,11 +28,46 @@ def supports_classpath_file(version: str) -> bool:
     return launcher_at_least(version, CLASSPATH_FILE_SINCE)
 
 
+NOTICE_PREFIX = "[zk-preview] "
+# The launcher's notice for a project zk.xml it ignores as a whole (launcher 2.0.0 wording).
+UNREADABLE_ZK_XML = "WEB-INF/zk.xml could not be read"
+
+
 def launcher_at_least(version: str, since) -> bool:
     """False for an unidentified build: its version is a digest, not a number."""
     if not re.fullmatch(r"\d+(\.\d+)*", version):
         return False
     return tuple(int(part) for part in version.split(".")) >= since
+
+
+def zk_xml_status(docroot: Path, jar, warnings=()):
+    """The project's WEB-INF/zk.xml as this render saw it: {"path", "applied", "note"}.
+
+    Measured on launcher 2.0.0: org.zkoss.theme.marble.density=compact in it took a button from
+    36px to 30px, and a theme-uri stylesheet was linked. The launcher keeps only settings that
+    change how a page looks (theme, density, labels, paging, responsive, molds, theme-uri);
+    anything that names a class -- a listener, an init or a richlet -- is dropped, because it would
+    run project code. `applied` is None when the launcher build is unidentified, and False when
+    the launcher said (its notice, now in `warnings`) that it could not read the file at all."""
+    path = docroot / "WEB-INF" / "zk.xml"
+    if not path.is_file():
+        return {"path": None, "applied": False,
+                "note": "none  (no WEB-INF/zk.xml under the docroot: ZK's defaults)"}
+    since = ".".join(map(str, ZK_XML_SINCE))
+    if any(w.startswith(UNREADABLE_ZK_XML) for w in warnings):
+        return {"path": str(path), "applied": False,
+                "note": f"{path}  (ignored: the launcher could not read it -- see WARNINGS)"}
+    if launcher_at_least(jar.version, ZK_XML_SINCE):
+        return {"path": str(path), "applied": True,
+                "note": f"{path}  (applied: look-and-feel settings only -- theme, density, labels, "
+                        f"paging, responsive, molds, theme-uri; listeners and other classes "
+                        f"are dropped)"}
+    if re.fullmatch(r"\d+(\.\d+)*", jar.version):
+        return {"path": str(path), "applied": False,
+                "note": f"{path}  (not read: launcher {jar.version} predates {since})"}
+    return {"path": str(path), "applied": None,
+            "note": f"{path}  (unknown: launcher {jar.version} is unidentified; {since}+ applies "
+                    f"its look-and-feel settings)"}
 
 
 class Launcher:
@@ -47,6 +82,11 @@ class Launcher:
         self.port = None
         self._stderr_tail = collections.deque(maxlen=200)
         self._stdout_lines = queue.Queue()
+        # What the launcher says about the project's own configuration -- a zk.xml it could
+        # not read, or a setting in it ZK would reject -- on stderr, prefixed. The render
+        # still succeeds, so without this the reader sees a page missing a theme or a density
+        # and no reason. Kept apart from the tail, which only a failure report prints.
+        self.notices = []
 
     def __enter__(self):
         argv = [str(self.java), "-jar", str(self.jar), *self._classpath_args(),
@@ -66,7 +106,7 @@ class Launcher:
         # buffer and wedge the JVM before it ever prints a port, which is
         # indistinguishable from a startup timeout.
         self._pump(self.proc.stdout, self._stdout_lines.put, "renderer out")
-        self._pump(self.proc.stderr, self._stderr_tail.append, "renderer err")
+        self._pump(self.proc.stderr, self._on_stderr, "renderer err")
         try:
             self.port = self._await_port()
         finally:
@@ -75,6 +115,11 @@ class Launcher:
             self._drop_classpath_file()
         debug("renderer port", self.port)
         return self
+
+    def _on_stderr(self, text):
+        self._stderr_tail.append(text)
+        if text.startswith(NOTICE_PREFIX):
+            self.notices.append(text[len(NOTICE_PREFIX):].strip())
 
     def _classpath_args(self):
         inline = os.pathsep.join(str(p) for p in self.entries)
