@@ -129,3 +129,5 @@
 
 - SKILL.md 檢查清單：篩選旁的件數和合計要跟著篩選，否則要註明是全部；小控制項至少 24×24px，且不和其他點擊區重疊；選取項被收合、篩選或換頁藏起來時，要標出它的位置，或清除選取
 - 查原因：T05、I05 的寫作者在最終回報都說「點擊、拖曳、篩選沒測，render 只有初始狀態」，而評審剩下的問題多數出在互動之後的狀態。實測 launcher 2.0.1 的 `--run-controllers --click '$expandAll'`：CONTROLLERS 是 executed，但 Composer 的 `@Listen` 沒有執行，畫面沒變，報告也寫 `server event`。已請 zkidea-c5 讓 `--run-controllers` 模式處理 `/zkau` 事件。依 D26，下一輪等這個 jar
+- 預覽新增提示性規則 `below-fold`（`0852f94`）：列出有標題、但標題或大部分內容不在第一屏的區塊（看視窗，也看捲動容器）。T03 會報 `heading "Workflow history" | 36 of 378 px visible`。I03 不會報，因為它只有最後一列被切。showcase 18 次 render 共 3 行；`--fail-on-layout` 不計入
+- zkidea-c5 回覆：讓點擊能觸發 server 事件，會推翻 launcher 規格 L-1（只畫第一屏），必須先由使用者核可（D31）。規劃的版號是 2.1.0，用 `X-zk-preview-au: live` 標頭表示支援
