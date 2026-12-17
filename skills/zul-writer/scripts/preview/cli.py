@@ -19,7 +19,7 @@ from .emit import emit, emit_clicks, emit_layout, emit_probe, emit_warnings
 from .findings import emit_disabled, emit_empty, emit_hidden, emit_next_state, emit_state, literal_row_groups
 from .java import find_java
 from .launcher import Launcher, launcher_at_least, supports_classpath_file, zk_xml_status
-from .launcher_jar import LauncherJar, resolve_launcher
+from .launcher_jar import LauncherJar, launcher_line, resolve_launcher
 from .listeners import emit_listeners, fetch_listeners, summarize_listeners
 from .bindings import check_bindings, emit_bindings
 from .mockup import mockup_width, png_size
@@ -304,7 +304,7 @@ def report_success(target: Target, args, launcher: LauncherJar, warnings, contro
                       f"{len(resolved['output_roots'])} output roots + "
                       f"{len(resolved['resource_roots'])} resource roots")
     emit("ZK", ", ".join(zk_jars) or "unknown")
-    emit("LAUNCHER", f"{launcher.version} ({launcher.source})")
+    emit("LAUNCHER", launcher_line(launcher))
     emit("CONTROLLERS", controllers_value)
     emit_clicks(clicks)
     emit_bindings(bindings)    # before LAYOUT: these are ZK's own verdicts, fixed first

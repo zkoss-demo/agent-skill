@@ -18,7 +18,20 @@ from .common import LAUNCHER_SHA256, LAUNCHER_URL, LAUNCHER_VERSION, Skipped, ca
 # forgot I had pointed at" are indistinguishable otherwise, and the two hand-pointed
 # sources are exactly the ones a caller forgets.
 
-LauncherJar = collections.namedtuple("LauncherJar", "path version source")
+# `named_not_pinned`: the caller pointed at a jar whose bytes are not the pinned release. That is
+# a choice rather than a fault -- the usual reason is a jar just built -- so it is stated once on
+# the LAUNCHER: line (see launcher_line) and not raised as a warning.
+LauncherJar = collections.namedtuple("LauncherJar", "path version source named_not_pinned",
+                                     defaults=(False,))
+
+
+def launcher_line(launcher: LauncherJar) -> str:
+    """The LAUNCHER: value. A jar named by hand whose digest is not the pin is a build this
+    script cannot name, so it is identified by path and digest instead of by a version."""
+    if launcher.named_not_pinned:
+        return (f"{launcher.path} (named explicitly, not the pinned {LAUNCHER_VERSION} build; "
+                f"{launcher.version})")
+    return f"{launcher.version} ({launcher.source})"
 
 
 def launcher_url(version: str) -> str:
@@ -32,19 +45,20 @@ def resolve_launcher(explicit, version, warnings) -> LauncherJar:
     """Step 4. --launcher-jar > $ZUL_WRITER_LAUNCHER_JAR > cache > pinned download."""
     if explicit:
         return _pointed_at_launcher(Path(explicit).expanduser(), version,
-                                    "--launcher-jar", warnings)
+                                    "--launcher-jar")
     env = os.environ.get("ZUL_WRITER_LAUNCHER_JAR")
     if env:
         return _pointed_at_launcher(Path(env).expanduser(), version,
-                                    "env ZUL_WRITER_LAUNCHER_JAR", warnings)
+                                    "env ZUL_WRITER_LAUNCHER_JAR")
     return _cached_or_downloaded_launcher(version, warnings)
 
 
-def _pointed_at_launcher(jar: Path, version, source, warnings) -> LauncherJar:
+def _pointed_at_launcher(jar: Path, version, source) -> LauncherJar:
     """Levels 1-2: a jar the caller named by hand. The digest is still checked, but a
-    mismatch only warns — the usual reason to name one is a jar you just built, whose
-    bytes cannot match the pin by definition. Failing closed here would make a local
-    launcher build unusable, which is the entire point of the override."""
+    mismatch is only reported (on the LAUNCHER: line) — the usual reason to name one is a
+    jar you just built, whose bytes cannot match the pin by definition. Failing closed
+    here would make a local launcher build unusable, which is the entire point of the
+    override."""
     debug("launcher jar", f"{jar} ({source})")
     if not jar.is_file():
         raise Skipped(f"launcher jar not found at {jar}",
@@ -55,11 +69,7 @@ def _pointed_at_launcher(jar: Path, version, source, warnings) -> LauncherJar:
     if version == LAUNCHER_VERSION:
         actual = _sha256(jar)
         if actual != LAUNCHER_SHA256:
-            warnings.append(
-                f"{jar} is not the pinned launcher {LAUNCHER_VERSION} build — expected "
-                f"SHA-256 {LAUNCHER_SHA256}, got {actual}. Used anyway, because it was "
-                f"named explicitly; a render difference may be the jar, not the .zul.")
-            # And do not go on to call it that version on the LAUNCHER: line. The digest is
+            # Do not call it that version on the LAUNCHER: line. The digest is
             # the only thing that identifies a launcher build -- the jar's manifest carries
             # no version and the cache stores it under a plain name -- so bytes that are not
             # the pinned ones are a build this script cannot name. It used to print the
@@ -70,7 +80,8 @@ def _pointed_at_launcher(jar: Path, version, source, warnings) -> LauncherJar:
             # defect, and that reading is only true from launcher 1.0.3 onwards. Anyone
             # judging those lines has to know what actually ran, and this line is where they
             # would look.
-            return LauncherJar(jar, f"unidentified build sha256:{actual[:12]}", source)
+            return LauncherJar(jar, f"unidentified build sha256:{actual[:12]}", source,
+                               named_not_pinned=True)
     # A caller-supplied --launcher-version has nothing to check against, so it is reported as
     # given. That is an assertion by the caller rather than a verified fact, and it is the one
     # remaining way this line can name a version nobody proved.

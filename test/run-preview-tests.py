@@ -36,13 +36,6 @@ FIXTURES = WEBAPP / "preview-fixtures"
 # Measured clean at viewport 1280 and 1600, and 625px tall.
 GOLDEN = FIXTURES / "healthy-page.zul"
 
-# The pinned-digest warning emitted when a run is handed a jar whose bytes are not the pinned
-# release -- a local rebuild, say, which differs byte-for-byte from CI's while being functionally
-# identical. A run against the published jar does not emit it at all, so this is noise to filter
-# rather than a fixture. Filtered by CONTENT and never by count: a check that asserted
-# "WARNINGS: 1" would silently swallow a second, real warning.
-PIN_NOISE = "is not the pinned launcher"
-
 # Read out of the script rather than restated here: a test that hard-codes the pinned
 # version keeps passing after the pin moves, while asserting something no longer true.
 # The pin lives in the preview package's shared constants, not in the entry script.
@@ -136,9 +129,8 @@ def without_block(stdout, key):
 
 
 def real_warnings(stdout):
-    """The indented WARNINGS entries, minus the expected pinned-digest noise."""
-    return [line.strip()[2:] for line in stdout.splitlines()
-            if line.startswith("  - ") and PIN_NOISE not in line]
+    """The indented WARNINGS entries."""
+    return [line.strip()[2:] for line in stdout.splitlines() if line.startswith("  - ")]
 
 
 # --------------------------------------------------------------------------- checks
@@ -227,7 +219,7 @@ def check_a3_layout_findings():
         return fails + ["layout-clipping: no LAYOUT block -- the fixture stopped producing findings"]
     if not re.fullmatch(r"\d+ findings?", header):
         fails.append(f"layout-clipping: LAYOUT header is {header!r}, expected '<n> findings'")
-    entries = [l for l in out.splitlines() if l.startswith("  - ") and PIN_NOISE not in l]
+    entries = [l for l in out.splitlines() if l.startswith("  - ")]
     if not entries:
         fails.append("layout-clipping: LAYOUT header with no entries under it")
     for entry in entries:
@@ -958,15 +950,26 @@ def check_a23_an_unidentified_launcher_is_not_given_a_version():
         if blob is None:
             fails.append("altered jar: no PNG, so the override stopped being usable")
         launcher = value(out, "LAUNCHER") or ""
-        if LAUNCHER_VERSION in launcher:
+        if launcher.startswith(LAUNCHER_VERSION):
             fails.append(f"LAUNCHER: claims the pinned version {LAUNCHER_VERSION} for a jar whose "
                          f"digest does not match it: {launcher!r}")
         if "sha256:" not in launcher:
             fails.append(f"LAUNCHER: does not say what it actually has -- the digest is the only "
                          f"identity an unpinned jar has: {launcher!r}")
-        if PIN_NOISE not in out:
-            fails.append("the digest-mismatch WARNINGS entry disappeared; it is what explains "
-                         "the unidentified LAUNCHER: line")
+        if str(altered) not in launcher or "named explicitly" not in launcher:
+            fails.append(f"LAUNCHER: does not say the jar was named explicitly, and which: "
+                         f"{launcher!r}")
+        # A jar the caller named is a choice, not a fault: it is stated once on the LAUNCHER:
+        # line, and a WARNINGS entry for it was copied into reports by 20 of 20 writers.
+        if "WARNINGS" in blocks(out):
+            fails.append(f"an explicitly named jar raised a warning:\n{out}")
+
+        # The environment variable names a jar just as explicitly, and gets the same treatment.
+        code, out, _, _ = render(GOLDEN, explicit_jar=False,
+                                 env={"ZUL_WRITER_LAUNCHER_JAR": str(altered)})
+        launcher = value(out, "LAUNCHER") or ""
+        if "named explicitly" not in launcher or "WARNINGS" in blocks(out):
+            fails.append(f"env jar: expected the LAUNCHER: note and no warning:\n{out}")
 
         # The control: the pinned jar itself must still be named, or the rule reports nothing.
         code, out, _, _ = render(GOLDEN)
