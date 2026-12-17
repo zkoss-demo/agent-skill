@@ -203,6 +203,11 @@ block, what `references/preview-guidelines.md` already documents in full.
   most-used step, and the self-review rules are exactly what a model skips when they sit behind a link.
 - Stated risk: rules now point to references for their detail more often. A cleanroom A/B (3.3.0
   against the trimmed body) is the check that self-review quality did not drop.
+  **Measured (2026-12-17, S1 and S4, two runs per arm):** functional items 44/52 → 51/52, no
+  residual delivery errors in either arm, usability scores within judge noise (S1 +1.5, S4 −1; one
+  re-judged page alone moved 2 points). Every run still rendered with `--run-controllers` and
+  validated with `--controller`. The trimmed body cost ~21% less and took ~20% less time, mostly
+  from fewer render rounds (14 against 21).
 
 The evidence behind two *How many rounds* rules, removed from `SKILL.md` by this decision:
 
