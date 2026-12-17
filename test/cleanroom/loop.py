@@ -40,6 +40,10 @@ DEFAULT_LEDGER = os.path.join(LOOP_DIR, "ledger.json")
 SANDBOX_PARENT = os.path.join(os.environ.get("CLEANROOM_ROOT", "/Users/Shared/zul-writer-cleanroom"), "loop")
 
 AESTHETIC_MIN_GAIN = 2  # D30: a smaller change in the /40 score is judging noise
+# Calibrated on the baseline round (2026-12-17): three single judgments of one screenshot set spread
+# by up to 3 points (T10: 25, 28, 25), wider than AESTHETIC_MIN_GAIN, so a run's aesthetic score is
+# the mean of this many independent impeccable judgments.
+IMPECCABLE_JUDGES = 2
 STOP_AFTER = 2  # D29: consecutive non-improvements that stop a dimension
 RUN_CAP = 6  # D30
 NEXT_COUNT = 2
@@ -367,18 +371,24 @@ def evaluate_delivery(sandbox, case_dir, brief, criteria_md, mockup):
     if failure or not glob.glob(os.path.join(func_dir, "*.png")):
         return evaluation
     criteria_out, impeccable_out = sandbox + ".score-criteria.json", sandbox + ".score-impeccable.json"
-    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+    impeccable_outs = [impeccable_out] + [impeccable_out.replace(".json", f"-{n}.json")
+                                          for n in range(2, IMPECCABLE_JUDGES + 1)]
+    with concurrent.futures.ThreadPoolExecutor(1 + IMPECCABLE_JUDGES) as pool:
         by_criteria = pool.submit(judge, "criteria", brief, func_dir, criteria_out, criteria_md, mockup)
-        by_impeccable = pool.submit(judge, "impeccable", brief, func_dir, impeccable_out, None, mockup)
-        criteria, impeccable = by_criteria.result(), by_impeccable.result()
-    for name, data in (("criteria", criteria), ("impeccable", impeccable)):
+        by_impeccable = [pool.submit(judge, "impeccable", brief, func_dir, out, None, mockup) for out in impeccable_outs]
+        criteria, impeccables = by_criteria.result(), [f.result() for f in by_impeccable]
+    for name, data in [("criteria", criteria)] + [("impeccable", d) for d in impeccables]:
         if "error" in data:
             evaluation["judge_errors"].append(f"{name}: {data['error']}")
     if "items" in criteria:
         evaluation["visual"] = tally([i["verdict"] for i in criteria["items"]], evaluation["visual"]["total"])
-    if "score" in impeccable:
-        evaluation["impeccable"] = {"score": impeccable["score"], "max": impeccable["max"], **impeccable["by_severity"]}
-    evaluation["judge_cost_usd"] = sum(d.get("_judge_cost_usd") or 0 for d in (criteria, impeccable))
+    scored = [d for d in impeccables if "score" in d]
+    if scored:
+        first = scored[0]
+        evaluation["impeccable"] = {"score": round(sum(d["score"] for d in scored) / len(scored), 1),
+                                    "max": first["max"], "scores": [d["score"] for d in scored],
+                                    **first["by_severity"]}
+    evaluation["judge_cost_usd"] = sum(d.get("_judge_cost_usd") or 0 for d in [criteria] + impeccables)
     return evaluation
 
 
