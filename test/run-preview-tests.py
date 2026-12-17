@@ -55,8 +55,9 @@ LAUNCHER_VERSION = re.search(r'^LAUNCHER_VERSION = "([^"]+)"',
 # CONTROLLERS and WARNINGS when the audit found something, REPORT is appended by --report, and
 # WARNINGS prints only when a warning was actually raised -- which a clean run against the
 # published jar no longer does.
+# BINDINGS is on every rendered page: a count, "nothing to check", or why it was skipped.
 BLOCK_ORDER = ["STATUS", "SCREENSHOT", "SIZE", "DOCROOT", "ZKXML", "CLASSPATH", "ZK", "LAUNCHER",
-               "CONTROLLERS"]
+               "CONTROLLERS", "BINDINGS"]
 
 RENDER_TIMEOUT = 300
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -232,10 +233,10 @@ def check_a3_layout_findings():
     for entry in entries:
         if entry.count("|") < 2:
             fails.append(f"layout-clipping: entry is not `rule | locator | detail`: {entry!r}")
-    # LAYOUT is documented as sitting between CONTROLLERS and WARNINGS.
+    # LAYOUT is documented as sitting after BINDINGS (which follows CONTROLLERS) and before WARNINGS.
     order = blocks(out)
-    if "LAYOUT" in order and order.index("LAYOUT") != order.index("CONTROLLERS") + 1:
-        fails.append(f"layout-clipping: LAYOUT is not directly after CONTROLLERS: {order}")
+    if "LAYOUT" in order and order.index("LAYOUT") != order.index("BINDINGS") + 1:
+        fails.append(f"layout-clipping: LAYOUT is not directly after BINDINGS: {order}")
     return fails
 
 
@@ -1192,6 +1193,99 @@ def check_a36_next_asks_for_the_unreached_state():
         fails.append(f"header-composer --run-controllers: nothing empty or hidden, yet NEXT:\n{out}")
     return fails
 
+
+# --- The binding check (BINDINGS:) -------------------------------------------
+# ?bindings=json first shipped in an unreleased launcher build (zkoss/zkidea PR #160). Until a
+# release carries it, ZUL_WRITER_BINDINGS_JAR names that build; once the suite's own jar has the
+# endpoint, the variable is not needed.
+
+def bindings_jar():
+    return os.environ.get("ZUL_WRITER_BINDINGS_JAR") or JAR
+
+
+def bindings_lines(stdout):
+    """The `  ! ...` lines under the BINDINGS: header."""
+    lines, inside = [], False
+    for line in stdout.splitlines():
+        if line.startswith("BINDINGS: "):
+            inside = True
+            continue
+        if inside and not line.startswith("  "):
+            break
+        if inside and line.startswith("  ! "):
+            lines.append(line[4:])
+    return lines
+
+
+def check_a37_bindings_reports_each_problem():
+    """A37: the launcher's whole-page binding check is printed on every render, before LAYOUT:,
+    one `!` line per problem with its line and a template mark, and carried in the JSON report.
+    A binding problem is something to fix, not a render failure: exit 0."""
+    import json
+    fails = []
+    with tempfile.TemporaryDirectory() as tmp:
+        report = Path(tmp) / "r.json"
+        code, out, _, _ = render(FIXTURES / "bindings-broken.zul", "--report", f"json:{report}",
+                                 jar=bindings_jar())
+        data = json.loads(report.read_text()) if report.is_file() else {}
+    head = value(out, "BINDINGS") or ""
+    if code != 0 or not head.startswith("3 problems"):
+        return [f"bindings-broken: expected exit 0 and 'BINDINGS: 3 problems ...' (is "
+                f"ZUL_WRITER_BINDINGS_JAR a launcher with ?bindings=json?), got {code}:\n{out}"]
+    lines = bindings_lines(out)
+    wanted = [("line 13 ", "<button> onClick=@command", "[in template]"),
+              ("line 16 ", "<label> value=@load", "named argument"),
+              ("line 18 ", "<textbox> value=@command", "non-event attribute")]
+    for prefix, where, text in wanted:
+        if not any(l.startswith(prefix) and where in l and text in l for l in lines):
+            fails.append(f"bindings-broken: no line starting {prefix!r} with {where!r} and "
+                         f"{text!r}; lines: {lines}")
+    if sum("[in template]" in l for l in lines) != 1:
+        fails.append(f"bindings-broken: exactly one problem is inside the template: {lines}")
+    printed = blocks(out)
+    if "LAYOUT" in printed and printed.index("BINDINGS") > printed.index("LAYOUT"):
+        fails.append(f"bindings-broken: BINDINGS printed after LAYOUT: {printed}")
+    kinds = [p.get("kind") for p in ((data.get("bindings") or {}).get("problems") or [])]
+    if kinds != ["expressionSyntax", "missingValue", "misplacedAnnotation"]:
+        fails.append(f"bindings-broken: report.bindings.problems kinds are {kinds}")
+    return fails
+
+
+def check_a37b_bindings_quiet_when_nothing_is_wrong():
+    """A37b: a correct MVVM page reports 0 problems; an MVC page has nothing to check, and
+    says so rather than printing a count that reads as a clean bill."""
+    fails = []
+    code, out, _, _ = render(FIXTURES / "listeners-mvvm.zul", jar=bindings_jar())
+    if not (value(out, "BINDINGS") or "").startswith("0 problems") or bindings_lines(out):
+        fails.append(f"listeners-mvvm: expected 'BINDINGS: 0 problems', got:\n{out}")
+    code, out, _, _ = render(FIXTURES / "listeners-mvc.zul", jar=bindings_jar())
+    if "nothing to check" not in (value(out, "BINDINGS") or ""):
+        fails.append(f"listeners-mvc: expected 'BINDINGS: ... nothing to check', got:\n{out}")
+    return fails
+
+
+def check_a37c_bindings_skipped_on_an_older_launcher():
+    """A37c: a launcher without the endpoint answers the query with the page itself. The block
+    says it was skipped and why, and the render is otherwise unaffected."""
+    old = Path.home() / ".cache/zul-writer/launcher/2.0.0/zk-preview-launcher.jar"
+    if not old.is_file():
+        return [f"no launcher 2.0.0 at {old}; run any preview once with the pinned launcher"]
+    code, out, _, _ = render(FIXTURES / "bindings-broken.zul", jar=str(old))
+    head = value(out, "BINDINGS") or ""
+    if code != 0 or not head.startswith("skipped") or "cannot check bindings" not in head:
+        return [f"launcher 2.0.0: expected exit 0 and 'BINDINGS: skipped — ... cannot check "
+                f"bindings', got {code} / {head!r}"]
+    return []
+
+
+def check_a37d_no_bindings_on_an_error_page():
+    """A37d: an error page already names what is wrong; no BINDINGS: block is added to it."""
+    code, out, _, _ = render(FIXTURES / "render-error.zul", jar=bindings_jar())
+    if "BINDINGS" in blocks(out):
+        return [f"render-error: printed a BINDINGS block on the error page:\n{out}"]
+    return []
+
+
 def check_a31_rows_out_of_view_needs_a_short_cut_no_scrollbar_shows():
     """A31: a fixed-height list that cuts one row off a short list is reported, naming the
     component and how many rows show; a long list that is meant to scroll is not. Same height
@@ -1588,6 +1682,10 @@ CHECKS = [
     ("A34 project zk.xml   ", check_a34_project_zk_xml_is_named_and_its_failure_reported),
     ("A35 ellipsis edge    ", check_a35_an_ellipsis_box_is_measured_at_its_content_edge),
     ("A36 next state       ", check_a36_next_asks_for_the_unreached_state),
+    ("A37 bindings         ", check_a37_bindings_reports_each_problem),
+    ("A37b bindings clean  ", check_a37b_bindings_quiet_when_nothing_is_wrong),
+    ("A37c bindings old jar", check_a37c_bindings_skipped_on_an_older_launcher),
+    ("A37d bindings errpage", check_a37d_no_bindings_on_an_error_page),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

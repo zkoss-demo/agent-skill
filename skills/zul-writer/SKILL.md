@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.3.4"
+  version: "3.4.0"
 ---
 # ZUL Writer
 
@@ -205,6 +205,9 @@ inherited from a parent pom or a BOM) or says it fell back to the default `10`.
 | 8 | ZK 11+: `z-*` utility names missing from the manifest; a `z-vstack-*` with a hideable child | advisory |
 | 9 | authoring rules: icon class on `<label>`, duplicate id in one ID space, literal rows beside a `model` (fail); a binding with no `viewModel`, two patterns, several `<style>`s, native `<table>`/`<select>` (advisory) | fail / advisory |
 
+No layer compiles a binding expression: a stray `\'`, the `=` of `!=`/`>=` read as a named argument, or a
+`@command` on a value attribute passes all nine. The preview's `BINDINGS:` block (Step 5) catches them.
+
 When Layer 6, 7 or 9 reports something, or to judge how far a silent one can be trusted, read
 [references/validation-layers.md](references/validation-layers.md); it also covers *Running without
 uv* (Layers 2–3 need `lxml`, which `uv run` provisions).
@@ -309,6 +312,7 @@ them, so they are facts. Locators use the ZUL id (`label#total`) or a distinguis
 
 | Block | What it says | How to act |
 |---|---|---|
+| `BINDINGS:` | ZK's own check of every binding annotation on the page, templates included, one `!` line per problem with its line; printed on every rendered page (a count, `nothing to check`, or why it was skipped) | each `!` is a defect the image cannot show — fix it first; see *Binding check* in [references/preview-guidelines.md](references/preview-guidelines.md) |
 | `LAYOUT:` | measured defects, one per line `rule \| locator \| measurement`; covers the whole document, also below the fold; never changes the exit code | fix these first — see the paragraph below the table |
 | `STATE:` | each `groupbox`/`nav`/`detail`/`treeitem` with children, `open` or `closed` | compare against the design line by line; a mismatch is fixed with `open` only; if nothing says which state is wanted, leave it and say so |
 | `WARNINGS:` | missing assets, `console error/warning:`, **`ZK client error:`** | a client error means the page did not come up even with `STATUS: ok` — often a pale red `N Errors` panel in the PNG. First paint only, so empty is not proof |

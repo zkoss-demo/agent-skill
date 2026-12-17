@@ -1,6 +1,6 @@
 # 通用 binding 檢查（D6 = A）：可行性評估委託
 
-狀態：D7–D9（B1–B3）已依建議裁示（使用者於 zkidea session，2026-12-17）；zkidea 實作第一層中，端點格式定案後回頭做 skill 端的 `BINDINGS:` 區塊。
+狀態：第一層已由 zkidea 實作（PR #160）；skill 端 `BINDINGS:` 區塊已完成（3.4.0，見 `tasks/preview-bindings-block.md`），等 launcher 正式發佈後釘版。
 
 ## 為什麼要做
 cleanroom 對照（`tasks/zul-writer-ab-runlog.md` §7、§9）裡，交付物的 binding 錯誤 skill 都沒抓到：

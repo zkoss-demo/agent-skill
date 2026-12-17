@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The binding-check fixture: one of each problem the launcher's ?bindings=json reports.
+  Line 13: a stray backslash makes the @command expression unparsable (inside the template,
+  which an isolated first paint never builds with data). Line 16: "+=" makes ZK read the "="
+  as a named argument, so @load has no value. Line 18: @command on a value attribute, which
+  the binder ignores without a word. Keep the line numbers in step with test A37.
+-->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <div viewModel="@id('vm') @init('zwriter.previewfixtures.ListenersViewModel')">
+        <listbox model="@init(vm.items)">
+            <template name="model">
+                <listitem><listcell><button label="Pick" onClick="@command(\'pick\')"/></listcell></listitem>
+            </template>
+        </listbox>
+        <label value="@load(vm.items.size() += ' items')"/>
+        <button label="Save" onClick="@command('save')"/>
+        <textbox value="@command('save')"/>
+    </div>
+</zk>

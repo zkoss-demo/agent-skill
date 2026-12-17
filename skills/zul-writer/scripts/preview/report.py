@@ -40,7 +40,7 @@ def report_skeleton():
     than the work, and `warnings` is always an array."""
     return {"status": None, "exitCode": None, "zul": None, "screenshot": None, "size": None,
             "docroot": None, "zkXml": None, "classpath": None, "zk": None, "launcher": None,
-            "controllers": None, "clicks": None, "layout": None, "state": None, "hidden": None, "disabled": None, "empty": None, "probe": None, "listeners": None, "domDump": None,
+            "controllers": None, "clicks": None, "layout": None, "state": None, "hidden": None, "disabled": None, "empty": None, "probe": None, "listeners": None, "bindings": None, "domDump": None,
             "warnings": [], "error": None}
 
 
@@ -61,7 +61,7 @@ def write_report(obj):
 
 
 def report_for_run(exit_code, args, target: "Target", launcher, warnings, controllers,
-                   layout, state, details, probes, dom, listeners, clicks):
+                   layout, state, details, probes, dom, listeners, clicks, bindings):
     """Exits 0, 1 and 4 — every one of them a render that reached the browser. Built from the
     same objects report_success/report_render_error print from, so text and JSON cannot drift.
     Called from main() and not from those two, because exit 4 is only known after the LAYOUT
@@ -119,6 +119,9 @@ def report_for_run(exit_code, args, target: "Target", launcher, warnings, contro
         # Null without --listeners; {"skipped": why} when it was asked and could not be
         # answered; otherwise every row, uncapped, plus the launcher's own listing verbatim.
         listeners=(listeners or None) if args.listeners else None,
+        # Null when it was not asked (an error page); {"skipped": why} or {"error": message}
+        # when it could not be answered; otherwise {"mvvm": bool, "problems": [...]} verbatim.
+        bindings=bindings or None,
         domDump=dom.get("path"),
         warnings=list(warnings),
     )

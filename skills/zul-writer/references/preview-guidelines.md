@@ -367,6 +367,39 @@ both. Read each line as the user's question and fix the page when the answer is 
 - **An empty list**: does its message say what to do next ("Select a customer to see payments")
   rather than claim nothing exists? A list with no `emptyMessage` shows a blank box.
 
+## Binding check (the `BINDINGS:` block)
+
+After the capture, the script asks the launcher (`?bindings=json`) to read the whole page with ZK's
+own parser and compile every binding annotation the way the binder would. No render happens and no
+Composer or ViewModel runs, so it covers what no first paint reaches: rows of a `<template>` whose
+list is empty, a branch an `if` skips. It runs on every preview that rendered, in either mode.
+
+```
+BINDINGS: 3 problems (checked the whole page, templates included; ...)
+  ! line 114 <decimalbox> onChange=@command: Failed to parse the expression [${\'amountChanged\'}]  [in template]
+  ! line 124 <label> value=@load: @load has no value; an '=' inside the expression is read as a named argument  [in template]
+  ! line 32 <combobox> selectedItem=@command: the binder ignores @command on a non-event attribute
+```
+
+| Problem | What ZK does with it | Fix |
+|---|---|---|
+| expression syntax | throws when the expression is first evaluated, often only when the event fires | correct the expression; a `\'` left by a scripted edit is the usual cause |
+| missing value | an `=` inside the parentheses, as in `!=`, `>=` or `+=` (measured): ZK reads it as a named argument, the annotation gets no value, the page still renders, and the binder fails later with `loadExpr is null` (`==` is different: the page fails to build with `Illegal annotation`) | use the EL word operators (`ne`, `ge`, `le`, `eq`), or compute the value in the ViewModel |
+| misplaced annotation | `@command`/`@global-command` on a value attribute (`selectedItem`, `value`): ignored without a word | move it to an event attribute (`onSelect`, `onChange`) |
+
+What it does not check: that `vm.*` properties and commands exist (`--listeners` reports a command
+with no handler), `<include>`d pages (preview them on their own), and errors that only show with real
+data. Other headers:
+- `0 problems` — every annotation compiled.
+- `no MVVM annotations — nothing to check` — an MVC page; the binder is not involved.
+- `skipped — launcher … cannot check bindings` — the launcher predates the endpoint; nothing was checked.
+- `could not check — ZK could not parse the page: …` — ZK's parser stopped, typically on a class
+  named by a processing instruction (`<?variable-resolver?>`, `<?xel-method?>`) or an unknown
+  component; nothing was checked.
+
+A binding problem never changes the exit code, and the block is absent from a render error page,
+which already names what is wrong.
+
 ## Layout findings (the `LAYOUT:` block)
 
 After the screenshot is written, the renderer runs a DOM audit in the same browser and reports what
@@ -778,6 +811,11 @@ and it is always the last line printed.
                 "undetermined": [], "rows": [{"component": "button#save", "line": 9, "event": "onClick",
                                               "listener": {…}, "count": 1, "treePaths": ["/window[0]/button[0]"], "text": "…"}],
                 "controllers": "skipped", "listing": {…}},                // listing: the launcher's JSON, verbatim
+  "bindings": {"mvvm": true, "problems": [                            // null on an error page; {"skipped": "…"} or
+    {"kind": "expressionSyntax", "file": "/page.zul", "line": 114,    // {"error": "…"} when it could not be checked
+     "tag": "decimalbox", "attribute": "onChange", "annotation": "command",
+     "argument": "value", "expression": "\\'go\\'", "inTemplate": true,  // kinds: expressionSyntax | missingValue |
+     "message": "Failed to parse the expression […]"}]},              //        misplacedAnnotation; verbatim from the launcher
   "domDump": "/abs/page.dom.html",                                    // null unless --dump-dom was passed
   "warnings": ["console error: boom"],                                // the WARNINGS: entries, verbatim
   "error": null                                                       // see the table below

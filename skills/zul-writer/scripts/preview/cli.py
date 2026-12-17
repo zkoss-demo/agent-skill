@@ -21,6 +21,7 @@ from .java import find_java
 from .launcher import Launcher, launcher_at_least, supports_classpath_file, zk_xml_status
 from .launcher_jar import LauncherJar, resolve_launcher
 from .listeners import emit_listeners, fetch_listeners, summarize_listeners
+from .bindings import check_bindings, emit_bindings
 from .mockup import mockup_width, png_size
 from .report import _report_spec, report_for_run, report_for_skip, report_target, screenshot_path, write_report
 
@@ -178,9 +179,9 @@ def resolve_request(zul: Path, args, resolved):
 
 
 def render(target: Target, java: Path, jar: LauncherJar, args, warnings, controllers, layout,
-           state, probes, dom, listeners, clicks):
-    """Steps 5-7: the launcher lives exactly as long as the capture needs it -- and, with
-    --listeners, the listing request after it."""
+           state, probes, dom, listeners, clicks, bindings):
+    """Steps 5-7: the launcher lives exactly as long as the capture needs it -- and the binding
+    check after it, and with --listeners the listing request too."""
     with Launcher(java, jar.path, launcher_classpath(target.resolved), target.docroot,
                   args.run_controllers, args.controller_timeout,
                   supports_classpath_file(jar.version)) as launcher:
@@ -188,6 +189,9 @@ def render(target: Target, java: Path, jar: LauncherJar, args, warnings, control
         status, details = capture(url, target.out_path, args, warnings, controllers, layout,
                                   state, probes, dom, clicks, literal_row_groups(target.zul))
         warnings.extend(launcher.notices)
+        # Only for a page that rendered: an error page already names what is wrong.
+        if details is None and status == 200:
+            bindings.update(check_bindings(launcher.port, target.request_path, jar, args.timeout))
         if args.listeners:
             listeners.update(list_listeners(launcher.port, target, jar, args, status, details))
         return status, details
@@ -279,7 +283,7 @@ def size_value(args, out_path: Path) -> str:
 
 
 def report_success(target: Target, args, launcher: LauncherJar, warnings, controllers_value,
-                   layout, state, probes, dom, listeners, clicks):
+                   layout, state, probes, dom, listeners, clicks, bindings):
     resolved = target.resolved
     zk_jars = [j.name for j in resolved["jars"] if re.match(r"zk-\d", j.name)]
     emit("STATUS", "ok")
@@ -298,6 +302,7 @@ def report_success(target: Target, args, launcher: LauncherJar, warnings, contro
     emit("LAUNCHER", f"{launcher.version} ({launcher.source})")
     emit("CONTROLLERS", controllers_value)
     emit_clicks(clicks)
+    emit_bindings(bindings)    # before LAYOUT: these are ZK's own verdicts, fixed first
     emit_layout(layout)
     emit_state(state)
     emit_hidden(state, target.zul, clicked=bool(args.click))
@@ -345,7 +350,7 @@ def main(argv=None):
     layout_findings = {"total": 0, "findings": []}
     # Mutated in place by capture(), the same idiom as `warnings` and `layout_findings`:
     # both are properties of the render rather than of the process.
-    probes, dom, state, listeners, clicks = [], {}, {}, {}, []
+    probes, dom, state, listeners, clicks, bindings = [], {}, {}, {}, [], {}
 
     zul = locate_zul(args.zul)
     resolved = resolve_classpath(zul, args, warnings)                       # 1
@@ -364,7 +369,8 @@ def main(argv=None):
     launcher = resolve_launcher(args.launcher_jar, args.launcher_version,   # 4
                                warnings)
     status, details = render(target, java, launcher, args, warnings,       # 5-7
-                             controllers, layout_findings, state, probes, dom, listeners, clicks)
+                             controllers, layout_findings, state, probes, dom, listeners, clicks,
+                             bindings)
 
     # Computed once, before either report: it can append a warning of its own.
     controllers_value = controllers_line(args, controllers, launcher, warnings)
@@ -375,9 +381,10 @@ def main(argv=None):
             raise Skipped(f"the render server answered HTTP {status} for {request_path}",
                           "check that the .zul path is correct relative to the docroot")
         code = report_success(target, args, launcher, warnings, controllers_value,
-                             layout_findings, state, probes, dom, listeners, clicks)
+                             layout_findings, state, probes, dom, listeners, clicks, bindings)
     # Last, and after the exit code exists: --fail-on-layout's 4 is decided on
     # report_success's final line, and REPORT: is the only line allowed after WARNINGS.
     write_report(report_for_run(code, args, target, launcher, warnings, controllers,
-                                layout_findings, state, details, probes, dom, listeners, clicks))
+                                layout_findings, state, details, probes, dom, listeners, clicks,
+                                bindings))
     return code
