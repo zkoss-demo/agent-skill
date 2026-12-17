@@ -95,8 +95,9 @@
     return el.tagName.toLowerCase() + cssClass(el) + (t ? ' "' + snip(t, 30) + '"' : '');
   };
 
-  const record = (rule, el, detail, measured) => {
-    const loc = locator(el);
+  // `named` replaces the element locator for a finding that describes a group of elements.
+  const record = (rule, el, detail, measured, named) => {
+    const loc = named || locator(el);
     // Claim the node BEFORE the dedupe return: a second element sharing a locator is
     // still a node this rule matched, so it must not fall through to a later rule.
     // Two identical collapsed <a label="Settings"/> otherwise print one zero-size line
@@ -610,6 +611,162 @@
                '; widest offender ' + px(widestW) + 'px',
              {scrollWidth: de.scrollWidth, viewportWidth: window.innerWidth, widest: widestW});
     }
+  }
+
+  // --- rule 6: low-contrast ----------------------------------------------
+  // WCAG 2.x contrast of each visible text run against what is painted behind it. A design
+  // judge flagged faint grey values, white-on-amber badges and light hints on half of the
+  // evaluation pages, and none of them is visible to the writer reading its own PNG as a
+  // defect; a ratio is.
+  //
+  // Everything this cannot measure is skipped, never guessed: a background-image or gradient
+  // between the text and an opaque colour, and any colour that is not plain rgb()/rgba().
+  const NORMAL_MIN_RATIO = 4.5, LARGE_MIN_RATIO = 3;
+  const LARGE_PX = 24, LARGE_BOLD_PX = 18.66, BOLD_WEIGHT = 700;
+  const MAX_CONTRAST_LINES = 8, CONTRAST_EXAMPLES = 3;
+  const CANVAS = {r: 255, g: 255, b: 255};
+  const NOT_TEXT_TAGS = {SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1, OPTION: 1, OPTGROUP: 1};
+  const NON_TEXT_INPUTS = {hidden: 1, checkbox: 1, radio: 1, button: 1, submit: 1, reset: 1,
+                           image: 1, file: 1, range: 1, color: 1};
+
+  const parseColor = (text) => {
+    const m = String(text).match(/^rgba?\(([^)]*)\)$/);
+    if (!m) return null;
+    const parts = m[1].split(/[\s,\/]+/).filter(Boolean);
+    if (parts.length < 3) return null;
+    const channels = parts.slice(0, 3).map(Number);
+    let a = 1;
+    if (parts.length > 3) {
+      a = parts[3].slice(-1) === '%' ? parseFloat(parts[3]) / 100 : parseFloat(parts[3]);
+    }
+    return (channels.concat([a]).some(isNaN)) ? null : {r: channels[0], g: channels[1], b: channels[2], a: a};
+  };
+  const blend = (top, alpha, under) => ({
+    r: top.r * alpha + under.r * (1 - alpha),
+    g: top.g * alpha + under.g * (1 - alpha),
+    b: top.b * alpha + under.b * (1 - alpha)});
+  const luminance = (c) => {
+    const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+  };
+  const contrastRatio = (a, b) => {
+    const la = luminance(a), lb = luminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  };
+  const hex = (c) => '#' + [c.r, c.g, c.b].map((v) =>
+    ('0' + Math.round(v).toString(16)).slice(-2)).join('');
+
+  // An element's opacity fades everything inside it, so a layer's visibility is the product of
+  // the opacities from that layer up to the root.
+  const opacityCache = new WeakMap();
+  const opacityUp = (el) => {
+    if (!el || el.nodeType !== 1) return 1;
+    if (opacityCache.has(el)) return opacityCache.get(el);
+    const cs = style(el);
+    const own = cs ? parseFloat(cs.opacity) : 1;
+    const v = (isNaN(own) ? 1 : own) * opacityUp(el.parentElement);
+    opacityCache.set(el, v);
+    return v;
+  };
+  // The opaque colour showing behind text in `el`, el's own background included; null when a
+  // background image sits in the way. Walks up compositing alphas until a layer is opaque.
+  const backdropCache = new WeakMap();
+  const backdropOf = (el) => {
+    if (!el || el.nodeType !== 1) return CANVAS;
+    if (backdropCache.has(el)) return backdropCache.get(el);
+    const cs = style(el);
+    let result = null;
+    if (cs && cs.backgroundImage === 'none') {
+      const layer = parseColor(cs.backgroundColor);
+      if (layer) {
+        const alpha = layer.a * opacityUp(el);
+        if (alpha >= 1) result = layer;
+        else if (alpha <= 0) result = backdropOf(el.parentElement);
+        else {
+          const under = backdropOf(el.parentElement);
+          result = under && blend(layer, alpha, under);
+        }
+      }
+    }
+    backdropCache.set(el, result);
+    return result;
+  };
+
+  // WCAG exempts inactive components. ZK marks its own disabled widgets with a
+  // z-<widget>-disabled class, which is why that is read alongside the native states.
+  const ZK_DISABLED_CLASS = /(^|\s)z-[\w-]*-disabled(\s|$)/;
+  const isInactive = (el) => {
+    if (el.closest(':disabled, [aria-disabled="true"]')) return true;
+    const label = el.closest('label');
+    if (label && label.control && label.control.disabled) return true;
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      if (typeof n.className === 'string' && ZK_DISABLED_CLASS.test(n.className)) return true;
+    }
+    return false;
+  };
+  // Text as drawn: an element's own text nodes, or the value of a text field. A native
+  // ::placeholder is not a text node and an empty field has no value, so neither is measured.
+  const textBox = (el) => {
+    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+      if (NON_TEXT_INPUTS[el.type] || !el.value) return null;
+      return el.getBoundingClientRect();
+    }
+    const nodes = ownTextNodes(el);
+    if (!nodes.length) return null;
+    const range = document.createRange();
+    range.setStartBefore(nodes[0]);
+    range.setEndAfter(nodes[nodes.length - 1]);
+    return range.getBoundingClientRect();
+  };
+  const inViewport = (r) => r.width > 0.5 && r.height > 0.5 && r.right > 0 && r.bottom > 0 &&
+                            r.left < window.innerWidth && r.top < window.innerHeight;
+  const isLargeText = (cs) => {
+    const size = parseFloat(cs.fontSize);
+    const weight = cs.fontWeight === 'bold' ? BOLD_WEIGHT : parseInt(cs.fontWeight, 10);
+    return size >= LARGE_PX || (size >= LARGE_BOLD_PX && weight >= BOLD_WEIGHT);
+  };
+
+  const pairs = new Map();
+  for (let i = 0; i < all.length; i++) {
+    const el = all[i];
+    if (NOT_TEXT_TAGS[el.tagName] || hiddenSomewhere(el)) continue;
+    const box = textBox(el);
+    if (!box || !inViewport(box) || isInactive(el)) continue;
+    const cs = style(el);
+    const ink = cs && parseColor(cs.color);
+    const back = backdropOf(el);
+    if (!ink || !back) continue;
+    const alpha = ink.a * opacityUp(el);
+    if (alpha <= 0) continue;
+    const text = blend(ink, alpha, back);
+    const ratio = contrastRatio(text, back);
+    if (ratio >= (isLargeText(cs) ? LARGE_MIN_RATIO : NORMAL_MIN_RATIO)) continue;
+    const key = hex(text) + ' on ' + hex(back);
+    if (!pairs.has(key)) pairs.set(key, {ratio: ratio, elements: []});
+    pairs.get(key).elements.push(el);
+  }
+  const worstFirst = Array.from(pairs.entries()).sort((a, b) =>
+    a[1].ratio - b[1].ratio || b[1].elements.length - a[1].elements.length);
+  worstFirst.slice(0, MAX_CONTRAST_LINES).forEach((entry) => {
+    const colors = entry[0], group = entry[1];
+    const locators = [];
+    group.elements.forEach((el) => {
+      const loc = locator(el);
+      if (locators.indexOf(loc) < 0) locators.push(loc);
+    });
+    const shownRatio = (Math.floor(group.ratio * 10) / 10).toFixed(1);
+    const n = group.elements.length;
+    record('low-contrast', group.elements[0],
+           shownRatio + ':1 — ' + n + (n === 1 ? ' element' : ' elements') +
+             ', e.g. ' + locators.slice(0, CONTRAST_EXAMPLES).join(', '),
+           {ratio: group.ratio, colors: colors, elements: n}, colors);
+  });
+  const omitted = worstFirst.slice(MAX_CONTRAST_LINES);
+  if (omitted.length) {
+    const omittedElements = omitted.reduce((sum, entry) => sum + entry[1].elements.length, 0);
+    record('low-contrast', document.body,
+           omitted.length + ' more colour pairs below the ones listed (' + omittedElements +
+             ' elements)', {pairs: omitted.length, elements: omittedElements}, 'page');
   }
 
   return {total: total, findings: findings,

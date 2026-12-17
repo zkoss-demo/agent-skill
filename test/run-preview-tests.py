@@ -1493,6 +1493,26 @@ def check_a39_text_below_a_scrolling_body_is_not_clipped():
     return fails
 
 
+def check_a41_low_contrast_is_measured_per_colour_pair():
+    """A41: text under the WCAG 2.x ratio is a LAYOUT finding, one line per colour pair.
+
+    A design judge flagged faint values and white-on-amber badges on half the evaluation pages
+    and the writer, reading its own PNG, never saw them. The fixture holds one passing pair
+    and four controls: a white-on-amber badge and a faint readonly textbox (both reported,
+    readonly is not exempt), a disabled button with the failing pair (WCAG exempts inactive
+    components) and 24px text at 3.45:1 (large text needs only 3:1).
+    """
+    code, out, _, _ = render_own("layout-low-contrast.zul")
+    expected = [
+        'low-contrast | #ffffff on #f4c542 | 1.6:1 \u2014 1 element, e.g. label#warnBadge',
+        'low-contrast | #b0b0b0 on #ffffff | 2.1:1 \u2014 1 element, e.g. textbox#faintValue',
+    ]
+    got = [re.sub(r"\s+\|", " |", e) for e in layout_entries(out)]
+    if code != 0 or got != expected:
+        return [f"layout-low-contrast: expected exit 0 and exactly {expected}, got {code}:\n{got}\n{out}"]
+    return []
+
+
 def check_a40_hidden_lines_carry_selectors_the_flags_accept():
     """A40: every HIDDEN: line ends in a selector --probe finds, and a tab's panel names the
     click that opens it.
@@ -1837,6 +1857,7 @@ CHECKS = [
     ("A38 binding forms    ", check_a38_taught_binding_forms_parse_and_compute),
     ("A39 scrolled text    ", check_a39_text_below_a_scrolling_body_is_not_clipped),
     ("A40 hidden selectors ", check_a40_hidden_lines_carry_selectors_the_flags_accept),
+    ("A41 low contrast     ", check_a41_low_contrast_is_measured_per_colour_pair),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

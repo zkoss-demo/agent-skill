@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- low-contrast: one passing pair and four controls. `okText` is dark on white (passes).
+     `warnBadge` is white on light amber (fails, 1.7:1). `faintValue` is a readonly textbox with
+     faint grey text (fails; readonly is NOT exempt). `offButton` is disabled with the same
+     failing pair (WCAG exempts inactive components, so it must not be reported). `bigText` is
+     24px at ~3.5:1 (large text needs only 3:1, so it passes). -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout spacing="8px" style="background:#ffffff">
+        <label id="okText" value="Readable text" style="color:#222222; background:#ffffff"/>
+        <label id="warnBadge" value="Warning" style="color:#ffffff; background:#f4c542; padding:2px 6px"/>
+        <textbox id="faintValue" value="Read-only value" readonly="true"
+                 style="color:#b0b0b0; background:#ffffff"/>
+        <button id="offButton" label="Disabled action" disabled="true"
+                style="color:#ffffff; background:#f4c542"/>
+        <label id="bigText" value="Large heading"
+               style="font-size:24px; color:#8a8a8a; background:#ffffff"/>
+    </vlayout>
+</zk>
