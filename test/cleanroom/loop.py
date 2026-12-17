@@ -417,6 +417,8 @@ def write_session(args, case_dir, run):
     run_env = dict(os.environ)
     if args.jar:
         run_env["ZUL_WRITER_LAUNCHER_JAR"] = os.path.abspath(args.jar)
+        if args.jar_version:
+            run_env["ZUL_WRITER_LAUNCHER_VERSION"] = args.jar_version
     sh([os.path.join(CLEANROOM, "run-ab.sh"), sandbox, str(args.cap_minutes)], env=run_env)
     metrics = sh(["python3", os.path.join(CLEANROOM, "ab-metrics.py"), sandbox + ".out/transcript.jsonl"])
     return sandbox, {"ref": args.skill_ref, "commit": commit, "version": args.skill_version}, json.loads(metrics.stdout)
@@ -543,6 +545,7 @@ def add_run_options(parser):
     parser.add_argument("--skill-ref", required=True, help="git ref of the skill under test")
     parser.add_argument("--skill-version", required=True, help="version expected at that ref")
     parser.add_argument("--jar", help="launcher jar not yet pinned by the skill")
+    parser.add_argument("--jar-version", help="the version of --jar, passed as ZUL_WRITER_LAUNCHER_VERSION")
     parser.add_argument("--run", help="run name (single run only; default <case>-<timestamp>)")
     parser.add_argument("--cap-minutes", type=int, default=30, help="writer time cap")
 

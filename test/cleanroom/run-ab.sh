@@ -46,6 +46,9 @@ LAUNCHER_ENV=()
 if [ -n "${ZUL_WRITER_LAUNCHER_JAR:-}" ]; then
   [ -f "$ZUL_WRITER_LAUNCHER_JAR" ] || { echo "no such jar: $ZUL_WRITER_LAUNCHER_JAR" >&2; exit 1; }
   LAUNCHER_ENV=(ZUL_WRITER_LAUNCHER_JAR="$ZUL_WRITER_LAUNCHER_JAR")
+  # Its version, when known: an unidentified build has --listeners and the zk.xml status switched off,
+  # which a user on the pinned release would have.
+  [ -n "${ZUL_WRITER_LAUNCHER_VERSION:-}" ] && LAUNCHER_ENV+=(ZUL_WRITER_LAUNCHER_VERSION="$ZUL_WRITER_LAUNCHER_VERSION")
   shasum -a 256 "$ZUL_WRITER_LAUNCHER_JAR" > "$OUT/launcher-jar"
 fi
 set +e
