@@ -308,6 +308,9 @@ shell, see *Choosing the viewport* in [references/preview-guidelines.md](referen
 (~500 KB) into `~/.cache/zul-writer/`. Then **read the PNG** with your image tool; if the user gave a
 mockup, re-read it and compare the two side by side.
 
+**Read the whole report; never pipe it through `tail`, `grep` or `head`.** An empty `grep` is also what
+a failed render prints, so it cannot mean "no findings", and `tail` drops `STATUS:` and `CONTROLLERS:`.
+
 ### When there is no preview
 
 Exit **2** with a `PREVIEW_SKIPPED:` line **is not a defect in the ZUL**. Report it in one line and
