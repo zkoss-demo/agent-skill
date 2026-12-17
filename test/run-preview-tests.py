@@ -1407,6 +1407,36 @@ def check_a33_browser_is_killed_not_closed():
 
 
 ZKXML_FIXTURES = REPO_ROOT / "test" / "preview-zkxml"
+# Fixtures that need no Java and no project: a docroot of their own, named with --webapp.
+OWN_FIXTURES = REPO_ROOT / "test" / "preview-fixtures"
+
+
+def render_own(name, *extra):
+    """A render of one fixture under test/preview-fixtures, with that folder as its docroot."""
+    return render(OWN_FIXTURES / name, "--webapp", str(OWN_FIXTURES), *extra)
+
+
+def check_a39_text_below_a_scrolling_body_is_not_clipped():
+    """A39: text that lies past the edge of a scrolling ancestor is waiting to be scrolled to.
+
+    A body with 12 rows and room for 3, itself inside a hard-clipping box, used to report every
+    row below the visible area as clipped-text (79 findings on one real page, some with a
+    negative box size) -- one working scroll reported as dozens of defects, which writers then
+    learned to discount. The control is a label inside the same scroller, fully on view and cut
+    by a 40px box of its own: that is real clipping and must still be reported.
+    """
+    code, out, _, _ = render_own("layout-scroll-containers.zul")
+    fails = []
+    if code != 0:
+        fails.append(f"layout-scroll-containers: expected exit 0, got {code}\n{out}")
+    clipped = [e for e in layout_entries(out) if e.startswith("clipped-text")]
+    if not any("label#cutLabel" in e for e in clipped):
+        fails.append(f"layout-scroll-containers: the label cut by its own box was not reported:\n{out}")
+    rows = [e for e in clipped if "Row " in e]
+    if rows:
+        fails.append(f"layout-scroll-containers: rows waiting in a scroller were reported as "
+                     f"clipped:\n{rows}")
+    return fails
 
 
 def check_a34_project_zk_xml_is_named_and_its_failure_reported():
@@ -1719,6 +1749,7 @@ CHECKS = [
     ("A37c bindings old jar", check_a37c_bindings_skipped_on_an_older_launcher),
     ("A37d bindings errpage", check_a37d_no_bindings_on_an_error_page),
     ("A38 binding forms    ", check_a38_taught_binding_forms_parse_and_compute),
+    ("A39 scrolled text    ", check_a39_text_below_a_scrolling_body_is_not_clipped),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

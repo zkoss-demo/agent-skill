@@ -167,6 +167,28 @@
     return nearest ? {left: left, right: right, top: top, bottom: bottom,
                       nearest: nearest, count: count} : null;
   };
+  // Text lying past the edge of a SCROLLING ancestor on the side where it is cut is not lost,
+  // it is waiting to be scrolled to. Measured on a list in a scrolling body inside a hard-
+  // clipping region: every row below the body's visible area measured as clipped by the
+  // region (some with a negative box size), 79 findings for one working scroll. Rows cut off a
+  // short list with no scrollbar are rows-out-of-view's business. Text a scroller shows in full
+  // but a box of its own cuts still reaches the clip test, because that box is no scroller.
+  const SCROLLS = {auto: 1, scroll: 1};
+  const scrolledOut = (el, t, side) => {
+    const vertical = (side === 'top' || side === 'bottom');
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const cs = style(n);
+      if (!cs || !SCROLLS[vertical ? cs.overflowY : cs.overflowX]) continue;
+      const scrollable = vertical ? n.scrollHeight > n.clientHeight + 1
+                                  : n.scrollWidth > n.clientWidth + 1;
+      if (!scrollable) continue;
+      const box = paddingBox(n, cs);
+      const past = {left: box.left - t.left, right: t.right - box.right,
+                    top: box.top - t.top, bottom: t.bottom - box.bottom};
+      if (past[side] > 1) return true;
+    }
+    return false;
+  };
   const hasBoxInside = (el) => {
     const kids = el.querySelectorAll('*');
     for (let i = 0; i < kids.length; i++) {
@@ -371,6 +393,7 @@
     let side = '', cut = 0;
     for (const edge in past) if (past[edge] > cut) { side = edge; cut = past[edge]; }
     if (cut <= 1) continue;
+    if (scrolledOut(el, t, side)) continue;
     const vertical = (side === 'top' || side === 'bottom');
     const need = vertical ? t.height : t.width;
     const boxSize = vertical ? boxH : boxW;

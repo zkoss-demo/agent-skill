@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- clipped-text must not report text that only sits below the visible area of a scrolling
+     body. `scroller` shows 3 of its 12 rows and is itself cut at 80px by a hard-clipping
+     parent, so the rows past it lie outside every box on the way up: reachable by scrolling,
+     not clipped. `cutLabel` is the control: it is visible in the scroller but cut by its own
+     40px box, which is real clipping and must still be reported. -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <div id="outer" width="300px" height="80px" style="overflow:hidden">
+        <div id="scroller" width="300px" height="60px" style="overflow:auto">
+            <div id="cutBox" width="40px" style="overflow:hidden; white-space:nowrap">
+                <label id="cutLabel" value="A label much wider than its box"/>
+            </div>
+            <vlayout>
+                <label value="Row 01"/><label value="Row 02"/><label value="Row 03"/>
+                <label value="Row 04"/><label value="Row 05"/><label value="Row 06"/>
+                <label value="Row 07"/><label value="Row 08"/><label value="Row 09"/>
+                <label value="Row 10"/><label value="Row 11"/><label value="Row 12"/>
+            </vlayout>
+        </div>
+    </div>
+</zk>
