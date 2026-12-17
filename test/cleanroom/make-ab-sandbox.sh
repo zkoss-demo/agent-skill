@@ -26,8 +26,8 @@ RUN_NAME="${3:?run name required}"
 # 2026-12-17: writers called withjdk.sh and answered in Chinese). run-ab.sh refuses such a sandbox.
 ROOT="${CLEANROOM_ROOT:-/Users/Shared/zul-writer-cleanroom}/ab/$RUN_NAME"
 # The skill release under test.
-SKILL_REF="${SKILL_REF:-v3.3.2}"
-SKILL_VERSION="${SKILL_VERSION:-3.3.2}"
+SKILL_REF="${SKILL_REF:-v3.3.3}"
+SKILL_VERSION="${SKILL_VERSION:-3.3.3}"
 
 [ -f "$SCENARIO" ] || { echo "no such scenario: $SCENARIO" >&2; exit 1; }
 case "$ARM" in A|B) ;; *) echo "arm must be A or B" >&2; exit 1 ;; esac
