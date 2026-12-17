@@ -137,7 +137,17 @@ Nothing here has an owner. Grouped by where the work would land.
       flag off, so ~15 validator runs counted as ordinary usage. One sentence settles it either way.
 - [ ] **`--watch` mode** (re-render on change, JVM and browser kept warm) is the one item from the
       preview specification never built. Lowest priority; it mainly helps people developing the skill
-      itself, where the render is the slow part of every iteration.
+      itself, where the render is the slow part of every iteration. Even less pressing since
+      2026-12-17: a render fell from ~14 s to 2.3–3.6 s once the browser is killed instead of
+      closed (Chrome 159's `browser.close()` alone took 10.3 s).
+- [ ] **Opening every client-side state in one render (`STATES:`) — deferred until a defect needs it.**
+      The idea: open each dropdown, tab and popup the page has, one image each, because writers
+      never pass `--click` (0 times in 10 clean-room runs, though every one of the 8 slim A/B pages
+      has a combobox). Not built, because nothing yet shows it would catch anything: opening the
+      vendor and customer dropdowns of two finished A/B pages showed correct items and layout, and
+      every functional failure those runs had (recalculated amounts, rows sharing one model) needs
+      a server round-trip the launcher does not make. Build it when a real defect is found hiding in
+      a state the first paint does not show.
 - [ ] **The `zk.xml` error-page risk was never confirmed.** The showcase forwards every `Throwable` to
       `/error.zul`, which does not exist, so Step 5's error path may be reading a 404 instead of ZK's
       real error page. One cheap experiment settles it.
