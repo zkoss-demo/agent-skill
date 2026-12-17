@@ -282,7 +282,8 @@ Build first (`mvn compile` / `gradle classes`); the script warns about missing o
 Details, including `--controller-timeout`: *Running controllers* in
 [references/preview-guidelines.md](references/preview-guidelines.md).
 
-**Viewport** — default 1280x900 (`SIZE:`). Against a mockup, a page meant to scroll or a `vflex`
+**Viewport** — default 1280x900; set it with `--width W --height H` (there is no `--size`), and
+`SIZE:` reports the one used. Against a mockup, a page meant to scroll or a `vflex`
 shell, see *Choosing the viewport* in [references/preview-guidelines.md](references/preview-guidelines.md).
 
 **Requires Java 17+ and Chrome or Edge.** The first run downloads and verifies the render helper
