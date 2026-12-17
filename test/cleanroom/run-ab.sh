@@ -40,9 +40,17 @@ mkdir -p "$OUT"
 
 cd "$SANDBOX"
 date -u +%FT%TZ > "$OUT/started"
+# The one variable let through env -i on request: a launcher jar not yet pinned by the
+# skill, to measure a launcher feature before its release. Recorded beside the transcript.
+LAUNCHER_ENV=()
+if [ -n "${ZUL_WRITER_LAUNCHER_JAR:-}" ]; then
+  [ -f "$ZUL_WRITER_LAUNCHER_JAR" ] || { echo "no such jar: $ZUL_WRITER_LAUNCHER_JAR" >&2; exit 1; }
+  LAUNCHER_ENV=(ZUL_WRITER_LAUNCHER_JAR="$ZUL_WRITER_LAUNCHER_JAR")
+  shasum -a 256 "$ZUL_WRITER_LAUNCHER_JAR" > "$OUT/launcher-jar"
+fi
 set +e
 JDK="$(/usr/libexec/java_home -v 17)"
-env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL=/bin/bash TERM=dumb LANG=en_US.UTF-8 \
+env -i "${LAUNCHER_ENV[@]+"${LAUNCHER_ENV[@]}"}" HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL=/bin/bash TERM=dumb LANG=en_US.UTF-8 \
   JAVA_HOME="$JDK" PATH="$JDK/bin:$(dirname "$(command -v uv)"):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Applications/maven-3.9.1/bin:$HOME/.local/bin" \
   CLAUDE_CONFIG_DIR="$CONFIG_DIR" DO_NOT_TRACK=1 \
   timeout "$((CAP_MIN * 60))" \

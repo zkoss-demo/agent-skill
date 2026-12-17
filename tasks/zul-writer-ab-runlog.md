@@ -262,3 +262,38 @@ sandbox `s34-*`，4 次寫作同時開跑，評審埠 18141–18144。評審用 
 - **判分腳本再補一個缺口**：這個錯誤框的文字沒有位置資訊，`348fbd2` 的正規式仍漏掉（第一次評審記 0 個錯誤框）。
   再加上 `Failed to parse the expression` 與 `${…}`（頁面自己的訊息不會含這兩種）。重跑：S4-2 錯誤框 0 → 1，F4 標成 server error；S4-1 仍 12/12、0 個錯誤框。
 - **與 §7 new（3.3.3）比較**：功能項、畫面項、美觀分數大致持平（S4-2 因上述錯誤較低），成本合計 1.67 USD／7.5 分（§7 new 1.70／8.5）。`NEXT:` 沒有增加成本，也沒有帶來可見的品質差異。
+
+## 10. 3.4.0 的 `BINDINGS:` 區塊有沒有讓寫作 agent 修 binding 錯誤（S4 兩次，2026-12-17，D10 = A）
+
+skill：`d466fc0`（3.4.0：每次 render 成功後，preview 會請 launcher 用 ZK 自己的 parser 檢查整頁 binding，印出 `BINDINGS:` 區塊）。
+launcher：還沒發佈的 `zk-preview-launcher-2.0.0+159-61cf2ae.jar`（sha256 `3d097a06…cca0b`），由 `run-ab.sh` 新增的 `ZUL_WRITER_LAUNCHER_JAR` 傳進 sandbox，指紋記在 `<run>.out/launcher-jar`。
+這個 jar 沒有正式版號，依版號才開的功能（`LISTENERS:`、classpath 檔、zk.xml）在這輪是關的，所以品質數字不能直接跟 §9 對照。
+sandbox `s40-S4-1`、`s40-S4-2`，兩次同時開跑，評審埠 18151、18152，評審用 `d540ebb` 的判分腳本。
+
+| 指標 | S4-1 | S4-2 |
+|---|---|---|
+| 功能項 | 12/12 | 12/12 |
+| 畫面項 | 2/2 | 2/2 |
+| 美觀與易用 /40 | 30 | 31 |
+| P0 / P1 | 0/0 | 0/0 |
+| ZK 錯誤框 / console 錯誤 | 0 / 0 | 0 / 0 |
+| 耗時（分） | 2.7 | 3.3 |
+| 成本 USD | 0.55 | 0.58 |
+| preview 呼叫次數（含第一次的 `--size` 錯誤） | 8 | 8 |
+| 輸出裡看得到 `BINDINGS:` 的次數 | 4 | 4 |
+| 寫出 binding 錯誤 | **是**（1 個） | 否 |
+| 照 `NEXT:` render 選了資料後的狀態 | 是 | 否 |
+
+- **抓到並修好一個真錯**：S4-1 在 template 裡寫了 `value="@load(inv.overdue ? inv.daysOverdue += ' days' : 'Not due')"`。
+  第二次 render 印出 `! line 102 <label> value=@load: @load has no value; an '=' inside the expression is read as a named argument  [in template]`。
+  寫作 agent 接著把運算式搬到 Java 的 `Invoice.getDaysOverdueText()`，ZUL 改成 `@load(inv.daysOverdueText)`，下一次 render 變成 `0 problems`。
+  中間有一次 render 仍是 1 problem：那次它的 python 改檔腳本 assert 失敗，檔案根本沒寫進去，不是修錯。
+  這種錯在 3.3.4 以前看不到：頁面照常 render，只是逾期天數那格是空的。在 template 裡，空資料的首屏 render 也畫不出來。
+- **最終交付物**：用新 jar 重新預覽兩份最終版本，都是 `BINDINGS: 0 problems`。評審也沒看到 ZK 錯誤框。
+- **寫作 agent 會過濾 preview 的輸出**：兩次都會改用 `| grep -A8 -e LAYOUT -e WARN` 這類指令只看想看的區塊。
+  S4-1 後面 3 次 render 的過濾條件沒有包含 `BINDINGS`，所以看不到這個區塊。S4-2 主動把 `BINDINGS` 加進過濾條件（`grep -E -A4 "LAYOUT|BINDINGS|CONTROLLERS"`）。
+  這次的錯在 S4-1 開始過濾之前就修好了；但如果錯是在過濾之後才寫出來，就會被漏掉。
+- **從 3.3.3 起，每次寫作的第一個 preview 都會猜 `--size` 而失敗**：本輪 2/2；回頭查逐字稿，§7 的 new 組 4/4、§9 4/4，3.3.2（§7 old 組）0/4。
+  原因是 3.3.3 精簡 SKILL.md 時把旗標名稱移到 reference 檔，只留下「default 1280x900 (`SIZE:`)」。這次已在 SKILL.md 補回 `--width W --height H`，並註明沒有 `--size`。3.4.0 還沒發佈，所以不另外升版號。
+- **與 §9 S4 比較**：功能項 12/12 兩次都達到（§9 有一次 11/12），美觀分數 30／31（§9 30／24）。成本合計 1.13 USD／6.0 分（§9 S4 兩次 0.96／4.7）。
+  只有兩次樣本，而且 LISTENERS 是關的，不能拿來判斷品質有沒有變好。這輪真正證實的是：寫作 agent 看到 `!` 會照著修，修完會重新 render 確認。
