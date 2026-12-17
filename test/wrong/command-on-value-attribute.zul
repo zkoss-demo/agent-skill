@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- @command on a value attribute never runs: the binder only wires commands to events.
+     Seen in the A/B pilot (S1 arm A): picking a vendor never filled the currency. -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <window viewModel="@id('vm') @init('org.example.OrderVM')">
+        <combobox model="@load(vm.vendors)" selectedItem="@bind(vm.vendor) @command('vendorChanged')"/>
+        <decimalbox value="@bind(vm.quantity)" onChange="@command('amountChanged')"/>
+    </window>
+</zk>

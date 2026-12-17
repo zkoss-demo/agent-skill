@@ -13,6 +13,12 @@ from .utility import DYNAMIC_CLASS_VALUE
 # a legitimate inline style and not worth reporting.
 DYNAMIC_STYLE_VALUE = re.compile(r'\$\{|@\s*(?:load|bind|init)\s*\(')
 
+# `@\s*command` cannot match @global-command, whose own placement is not judged here.
+COMMAND_BINDING = re.compile(r'@\s*command\s*\(')
+# The event that fires when the user changes each value attribute, for the fix hint.
+VALUE_EVENTS = {"selectedItem": "onSelect", "selectedIndex": "onSelect", "selectedItems": "onSelect",
+                "value": "onChange", "checked": "onCheck", "open": "onOpen"}
+
 
 def find_inline_styles(file_path: Path) -> list[str]:
     """
@@ -290,6 +296,15 @@ def _check_native_replacement(findings: _Findings, elem, tag: str) -> None:
             f'component brings selection, sorting, paging and theming.')
 
 
+def _check_command_on_value_attribute(findings: _Findings, elem, tag: str, attrs: dict) -> None:
+    for name, value in attrs.items():
+        if not name.startswith("on") and COMMAND_BINDING.search(value or ""):
+            findings.errors.append(
+                f'{_where(elem)}<{tag} {name}="{value.strip()}">: @command only runs from an event '
+                f'attribute; on {name} it never runs and nothing reports it. Move it to the event: '
+                f'{name}="@bind(...)" {VALUE_EVENTS.get(name, "on<Event>")}="@command(...)".')
+
+
 def _collect_unbound_bindings(findings: _Findings, elem, tag: str, attrs: dict,
                               scope: _Scope) -> None:
     # Inside a <template> the scope is wherever the template is applied, which the file
@@ -338,6 +353,7 @@ def _walk(elem, findings: _Findings, scope: _Scope) -> None:
         _check_template_var_outside_mvvm(findings, elem, tag, attrs, scope)
         _check_charts_width(findings, elem, tag, attrs)
         _check_mvc_tree_template_each(findings, elem, tag, scope)
+    _check_command_on_value_attribute(findings, elem, tag, attrs)
     _collect_unbound_bindings(findings, elem, tag, attrs, scope)
     _check_duplicate_id(findings, elem, attrs, scope)
 
@@ -363,6 +379,8 @@ def check_authoring_rules(file_path: Path) -> tuple[list[str], list[str]]:
         and is invisible here; preview-zul.py's literal-rows-discarded covers that (D18)
       - <include src="..."> naming a page file that does not exist: the include shows an
         error instead of the page (debug eval C7)
+      - @command(...) in an attribute that is not an event (selectedItem="@bind(x)
+        @command('y')"): the command never runs and nothing reports it (A/B pilot 2, S1 A)
     Advisories are conventions or cases a parent page can legitimately change:
       - a binding with no viewModel above it (evaluates to nothing, silently -- unless
         the file is <include>d into a page that has one)
