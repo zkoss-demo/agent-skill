@@ -1,6 +1,8 @@
 """Step 6: drive the browser at the page, wait for ZK to settle, measure and screenshot."""
 
 import contextlib
+import os
+import signal
 import sys
 import time
 from pathlib import Path
@@ -419,6 +421,26 @@ def capture(url, out_path: Path, args, warnings, controllers, layout, state, pro
                            "console message(s) (re-run with --debug to see every level)")
             return status, details
         finally:
+            _close_browser(browser)
+
+
+# --- Shutting the browser down ---------------------------------------------
+# Measured 2026-12-17 on macOS with Chrome 159 and Playwright 1.66: browser.close() takes
+# 10.3 s every time, on any page (a single label too), whatever is closed first and with every
+# launch flag tried; msedge takes 5.1 s. The page work before it takes 2.5-3.4 s, so the close was
+# three quarters of every render. By then everything the run reports is already on disk or in
+# memory, so the browser is killed instead: its pid comes from Chrome's own
+# SystemInfo.getProcessInfo, Playwright still removes its temporary profile when the process
+# exits, and no helper process outlives it. Anything unexpected falls back to the slow close.
+def _close_browser(browser):
+    try:
+        info = browser.new_browser_cdp_session().send("SystemInfo.getProcessInfo")
+        pid = next(p["id"] for p in info["processInfo"] if p["type"] == "browser")
+        os.kill(pid, signal.SIGKILL if hasattr(signal, "SIGKILL") else signal.SIGTERM)
+        debug("browser", f"killed pid {pid}")
+    except Exception as e:  # not Chromium, already gone, or no permission: close it the slow way
+        debug("browser kill skipped", f"{type(e).__name__}: {e}")
+        with contextlib.suppress(Exception):
             browser.close()
 
 

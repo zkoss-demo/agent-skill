@@ -1206,6 +1206,30 @@ def check_a32_disabled_and_empty_are_listed_after_hidden():
     return fails
 
 
+def check_a33_browser_is_killed_not_closed():
+    """A33: the browser is shut down by killing its process, not by browser.close().
+
+    Measured 2026-12-17 (macOS, Chrome 159, Playwright 1.66): browser.close() took 10.3s on every
+    page, three quarters of a render. The kill path falls back to close() silently on any error,
+    so a render can be correct and slow again; the debug line is the only thing that tells them
+    apart. Also asserted: the kill leaves no browser behind on Playwright's temporary profile.
+    """
+    fails = []
+    code, _, err, blob = render(GOLDEN, "--debug")
+    if code != 0 or not blob:
+        fails.append(f"golden page: expected exit 0 and a PNG, got {code}")
+    if "browser: killed pid" not in err:
+        skipped = [l for l in err.splitlines() if "browser kill skipped" in l]
+        fails.append("the browser was closed the slow way, not killed: "
+                     + (skipped[0] if skipped else "no kill line in --debug output"))
+    if os.name != "nt":
+        ps = subprocess.run(["ps", "-axo", "command"], capture_output=True, text=True).stdout
+        left = [l for l in ps.splitlines() if "playwright_chromiumdev_profile" in l]
+        if left:
+            fails.append(f"{len(left)} browser process(es) outlived the render: {left[0][:120]}")
+    return fails
+
+
 def check_a30_click_runs_client_side_and_names_server_events():
     """A30: --click opens what the first paint hides, client-side, and says so per selector:
     `ok` for a tab and a dropdown, `server event` for a button whose handler the preview never
@@ -1469,6 +1493,7 @@ CHECKS = [
     ("A30 --click          ", check_a30_click_runs_client_side_and_names_server_events),
     ("A31 rows out of view ", check_a31_rows_out_of_view_needs_a_short_cut_no_scrollbar_shows),
     ("A32 disabled + empty ", check_a32_disabled_and_empty_are_listed_after_hidden),
+    ("A33 browser killed   ", check_a33_browser_is_killed_not_closed),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already
