@@ -374,7 +374,7 @@ the audit existed.
 
 | Rule | Fires when | Remedy |
 |---|---|---|
-| `clipped-text` | an element's own text run does not fit inside **every** ancestor that clips it (`overflow: hidden` or `clip`), intersected and measured against each one's **padding box** | widen the box, allow wrapping, or shorten the text |
+| `clipped-text` | an element's own text run does not fit inside **every** ancestor that clips it (`overflow: hidden` or `clip`), intersected and measured against each one's **padding box** — or its **content box** when that box has `text-overflow: ellipsis` | widen the box, allow wrapping, or shorten the text |
 | `zero-size` | a ZK widget root measures 0 in width or height while it has text or children, and nothing inside it has a box either | a missing `height`/`vflex`, or a `width: 0` rule |
 | `escapes-parent` | an element's border box exceeds its `offsetParent`'s padding box by more than 2px while that parent clips, **and something is actually rendered in the strip that gets cut** | give the parent room, or stop the child overflowing |
 | `viewport-overflow` | `documentElement.scrollWidth` exceeds the viewport width; one finding for the page, naming the widest element whose right edge passes the viewport | drop the fixed width on the named element |
@@ -420,6 +420,10 @@ box, so text may spill out of the content box into the padding and still be perf
 own `div.z-listheader-content` is 60px wide with 16px of padding either side — comparing a 38px
 header label against its 28px content box reports a truncation that a reader can plainly see is not
 there.
+
+The one exception is a box with `text-overflow: ellipsis`: it elides its own lines at the content
+edge, so that is where its text is cut. ZK 11 headers are built that way — `"Line No."` in a 70px
+grid column draws as `Lin...` — while the ZK 10 header above has no ellipsis and draws in full.
 
 **Locators.** Every finding is resolved back to the ZK widget that *owns* the node, through
 `zk.Widget.$()`, because the node carrying the text is often ZK's own chrome. The locator is the ZUL

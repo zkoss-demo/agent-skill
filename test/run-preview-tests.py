@@ -589,6 +589,29 @@ def check_a15_every_clipping_ancestor_is_measured():
     return fails
 
 
+def check_a35_an_ellipsis_box_is_measured_at_its_content_edge():
+    """A35: text-overflow: ellipsis elides at the content edge, so that is where text is cut.
+
+    overflow: hidden clips at the padding edge, and the audit measured every box there. A ZK 11
+    grid header is an ellipsis box with side padding: "Line No." drew as "Lin..." at 70px and was
+    reported as 1px past its box, and drew as "Line ..." at 85px and was not reported at all. In
+    the A/B pilot that cost a render: the page looked clean by the list and cut in the image.
+    Case B is the control the padding-box rule exists for: without an ellipsis the same text
+    runs into the padding and stays readable, as a ZK 10 header shows it.
+    """
+    code, out, _, _ = render(FIXTURES / "layout-ellipsis.zul")
+    fails = []
+    if code != 0:
+        fails.append(f"layout-ellipsis: expected exit 0, got {code}\n{out}")
+    entries = layout_entries(out)
+    if not any(e.startswith("clipped-text") and "Elided at edge" in e for e in entries):
+        fails.append("layout-ellipsis: text elided inside the padding was not reported -- the "
+                     f"ellipsis box is being measured at its padding edge again:\n{entries}")
+    if any("Into padding" in e or "has room" in e for e in entries):
+        fails.append(f"layout-ellipsis: reported text that is drawn in full:\n{entries}")
+    return fails
+
+
 def check_a16_escapes_parent_needs_something_to_lose():
     """A16: escapes-parent reports content the reader loses, not a bare box edge.
 
@@ -1536,6 +1559,7 @@ CHECKS = [
     ("A32 disabled + empty ", check_a32_disabled_and_empty_are_listed_after_hidden),
     ("A33 browser killed   ", check_a33_browser_is_killed_not_closed),
     ("A34 project zk.xml   ", check_a34_project_zk_xml_is_named_and_its_failure_reported),
+    ("A35 ellipsis edge    ", check_a35_an_ellipsis_box_is_measured_at_its_content_edge),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

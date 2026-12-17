@@ -135,6 +135,7 @@
   const clipRegionOf = (el) => {
     let left = -Infinity, right = Infinity, top = -Infinity, bottom = Infinity;
     let nearest = null, count = 0, needsPositioned = false;
+    const container = blockContainerOf(el);
     for (let n = el; n && n.nodeType === 1 && n !== document.documentElement; n = n.parentElement) {
       const cs = style(n);
       if (!cs) continue;
@@ -145,7 +146,12 @@
       if (clips && (n === el || !needsPositioned || cs.position !== 'static')) {
         const box = paddingBox(n, cs);
         if (HARD[cs.overflowX]) {
-          left = Math.max(left, box.left); right = Math.min(right, box.right);
+          // An ellipsis box elides its own lines at the CONTENT edge, not where overflow
+          // clips. Measured on a ZK 11 grid column (z-column-content, text-overflow:
+          // ellipsis): "Line No." drew as "Lin..." at width 70px, reported as only 1px past
+          // the padding box, and as "Line ..." at 85px, not reported at all.
+          const x = (n === container && cs.textOverflow === 'ellipsis') ? contentBox(n, cs) : box;
+          left = Math.max(left, x.left); right = Math.min(right, x.right);
         }
         if (HARD[cs.overflowY]) {
           top = Math.max(top, box.top); bottom = Math.min(bottom, box.bottom);
@@ -185,6 +191,22 @@
       top: r.top + n('border-top-width'),
       bottom: r.bottom - n('border-bottom-width'),
     };
+  };
+
+  // text-overflow acts on the lines of the block container the text sits in, so the
+  // container is the nearest box that is not inline (an inline-block holds lines of its own).
+  const blockContainerOf = (el) => {
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const cs = style(n);
+      if (cs && cs.display !== 'inline' && cs.display !== 'contents') return n;
+    }
+    return null;
+  };
+  const contentBox = (el, cs) => {
+    const box = paddingBox(el, cs);
+    const n = (k) => parseFloat(cs.getPropertyValue(k)) || 0;
+    return {left: box.left + n('padding-left'), right: box.right - n('padding-right'),
+            top: box.top + n('padding-top'), bottom: box.bottom - n('padding-bottom')};
   };
 
   // --- ink ---------------------------------------------------------------

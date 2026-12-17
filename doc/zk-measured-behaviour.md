@@ -193,6 +193,25 @@ the text overflows the border box and stays readable, so silence there is correc
 
 ## Toolchain and harness behaviour
 
+### 11b. An ellipsis box cuts its text at the content edge, not the padding edge
+
+`overflow: hidden` clips at the padding box, and `clipped-text` measured every clipping box there.
+A box with `text-overflow: ellipsis` elides its own lines at the **content** edge instead. ZK 11
+grid and listbox headers are such boxes (`z-column-content` with side padding), so the padding-box
+measurement under-reported them. Measured on 11.0.0-Beta-Eval, `<column label="Line No.">`:
+
+| width | drawn as | before | after |
+|---|---|---|---|
+| 70px | `Lin...` | 1px past the right edge of the 70px box | text needs 55px, box is 38px |
+| 85px | `Line ...` | nothing | text needs 55px, box is 53px |
+| 100px | `Line No.` | nothing | nothing |
+
+`<listheader label="Done" width="60px">` draws as `D...` on ZK 11 (now reported) and as `Done` on
+10.2.1 (still silent: no ellipsis there). The content box is used only on the text's own block
+container and only when its computed `text-overflow` is `ellipsis`. Regression fixture:
+`zulwriter-showcase/src/main/webapp/preview-fixtures/layout-ellipsis.zul` (preview test A35).
+In the A/B pilot (S1, arm A) the 85px case cost a render: the list was clean, the image was not.
+
 ### 12. `wait_for_function` runs on the page's main thread
 
 On a chart page the pipeline silently skipped its ZK-ready wait and reported *"zk client engine:

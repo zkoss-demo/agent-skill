@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <!--
+        Regression sample: a box with text-overflow: ellipsis elides its text at the CONTENT
+        edge, while overflow: hidden clips at the padding edge. ZK 11 grid and listbox headers
+        are built that way: "Line No." in a 70px column drew as "Lin..." and was reported as
+        only 1px past its box, and at 85px drew as "Line ..." and was not reported at all.
+
+        All three boxes have the same 40px side padding. Case A (ellipsis, text wider than the
+        content box) must be reported. Case B is the same box with text-overflow: clip: the text
+        runs into the padding and stays readable, which is how a ZK 10 header shows a label
+        wider than its content box, so it must stay silent. Case C has room and must stay silent.
+
+        No apply, no composer: it renders identically with and without the run-controllers flag.
+    -->
+    <style>
+        .lx-box { box-sizing: content-box; padding: 0 40px; overflow: hidden; white-space: nowrap;
+                  font-size: 14px; margin: 12px; }
+        .lx-a { width: 70px; text-overflow: ellipsis; }
+        .lx-b { width: 70px; text-overflow: clip; }
+        .lx-c { width: 300px; text-overflow: ellipsis; }
+    </style>
+    <div sclass="lx-box lx-a"><label value="Elided at edge"/></div>
+    <div sclass="lx-box lx-b"><label value="Into padding"/></div>
+    <div sclass="lx-box lx-c"><label value="This one has room"/></div>
+</zk>
