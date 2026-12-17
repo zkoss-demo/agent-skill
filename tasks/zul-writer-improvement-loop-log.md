@@ -39,8 +39,26 @@
 - `HIDDEN:` 只印出 tag、無法拿來 `--click`；捲動區內看不到的列被報成 `clipped-text`；`NEXT:` 雜訊多；明確指定 jar 時每次都印出多行的 pin 警告
 - `BINDINGS:` 漏掉 `@command('x', self.value)` 這種沒有 key 的參數（2/20），binder 載入時才失敗
 
-## 第 1 輪改進（進行中）
+## 第 1 輪改進 → skill 3.5.0（`e375b4b`）＋launcher 2.0.1
 
 - skill（文件）：結束在最終標記的 render；逐一 render 需求描述的狀態；不過濾報告；不用 `sed -i`；設計品質檢查項；三個 MVVM 寫法規則
 - skill（腳本）：`HIDDEN:` 給可用的定位字串；捲動區內的列不報 `clipped-text`；精簡 `NEXT:`；明確指定的 jar 只印一行；validate 擋下沒有 key 的 `@command` 參數
 - launcher 需求 #1（zkidea-c5，2026-12-18）：`BINDINGS:` 要抓到 binder 會拒絕的註解參數語法
+- skill（腳本，額外）：指定的 jar 可用 `ZUL_WRITER_LAUNCHER_VERSION` 宣告版本（`bc28f43`）。基準輪的寫作者因 jar 版本無法辨識而沒有 `--listeners`、classpath file、zk.xml 狀態，和使用正式版的使用者條件不同；第 1 輪起才補上
+- 更正：launcher 需求 #1 原本把「參數沒有 key」當成載入失敗的原因。zkidea-c5 實測：沒有 key 的參數會讓指令名稱被悄悄丟掉（不會失敗），載入失敗的是 key 叫 `value` 時和指令名稱相撞。launcher 2.0.1 回報後者；前者由 skill 的 validate 擋
+
+## 第 1 輪（2026-12-18）：T01、I01 × skill 3.5.0＋launcher 2.0.1
+
+| 案例 | 功能（錯誤, F+V） | 美觀 | 和上一次比 |
+|---|---|---|---|
+| T01 | 0, 11 → 0, 11 | 30.0 → 30.0 | 都沒提高 |
+| I01 | 0, 13 → 0, 13 | 29.0 → 30.1 | 都沒提高（美觀差距 < 2） |
+
+兩位寫作者都以讀過最終 render 收尾，沒有過濾報告。未改善的原因：
+- T01：Reset 和 Search 同為實心主要按鈕。3.5.0 加了「按鈕要有主次」，但沒告訴寫作者 ZK 怎麼做次要按鈕；skill 規定 Marble class 只能取自 manifest，而按鈕變體不在 manifest 裡
+- I01：兩個 P1 都是範例資料自相矛盾（趨勢圖加總和 KPI 不符）。基準輪也在 3 個案例出現
+
+### 第 2 輪改進 → skill 3.5.1
+
+- styling.md 新增 *Button variants (ZK 11)*：實測 ZK 11.0.0-Beta 的 `z-button-outlined`／`-text`／`-secondary`／`-outlined-error` 等（render 確認、validate 通過；ZK 10.x 的 jar 都沒有這些 class）
+- SKILL.md：按鈕主次指向上述做法；新增「範例資料要自洽」

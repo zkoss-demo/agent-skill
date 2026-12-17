@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.5.0"
+  version: "3.5.1"
 ---
 # ZUL Writer
 
@@ -426,8 +426,11 @@ Read the renders once more for these before you stop:
 
 These are usability defects, not pixel matching against a mockup: the rule is still *structure, not pixels*.
 
-- **Button hierarchy**: one primary action per view; secondary and destructive actions look different
-  (`sclass` or a Marble class from the Step 1 manifest), never every button in the primary style.
+- **Button hierarchy**: one primary action per view; secondary and destructive actions look different,
+  never every button in the primary style. On ZK 11 use the theme's button variants
+  (*Button variants* in [references/styling.md](references/styling.md)); before 11, an `sclass` of yours.
+- **Sample data agrees with itself**: a total, KPI or chart equals the rows or series it summarises,
+  in every period or view the page can switch to. A judge reads a contradiction as a wrong page.
 - **Read-only values** use `readonly`, not `disabled` — a disabled input reads as faint grey.
 - **Column widths follow content**: no name column truncated while others have slack (`hflex` weights);
   numbers right-aligned (`align="right"` on the `<column>`/`<listheader>`).

@@ -47,6 +47,16 @@ A colour or width that comes from data (`style="@load('background-color:'.concat
 cannot be a static class. Keep that one declaration inline and leave the rest in the class.
 Validation Layer 5 skips such data-driven styles on purpose and lists every static one.
 
+## Button variants (ZK 11)
+
+ZK 11's theme ships button variants as classes on the button itself — not utility classes, so the
+Step 1 manifest does not list them. Measured on 11.0.0-Beta: `sclass="z-button-secondary"` (filled,
+neutral), `z-button-outlined`, `z-button-text`, and colour variants `z-button-error`,
+`z-button-outlined-error`, `z-button-outlined-secondary` (also `-success`, `-warning`, `-info`).
+The plain button is the primary style. Give each view one plain button for its main action, make the
+others `z-button-outlined` or `z-button-text`, and a destructive one `z-button-outlined-error`.
+ZK 10 and earlier have none of these classes; write your own `sclass` there.
+
 ## Theme and density (Step 1, question 7)
 
 Read the project's `THEME:` and `DENSITY:` lines from `inspect-project.py`. For a data-dense page
