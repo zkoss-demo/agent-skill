@@ -118,7 +118,9 @@ def parse_args(argv):
                         metavar="<css-selector>=<text>",
                         help="fill an input with the text and leave it (Tab), so onChange "
                              "fires, before the capture. Split at the first '=' outside "
-                             "[...] and quotes, so the text may contain '='. Same selectors, "
+                             "[...] and quotes, so the text may contain '=' (the '=' of a `text=` "
+                             "locator is part of it: `text=Name=Ada`). A label (`text=Name`) "
+                             "stands for the field it names. Same selectors, "
                              "order and CLICKS: rows as --click. The field is read back afterwards: "
                              "`value changed` when it no longer reads what was typed (the page "
                              "discarded it), `rejected` when ZK's error box refused it.")
@@ -128,7 +130,8 @@ def parse_args(argv):
                              "does: a native <select> (selectbox, listbox mold=\"select\") takes "
                              "the option directly; a combobox or bandbox is opened and its "
                              "popup item with that label clicked. Splits at the first '=' "
-                             "outside [...] and quotes. Same selectors, order, CLICKS: rows and "
+                             "outside [...] and quotes (`text=Status=Resolved` is the label Status "
+                             "and the item Resolved). Same selectors, order, CLICKS: rows and "
                              "read-back as --type.")
     parser.add_argument("--drag", action="append", dest="steps", default=[], type=drag_step,
                         metavar="<source>=><target>",

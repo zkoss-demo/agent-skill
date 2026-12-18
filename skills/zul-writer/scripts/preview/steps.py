@@ -6,6 +6,8 @@ import re
 from decimal import Decimal
 from typing import NamedTuple, Optional
 
+from .locate import TEXT_PREFIX
+
 
 class PreviewStep(NamedTuple):
     action: str                   # "click", "type", "select" or "drag"
@@ -23,13 +25,16 @@ def click_step(selector: str) -> PreviewStep:
 
 def type_step(spec: str) -> PreviewStep:
     """`<selector>=<text>`, split at the first '=' that is outside [...] and quotes, so an
-    attribute selector (`input[name=q]`) keeps its '=' and the text may contain any."""
-    return PreviewStep("type", *_split(spec, "=", "<css-selector>=<text>"))
+    attribute selector (`input[name=q]`) keeps its '=' and the text may contain any. The '=' of a
+    `text=` selector belongs to the selector: `text=Name=Ada` types "Ada" into the field of the
+    label "Name"."""
+    return PreviewStep("type", *_split(spec, "=", "<css-selector>=<text>", skip=_selector_prefix(spec)))
 
 
 def select_step(spec: str) -> PreviewStep:
     """`<selector>=<item label>`, split like a --type spec."""
-    return PreviewStep("select", *_split(spec, "=", "<css-selector>=<item label>"))
+    return PreviewStep("select", *_split(spec, "=", "<css-selector>=<item label>",
+                                         skip=_selector_prefix(spec)))
 
 
 def drag_step(spec: str) -> PreviewStep:
@@ -42,11 +47,19 @@ def drag_step(spec: str) -> PreviewStep:
     return PreviewStep("drag", source, target=target.strip())
 
 
-def _split(spec, separator, expected):
-    """(left, right) at the first `separator` outside [...] and quotes. The left side must not be
-    empty; the right may be, since a --type may clear a field."""
+def _selector_prefix(spec):
+    """How many leading characters of a --type / --select spec are the `text=` selector prefix,
+    whose '=' is not the separator."""
+    return len(TEXT_PREFIX) if spec.startswith(TEXT_PREFIX) else 0
+
+
+def _split(spec, separator, expected, skip=0):
+    """(left, right) at the first `separator` outside [...] and quotes, looking from index `skip`.
+    The left side must not be empty; the right may be, since a --type may clear a field."""
     depth, quote = 0, None
     for index, char in enumerate(spec):
+        if index < skip:
+            continue
         if quote:
             quote = None if char == quote else quote
         elif char in "\"'":

@@ -371,7 +371,8 @@ Judge **structure**, not pixels and not data. Fix only these:
   Fix the `LAYOUT:` findings first, before anything judged by eye. A defect rule is not yours to
   waive with a reason ("the tree has its own scroll bar" — on a Mac, and in the image, no scrollbar
   shows until the user scrolls); fix it, or list it as an open defect in your final report. Only
-  `below-fold`, `flat-buttons` and `empty-fill` are prompts you may keep with a stated reason — for
+  `below-fold`, `flat-buttons` and `empty-fill` are prompts you may keep with a stated reason (not a
+  `below-fold` main action "cut by the fold", which is a defect) — for
   `empty-fill` only when the empty area is meant (a drop zone, a fixed canvas); otherwise drop the
   box's `height`/`vflex` so it sizes to its content, or use `rows="N"` for a list.
 - **Raw unstyled HTML** where a ZK component was intended.
@@ -432,8 +433,9 @@ would: `--click '$id'` and `--type '$id=text'`, repeated in order (select a row,
 input the page must reject), with `--select '$assignee=Alice Wong'` for a dropdown and
 `--drag 'text=SD-1001=>text=In Progress'` for drag and drop — no state the user can reach is out of
 the preview's reach on a live render. Write a locator the way you read the `.zul` — `$id`,
-`$id > row:nth-child(2) button`, `radio[label="Escalated"]`, or `text=Escalated` (clicks only); a
-`no match` row ends with `try: …` locators to retry with, and the step that shows a widget must come
+`$id > row:nth-child(2) button`, `radio[label="Escalated"]`, or `text=Escalated`; for `--type` and
+`--select` the label works too (`--select 'text=Status=Resolved'` chooses from the control under the
+label "Status"); a `no match` row ends with `try: …` locators to retry with, and the step that shows a widget must come
 before the step that clicks it. `ok (server)` means the handler ran, not that the page kept the value:
 a type row reading `value changed` (the field came back empty or different) or `rejected` is the
 state to fix or report. Otherwise preselect in the controller's init for a diagnosis render, then

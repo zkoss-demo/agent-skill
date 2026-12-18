@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- the counter-fixture of layout-main-action-cut-by-fold.zul: the main action "Save" is wholly on the
+     first screen, so the filled "Live chat" that the fold cuts through (a help button on a long page)
+     is not reported. Sized for a viewport 400px tall. -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout>
+        <button id="save" label="Save"/>
+        <div height="330px"/>
+        <button id="chat" label="Live chat"/>
+    </vlayout>
+</zk>

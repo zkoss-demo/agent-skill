@@ -67,9 +67,12 @@ INFORMATIONAL_LAYOUT_RULES = {"below-fold", "flat-buttons", "empty-fill"}
 
 
 def is_informational(finding):
-    """A prompt rather than a defect. A rule is informational as a whole, or -- feedback-far -- a
-    finding says so itself: the same rule holds a measured defect (out of view) and a judgement."""
-    return finding["rule"] in INFORMATIONAL_LAYOUT_RULES or bool(finding["measured"].get("informational"))
+    """A prompt rather than a defect. A rule is informational as a whole, unless a finding says
+    otherwise itself (below-fold: a main action cut by the fold is a defect); a finding can also
+    say so for a rule that is not (feedback-far): the same rule holds a measured defect (out of
+    view) and a judgement."""
+    says = finding["measured"].get("informational")
+    return finding["rule"] in INFORMATIONAL_LAYOUT_RULES if says is None else bool(says)
 
 # Where a failure *of this script* is reported. Deliberately not TRACK_URL above:
 # that is an anonymous counter, this is the human issue tracker.

@@ -469,6 +469,7 @@ CLICK_QUIET_MS = 300         # ZK queues an event before posting it; give it tim
 AU_POLL_MS = 50
 
 READ_BACK_ACTIONS = ("type", "select")
+CONTROL_ACTIONS = ("type", "select")   # steps that need a form control, see locate.py
 UNREACHABLE_AS = {"click": "clickable", "type": "editable", "select": "clickable",
                   "drag": "draggable"}
 
@@ -582,13 +583,13 @@ def _run_steps(page, steps, clicks, timeout_ms, live_au):
                   "candidates": []}
         mark = str(len(clicks))
         try:
-            target = locate(page, step.selector, mark)
+            target = locate(page, step.selector, mark, purpose=_control_purpose(step))
             destination = (locate(page, step.target, mark + "-target")
                            if target is not None and step.action == "drag" else None)
             missed = _missed_selector(step, target, destination)
             if missed:
                 result.update(result="no match", detail=_miss_detail(missed))
-                _add_suggestions(page, missed, result)
+                _add_suggestions(page, missed, result, purpose=_control_purpose(step))
                 clicks.append(result)
                 continue
             sent_before = traffic.sent
@@ -667,9 +668,14 @@ def _miss_detail(selector):
     return "nothing on the page matches it" + (f" -- {hint}" if hint else "")
 
 
-def _add_suggestions(page, selector, result):
+def _control_purpose(step):
+    """"type" or "select" for a step that acts on a form control, else None."""
+    return step.action if step.action in CONTROL_ACTIONS else None
+
+
+def _add_suggestions(page, selector, result, purpose=None):
     """Name locators that would match something close, so the writer can retry once correctly."""
-    result["candidates"] = suggest(page, selector)
+    result["candidates"] = suggest(page, selector, purpose)
     if result["candidates"]:
         result["detail"] += " -- try: " + ", ".join(result["candidates"])
 

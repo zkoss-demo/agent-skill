@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- type and select steps by the label the user reads (locate.py, "the control a label names"):
+     a label and its control side by side in a div (Status, Priority, Reporter), in a grid row
+     (Notes), and with a ZUL id on a label (#reporterLabel). No control has an id. The comboboxes are readonly, so only the textboxes can be typed into. -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout>
+        <label value="Subject"/>
+        <textbox value="Fix the login page" width="200px"/>
+        <div>
+            <label value="Status"/>
+            <combobox readonly="true" width="150px">
+                <comboitem label="Open"/>
+                <comboitem label="Resolved"/>
+            </combobox>
+            <label value="Priority"/>
+            <combobox readonly="true" width="150px">
+                <comboitem label="Low"/>
+                <comboitem label="Urgent"/>
+            </combobox>
+            <label id="reporterLabel" value="Reporter"/>
+            <textbox width="150px"/>
+        </div>
+        <grid width="400px"><rows><row><label value="Notes"/><textbox width="150px"/></row></rows></grid>
+        <button label="Save"/>
+    </vlayout>
+</zk>

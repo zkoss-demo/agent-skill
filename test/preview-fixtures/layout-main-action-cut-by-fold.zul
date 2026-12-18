@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- below-fold, main action cut by the fold: rendered 400px tall, the filled button "Send reply" starts
+     above the bottom edge and ends below it, so half of it is on screen. The spacer is sized for that
+     height; the disabled button and the button in a grid row are not the page's main action. -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout>
+        <label value="Reply to the customer"/>
+        <div height="340px"/>
+        <button id="send" label="Send reply"/>
+        <button id="later" label="Later" disabled="true"/>
+        <grid width="300px"><rows><row><button id="rowAction" label="Open"/></row></rows></grid>
+    </vlayout>
+</zk>

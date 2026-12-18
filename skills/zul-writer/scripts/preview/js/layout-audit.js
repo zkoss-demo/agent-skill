@@ -1364,14 +1364,20 @@
   // in. A reviewer of the picture sees a form with no way to submit it. Buttons inside a repeated
   // item (a per-row action) are not the page's main action, and a floating window or popup has its
   // own first screen. Reported at scroll position 0 only, so not under --full-page.
+  // A button that the bottom edge cuts through -- part of it on screen, part of it not -- is a
+  // DEFECT of the same rule (measured.informational is false): the picture shows a half button,
+  // which judges score however much of it is on view.
   const MAIN_ACTION_SEEN_FRACTION = 0.5;
   const MAX_MAIN_ACTIONS = 3;
+  const CUT_TOLERANCE_PX = 1;
   const isMainActionCandidate = (el) => el.tagName === 'BUTTON' && !el.disabled && !hiddenSomewhere(el) &&
     !!buttonLook(el) && !el.closest(INTENTIONAL_OVERLAY) && !el.closest(REPEATED_ITEM);
+  const bottomEdgeOf = (by) => by ? paddingBox(by, style(by)).bottom : window.innerHeight;
   // Only when no such button is on the first screen: a page that shows its main action and keeps a
   // secondary filled button further down (a help or chat button) is a normal long page. Measured on
   // the showcase: without this condition "Live Chat Support" at the foot of app-tracker.zul was reported.
   let hiddenMainActions = [];
+  let cutMainActions = [];
   let mainActionVisible = false;
   if (!fullPage) {
     for (let i = 0; i < all.length; i++) {
@@ -1379,22 +1385,38 @@
       if (!isMainActionCandidate(el)) continue;
       const rect = el.getBoundingClientRect();
       if (rect.width < 0.5 || rect.height < 0.5) continue;
-      if (seenHeight(el, rect) >= rect.height * MAIN_ACTION_SEEN_FRACTION) {
+      const by = limitOfBottom(el);
+      const edge = bottomEdgeOf(by);
+      const seen = seenHeight(el, rect);
+      if (seen > 0 && rect.top < edge && rect.bottom > edge + CUT_TOLERANCE_PX) {
+        cutMainActions.push({el: el, rect: rect, by: by, seen: seen});
+      } else if (seen >= rect.height * MAIN_ACTION_SEEN_FRACTION) {
         mainActionVisible = true;
       } else {
-        hiddenMainActions.push({el: el, rect: rect, by: limitOfBottom(el)});
+        hiddenMainActions.push({el: el, rect: rect, by: by});
       }
     }
   }
-  if (mainActionVisible) hiddenMainActions = [];
+  if (mainActionVisible) {
+    hiddenMainActions = [];
+    cutMainActions = [];
+  }
+  const nameOfAction = (el) => 'button "' + snip(el.textContent.trim(), MAX_NAME_CHARS) + '"';
+  cutMainActions.slice(0, MAX_MAIN_ACTIONS).forEach((action) => {
+    record('below-fold', action.el,
+           'main action cut by the fold: ' + px(action.seen) + ' of ' + px(action.rect.height) +
+             ' px visible' + (action.by ? ' (scroll container ' + locator(action.by) + ')' : ''),
+           {cutPx: px(action.rect.height - action.seen), informational: false},
+           nameOfAction(action.el));
+  });
   hiddenMainActions.slice(0, MAX_MAIN_ACTIONS).forEach((action) => {
-    const edge = action.by ? paddingBox(action.by, style(action.by)).bottom : window.innerHeight;
+    const edge = bottomEdgeOf(action.by);
     const below = action.rect.top - edge;
     record('below-fold', action.el,
            'main action not visible on the first screen (' +
              (below > 0 ? 'starts ' + px(below) + ' px below ' : 'cut off at the bottom of ') +
              (action.by ? 'scroll container ' + locator(action.by) : 'the viewport') + ')',
-           {belowPx: below}, 'button "' + snip(action.el.textContent.trim(), MAX_NAME_CHARS) + '"');
+           {belowPx: below}, nameOfAction(action.el));
   });
   if (hiddenMainActions.length > MAX_MAIN_ACTIONS) {
     record('below-fold', document.body,

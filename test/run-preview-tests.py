@@ -1868,6 +1868,87 @@ def check_a60_a_message_far_from_the_step_or_out_of_view_is_reported_and_one_bes
     return fails
 
 
+def own_fixture_run(name, *flags):
+    """fixture_run for a fixture under test/preview-fixtures, which needs no Java: its folder is the docroot."""
+    return fixture_run(OWN_FIXTURES / name, "--webapp", str(OWN_FIXTURES), *flags)
+
+
+def check_a61_type_and_select_reach_the_control_a_label_names():
+    """A61: `--select` and `--type` accept the label the user reads and act on the control it names:
+    `text=Status=Resolved` chooses from the combobox after the label "Status" (a readonly combobox
+    with no id), `text=Notes=...` types into the textbox in the grid row after "Notes", and a
+    `$id` that lands on a label (the ZUL id of "Reporter") resolves the same way. The '=' of the
+    `text=` prefix is not the separator, so the item or text follows the label's own name.
+    A label that names a readonly combobox is no way to type: that step fails, it does not type
+    into the next field."""
+    sys.path.insert(0, str(SCRIPT.parent))
+    from preview.steps import select_step, type_step
+    split_cases = [(select_step, "text=Status=Resolved", ("text=Status", "Resolved")),
+                   (type_step, "text=Notes=a=b", ("text=Notes", "a=b")),
+                   (type_step, "text=Notes=", ("text=Notes", "")),
+                   (select_step, "input[name=q]=a=b", ("input[name=q]", "a=b"))]
+    fails = [f"{step.__name__}({spec!r}): expected {want}, got {tuple(step(spec)[1:3])}"
+             for step, spec, want in split_cases if tuple(step(spec)[1:3]) != want]
+    code, out, data, _, _ = own_fixture_run(
+        "label-controls.zul", "--select", "text=Status=Resolved", "--select", "text=Priority=Urgent",
+        "--type", "text=Notes=Call back", "--type", "$reporterLabel=Ada", "--type", "text=Status=x")
+    rows = [(c["action"], c["selector"], c["result"], c["readBack"]) for c in data.get("clicks") or []]
+    expected = [("select", "text=Status", "ok", "Resolved"), ("select", "text=Priority", "ok", "Urgent"),
+                ("type", "text=Notes", "ok", "Call back"), ("type", "$reporterLabel", "ok", "Ada"),
+                ("type", "text=Status", "failed", None)]
+    if code != 0 or rows != expected:
+        fails.append(f"label-controls: expected exit 0 and {expected}, got {code}: {rows}\n{out}")
+    return fails
+
+
+def check_a62_a_missed_type_or_select_suggests_the_controls_of_that_kind_by_label():
+    """A62: a --select or --type whose locator matches nothing says `try:` with the controls the step
+    could act on, spelled by the label that names each (`text=Status`): selectable ones for --select
+    (the two comboboxes), typable ones for --type (the three textboxes, not the readonly comboboxes). A --click
+    keeps the old candidates, which are widgets rather than controls."""
+    fails = []
+    for flag, miss, want in (("--select", "$statusBox=Resolved", {"text=Status", "text=Priority"}),
+                             ("--type", "$reporterBox=Ada", {"text=Subject", "text=Reporter", "text=Notes"})):
+        _, out, data, _, _ = own_fixture_run("label-controls.zul", flag, miss)
+        result = (data.get("clicks") or [{}])[0]
+        if result.get("result") != "no match" or set(result.get("candidates") or []) != want:
+            fails.append(f"{flag} {miss}: expected a no-match row with candidates {sorted(want)}, got {result}")
+        if f"-- try: {', '.join(result.get('candidates') or ['?'])}" not in out:
+            fails.append(f"{flag} {miss}: the CLICKS row does not end with the candidates:\n{out}")
+    _, _, data, _, _ = own_fixture_run("label-controls.zul", "--click", "$statusBox")
+    candidates = (data.get("clicks") or [{}])[0].get("candidates") or []
+    if any(c.startswith("text=") for c in candidates):
+        fails.append(f"--click: the candidates stay widgets, expected no text= locator, got {candidates}")
+    return fails
+
+
+CUT_BY_FOLD = ("--width", "1280", "--height", "400")
+
+
+def check_a63_a_main_action_cut_by_the_fold_is_a_defect_and_one_wholly_on_screen_is_not():
+    """A63: a filled button that is the page's main action and that the bottom edge cuts through is a
+    `below-fold` finding -- `cut by the fold: N of M px visible` -- that is a defect (it would fail
+    --fail-on-layout; the fixtures also hold other findings, so the check asks is_informational).
+    Not reported: a filled button the fold cuts through while the main action is wholly on screen,
+    and a main action on screen in full. A main action wholly below the fold stays informational (A54)."""
+    sys.path.insert(0, str(SCRIPT.parent))
+    from preview.common import is_informational
+    fails = []
+    _, out, data, _, _ = own_fixture_run("layout-main-action-cut-by-fold.zul", *CUT_BY_FOLD)
+    got = [re.sub(r"\s+\|", " |", e) for e in layout_entries(out) if e.startswith("below-fold")]
+    pattern = r'below-fold \| button "Send reply" \| main action cut by the fold: \d+ of \d+ px visible'
+    if len(got) != 1 or not re.fullmatch(pattern, got[0]):
+        fails.append(f"layout-main-action-cut-by-fold: expected one line matching {pattern}, got:\n{got}")
+    findings = [f for f in (data.get("layout") or {}).get("findings") or [] if f["rule"] == "below-fold"]
+    if len(findings) != 1 or is_informational(findings[0]):
+        fails.append(f"layout-main-action-cut-by-fold: the finding should be a defect, got {findings}")
+    for name in ("layout-main-action-cut-secondary.zul", "layout-main-action-visible.zul"):
+        _, out, _, _, _ = own_fixture_run(name, *CUT_BY_FOLD)
+        if any(e.startswith("below-fold") for e in layout_entries(out)):
+            fails.append(f"{name}: the main action is wholly on screen, expected no below-fold line, got:\n{out}")
+    return fails
+
+
 def locator_run(*flags):
     """Render click-locators.zul with these flags: (exit code, stdout, JSON clicks, DOM text)."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -2533,6 +2614,9 @@ CHECKS = [
     ("A58 select/drag specs", check_a58_select_and_drag_specs_split_outside_brackets),
     ("A59 popup covers     ", check_a59_a_popup_over_the_next_control_is_reported_and_one_beside_it_is_not),
     ("A60 feedback far     ", check_a60_a_message_far_from_the_step_or_out_of_view_is_reported_and_one_beside_it_is_not),
+    ("A61 label control    ", check_a61_type_and_select_reach_the_control_a_label_names),
+    ("A62 miss by label    ", check_a62_a_missed_type_or_select_suggests_the_controls_of_that_kind_by_label),
+    ("A63 cut by fold      ", check_a63_a_main_action_cut_by_the_fold_is_a_defect_and_one_wholly_on_screen_is_not),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already
