@@ -711,14 +711,43 @@ value the page must reject. Both are repeatable and share one order, the one on 
 the image and every block after `CLICKS:` (`LAYOUT:`, `STATE:`, `HIDDEN:`, `PROBE:`) describe the
 page after them.
 
-**Selectors.** ZK gives every widget a generated uuid as its DOM id, so the id written in the `.zul`
-is not in the DOM and `#t2` matches nothing. Write a ZUL id as **`$t2`**, ZK's own client-side
-spelling, optionally followed by a CSS selector inside that widget: `$cb .z-combobox-button` is the
-arrow of `<combobox id="cb">`, `$ti .z-tree-icon` the toggle of `<treeitem id="ti">`. Any other
-selector is plain CSS against the rendered DOM. A `#id` that matches nothing is reported with the
-`$id` spelling. `--type` takes the same selectors and must reach the `<input>` itself: `$name` for
-a textbox, `$cb input` for a combobox. It splits at the first `=` outside `[...]` and quotes, so the
-text may contain `=` (`--type '$q=a=b'` types `a=b`) and a selector keeps its own (`input[name=q]=x`).
+**Locators.** ZK gives every widget a generated uuid as its DOM id, so the id written in the `.zul`
+is not in the DOM and `#t2` matches nothing, and a component name such as `radio` or an attribute
+such as `label` is not in the DOM either. Write a locator the way you think about the `.zul`; the
+first row that fits is used:
+
+| Write | Meaning | Example |
+|---|---|---|
+| `$id` | the widget whose ZUL id is `id` | `$go` |
+| `$id <selector>` | a selector inside that widget; `>`, `+` and `~` may follow the id | `$cb .z-combobox-button`, `$queueRows > row:nth-child(2) button` |
+| `text=Words` | the visible control whose own text or label reads that: an exact reading before a partial one (ignoring case), a button or link before a label | `text=Escalated`, `text=Save` |
+| `@name[prop="x"]` | ZK's own selector over the widget tree: ZUL component names and their properties, with the usual `:nth-child()` and combinators | `@radio[label="Escalated"]` |
+| any selector | plain CSS against the rendered DOM; if it matches nothing, the same selector is read with its type names as ZUL components, so `radio[label="Escalated"]` works without the `@` | `checkbox[label="Set up accounts and email"]` |
+
+A click on a checkbox or radio lands on its label, as a user's does. `--type` takes the same locators
+and must reach the `<input>` itself: `$name` for a textbox, `$cb input` for a combobox (`text=` is for
+clicks). It splits at the first `=` outside `[...]` and quotes, so the text may contain `=`
+(`--type '$q=a=b'` types `a=b`) and a selector keeps its own (`input[name=q]=x`).
+
+Measured on ZK 10.2.1, launcher 2.1.0: these used to fail and now click the control meant.
+`$queueRows > row:nth-child(2) button` failed with `'> row:nth-child(2) button' is not a valid
+selector`; `radio[label="Escalated"]` and `checkbox[label="Set up accounts and email"]` found no
+match because `radio`, `checkbox` and `label` are ZUL names, not DOM ones.
+
+**A miss names what to write instead.** `no match` and `failed` end with up to 5 locators for the
+widgets whose id, label or value is close to the word the locator used, or that are of the component
+type it named (on screen only), and the JSON report carries them as `clicks[].candidates`:
+
+```
+  - no match | $escalatedRadio | nothing on the page matches it -- try: $radioEscalated, @radio[label="Escalated"]
+```
+
+Retry with one of them. A `$id` that no widget has yet is often a widget a handler shows later
+(`visible=false` at first, or created in a controller); the row says so, and the fix is to put the
+step that shows it first, because steps run in command-line order. Measured on a call-centre
+console: `--click '$queueRows > row:nth-child(2) button' --click '$endCallBtn' --click
+'radio[label="Escalated"]'` ran all three (`ok (server)`) and the image showed the Escalated
+outcome selected; the last two on a fresh page found no match.
 
 ```
 CLICKS: 4 before the capture -- the image and every block below show the page after them

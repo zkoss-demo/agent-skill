@@ -11,6 +11,7 @@ from .common import Skipped, debug, read_js
 from .emit import zul_id_hint
 from .findings import (DISABLED_COLLECT_CAP, DISABLED_JS, EMPTY_COLLECT_CAP, EMPTY_JS, HIDDEN_COLLECT_CAP,
                        HIDDEN_JS, LITERAL_ROWS_JS, STATE_COLLECT_CAP, STATE_JS, literal_row_findings)
+from .locate import locate, suggest
 
 
 # --- Probing the rendered DOM --------------------------------------------
@@ -471,32 +472,6 @@ AU_POLL_MS = 50
 ZK_AU_IDLE = "() => !!window.zAu && !zAu.processing()"
 
 
-# ZK renders every widget with a generated uuid as its DOM id, so `#t2` -- the id the .zul
-# declares -- matches nothing in the page. `$t2` is ZK's own client-side spelling of "the widget
-# whose ZUL id is t2", and whatever follows the first space is a CSS selector inside that widget's
-# root node: `$cb .z-combobox-button` is the dropdown arrow of the combobox with id="cb".
-# --probe takes the same spelling (js/probe.js); keep the two in step.
-ZUL_ID_TARGET_JS = """([name, inner, mark]) => {
-  const w = window.zk && zk.Widget && zk.Widget.$ ? zk.Widget.$('$' + name) : null;
-  let node = w && w.$n ? w.$n() : null;
-  if (node && inner) node = node.querySelector(inner);
-  if (!node) return false;
-  node.setAttribute('data-preview-click', mark);
-  return true;
-}"""
-
-
-def _click_target(page, selector, index):
-    """A Playwright locator for the selector, or None when a `$id` names no widget."""
-    if not selector.startswith("$"):
-        return page.locator(selector)
-    name, _, inner = selector[1:].partition(" ")
-    mark = str(index)
-    if not page.evaluate(ZUL_ID_TARGET_JS, [name, inner.strip(), mark]):
-        return None
-    return page.locator(f'[data-preview-click="{mark}"]')
-
-
 def _act(locator, step):
     """What the user does: a click, or typing the text and leaving the field so onChange fires."""
     if step.action == "type":
@@ -540,13 +515,12 @@ def _run_steps(page, steps, clicks, timeout_ms, live_au):
     traffic = _AuTraffic(page)
     for step in steps:
         result = {"action": step.action, "selector": step.selector, "text": step.text,
-                  "result": "ok", "detail": None}
+                  "result": "ok", "detail": None, "candidates": []}
         try:
-            target = _click_target(page, step.selector, len(clicks))
-            if target is None or target.count() == 0:
-                hint = zul_id_hint(step.selector)
-                result.update(result="no match",
-                              detail="nothing on the page matches it" + (f" -- {hint}" if hint else ""))
+            target = locate(page, step.selector, str(len(clicks)))
+            if target is None:
+                result.update(result="no match", detail=_miss_detail(step.selector))
+                _add_suggestions(page, step, result)
                 clicks.append(result)
                 continue
             sent_before = traffic.sent
@@ -562,10 +536,27 @@ def _run_steps(page, steps, clicks, timeout_ms, live_au):
             result.update(result="failed", detail=f"not {'editable' if step.action == 'type' else 'clickable'} "
                                                   f"within {CLICK_TIMEOUT_MS // 1000}s (hidden, "
                                                   f"covered or disabled)")
+            _add_suggestions(page, step, result)
         except Exception as failure:
             result.update(result="failed", detail=str(failure).splitlines()[0])
+            _add_suggestions(page, step, result)
         debug(step.action, f"{step.selector}: {result['result']}")
         clicks.append(result)
+
+
+def _miss_detail(selector):
+    hint = zul_id_hint(selector) or (
+        "a widget that starts visible=false or that a handler creates is on the page only after "
+        "the step that shows it; steps run in command-line order"
+        if selector.startswith("$") else None)
+    return "nothing on the page matches it" + (f" -- {hint}" if hint else "")
+
+
+def _add_suggestions(page, step, result):
+    """Name locators that would match something close, so the writer can retry once correctly."""
+    result["candidates"] = suggest(page, step.selector)
+    if result["candidates"]:
+        result["detail"] += " -- try: " + ", ".join(result["candidates"])
 
 
 def _report_server_event(page, result, traffic, timeout_ms, live_au):

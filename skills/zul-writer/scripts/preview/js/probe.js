@@ -4,7 +4,7 @@
     if (selector.startsWith('$')) {
       // A ZUL id: ZK's DOM ids are generated uuids, so `$name` asks ZK for the widget whose
       // .zul id is `name`, and anything after the first space is CSS inside its root node.
-      // Same spelling as --click (ZUL_ID_TARGET_JS in capture.py).
+      // Same spelling as --click (js/locate.js).
       const space = selector.indexOf(' ');
       const name = space < 0 ? selector.slice(1) : selector.slice(1, space);
       const inner = space < 0 ? '' : selector.slice(space + 1).trim();

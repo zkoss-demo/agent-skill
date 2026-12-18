@@ -1705,6 +1705,117 @@ def check_a44c_type_spec_splits_at_the_first_equals_outside_brackets():
     return fails
 
 
+def locator_run(*flags):
+    """Render click-locators.zul with these flags: (exit code, stdout, JSON clicks, DOM text)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        png, report_path = Path(tmp) / "o.png", Path(tmp) / "r.json"
+        code, out, _ = cli("--launcher-jar", JAR, "--out", str(png), "--report", f"json:{report_path}",
+                           "--dump-dom", "--webapp", str(OWN_FIXTURES), *flags,
+                           str(OWN_FIXTURES / "click-locators.zul"))
+        data = json.loads(report_path.read_text()) if report_path.is_file() else {}
+        dom = png.with_suffix(".dom.html")
+        return code, out, data.get("clicks") or [], dom.read_text() if dom.is_file() else ""
+
+
+def reached(dom):
+    """The visible words of the element the step clicked: the run marks it data-preview-click."""
+    found = re.search(r'<[a-z]+ [^>]*data-preview-click="[^"]*"[^>]*>([^<]*)', dom)
+    return found.group(1) if found else None
+
+
+def locator_reaches(locator, want, state=None):
+    """Fails when `--click locator` does not click the element whose words are `want` (and, when
+    given, leave `state` -- a class the clicked widget gains -- in the DOM)."""
+    code, out, clicks, dom = locator_run("--click", locator)
+    result = clicks[0]["result"] if clicks else None
+    if code != 0 or result not in ("ok", "server event"):
+        return [f"--click {locator!r}: expected a click, got exit {code}, {result}:\n{out}"]
+    fails = []
+    if reached(dom) != want:
+        fails.append(f"--click {locator!r}: reached {reached(dom)!r}, expected {want!r}")
+    if state and state not in dom:
+        fails.append(f"--click {locator!r}: the DOM never shows {state}")
+    return fails
+
+
+def check_a45_a_zul_id_can_be_followed_by_a_combinator():
+    """A45: `$id > child`, `$id + sibling` and `$id ~ sibling` are valid. The remainder after the
+    `$id` used to be handed to querySelector on the widget's node, where a leading combinator is a
+    SyntaxError: `$queueRows > row:nth-child(2) button` failed with "'> row...' is not a valid
+    selector". `$id descendant` keeps meaning a descendant."""
+    cases = {"$queueRows > tr:nth-child(2) button": "Take support",
+             "$queueRows > .z-row:first-child + .z-row button": "Take support",
+             "$queueRows > .z-row ~ .z-row:last-child button": "Take sales",
+             "$queueGrid .z-row:first-child button": "Take billing"}
+    return [fail for locator, want in cases.items() for fail in locator_reaches(locator, want)]
+
+
+def check_a46_zul_style_locators_resolve_against_the_widget_tree():
+    """A46: a writer names components and ZUL attributes -- `radio[label="Escalated"]`,
+    `checkbox[label="..."]`, `$queueRows > row:nth-child(2) button` -- none of which exist in the
+    DOM. CSS is tried first and, when it matches nothing, the same selector is read as ZK's own
+    `@radio[label="Escalated"]` over the widget tree; the click lands on the clickable node (a
+    checkbox's or radio's label), and `@` can be written outright. Plain CSS keeps its meaning."""
+    sys.path.insert(0, str(SCRIPT.parent))
+    from preview.locate import to_zk_selector
+    fails = []
+    rewrites = {'radio[label="Escalated"]': '@radio[label="Escalated"]',
+                'checkbox[label="a b > c"] button': '@checkbox[label="a b > c"] @button',
+                '$rows > row:nth-child(2) button': '$rows > @row:nth-child(2) @button',
+                'div.z-row:not(row) > .x': '@div.z-row:not(row) > .x'}
+    fails += [f"to_zk_selector({css!r}): expected {want!r}, got {to_zk_selector(css)!r}"
+              for css, want in rewrites.items() if to_zk_selector(css) != want]
+    for locator, want, state in (
+            ('radio[label="Escalated"]', "Escalated", "z-radio-on"),
+            ('@radio[label="Escalated"]', "Escalated", "z-radio-on"),
+            ('checkbox[label="Set up accounts and email"]', "Set up accounts and email", "z-checkbox-on"),
+            ('$queueRows > row:nth-child(2) button', "Take support", None),
+            ('$outcome radio[value="Resolved"]', "Resolved", "z-radio-on")):
+        fails += locator_reaches(locator, want, state)
+    code, out, clicks, dom = locator_run("--click", "button")   # plain CSS: Playwright's, unmarked
+    if code != 0 or clicks[0]["result"] != "server event" or reached(dom) is not None:
+        fails.append(f"--click 'button': plain CSS should still be answered by CSS alone:\n{out}")
+    return fails
+
+
+def check_a47_a_text_locator_clicks_the_control_that_reads_that():
+    """A47: `text=Escalated` clicks the visible element whose own text or label matches: exact before
+    contains, a button or link before a label. "Save and close" comes first in the DOM, yet
+    `text=Save` takes the button that says exactly Save; `text=Take` (contains only) takes the
+    first button; a radio and a checkbox are reached through their label."""
+    fails = []
+    for locator, want in (("text=Save", "Save"), ("text=Take", "Take billing"),
+                          ("text=escalated", "Escalated"), ("text=Set up accounts", "Set up accounts and email")):
+        fails += locator_reaches(locator, want)
+    return fails
+
+
+def check_a48_a_miss_names_locators_that_would_match():
+    """A48: `no match` and `failed` end with `try: ...` -- up to 5 locators for widgets whose id,
+    label or value is close to the word the selector used, or of the component type it named -- and
+    the JSON `clicks[].candidates` carries the same list. A selector that matches nothing and
+    resembles nothing gets no `try:`."""
+    cases = {'$escalatedRadio': ["$radioEscalated", '@radio[label="Escalated"]'],
+             'radio[label="Escalatd"]': ["$radioEscalated", '@radio[label="Escalated"]'],
+             'text=Escalatd': ['@radio[label="Escalated"]'],
+             '$queueRows > row:nth-child(9) button': ['@button[label="Take billing"]']}
+    fails = []
+    for locator, want in cases.items():
+        code, out, clicks, _ = locator_run("--click", locator)
+        row = clicks[0] if clicks else {}
+        found = row.get("candidates") or []
+        if code != 0 or row.get("result") != "no match":
+            fails.append(f"--click {locator!r}: expected exit 0 and `no match`, got {code}, {row.get('result')}")
+        if not set(want) <= set(found) or len(found) > 5:
+            fails.append(f"--click {locator!r}: expected candidates {want} (at most 5), got {found}")
+        if found and f"try: {', '.join(found)}" not in out:
+            fails.append(f"--click {locator!r}: CLICKS: does not print the candidates:\n{out}")
+    _, out, clicks, _ = locator_run("--click", "zzzzqqqq")
+    if clicks[0]["candidates"] or "try:" in out:
+        fails.append(f"--click 'zzzzqqqq': a miss that resembles nothing should suggest nothing: {clicks[0]}")
+    return fails
+
+
 def check_a40_hidden_lines_carry_selectors_the_flags_accept():
     """A40: every HIDDEN: line ends in a selector --probe finds, and a tab's panel names the
     click that opens it.
@@ -2058,6 +2169,10 @@ CHECKS = [
     ("A44 live clicks+typing", check_a44_clicks_and_typing_reach_the_controller_on_a_live_render),
     ("A44b isolated steps  ", check_a44b_an_isolated_render_keeps_the_server_event_row),
     ("A44c --type syntax   ", check_a44c_type_spec_splits_at_the_first_equals_outside_brackets),
+    ("A45 $id + combinator ", check_a45_a_zul_id_can_be_followed_by_a_combinator),
+    ("A46 ZUL-style locator", check_a46_zul_style_locators_resolve_against_the_widget_tree),
+    ("A47 text= locator    ", check_a47_a_text_locator_clicks_the_control_that_reads_that),
+    ("A48 miss suggestions ", check_a48_a_miss_names_locators_that_would_match),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

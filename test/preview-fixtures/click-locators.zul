@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Locator fixture (A45-A48): controls a writer aims a click at. A button that has been clicked
+  disables itself (autodisable), a checkbox or radio that has been clicked turns on, so the DOM
+  dump says which element each locator reached. "Save and close" comes before "Save" on purpose:
+  `text=Save` must take the exact match, not the first one that contains the words.
+-->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout>
+        <grid id="queueGrid">
+            <columns>
+                <column label="Queue"/>
+                <column label="Action"/>
+            </columns>
+            <rows id="queueRows">
+                <row><label value="Billing"/><button id="takeBilling" label="Take billing" autodisable="self" onClick=""/></row>
+                <row><label value="Support"/><button id="takeSupport" label="Take support" autodisable="self" onClick=""/></row>
+                <row><label value="Sales"/><button id="takeSales" label="Take sales" autodisable="self" onClick=""/></row>
+            </rows>
+        </grid>
+        <radiogroup id="outcome">
+            <radio id="radioResolved" label="Resolved" value="Resolved"/>
+            <radio id="radioEscalated" label="Escalated" value="Escalated"/>
+        </radiogroup>
+        <checkbox id="accounts" label="Set up accounts and email"/>
+        <button id="saveClose" label="Save and close" autodisable="self" onClick=""/>
+        <button id="save" label="Save" autodisable="self" onClick=""/>
+    </vlayout>
+</zk>
