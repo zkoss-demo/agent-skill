@@ -7,7 +7,10 @@ Map visual UI elements from screenshots/mockups to ZK components. Use ZK compone
 Read this when the user hands you a UI image (screenshot or mockup). Do it before Step 1; its
 findings feed Step 1 and Step 2.
 
-1. **Visual Breakdown**: identify every UI element (layout, inputs, buttons, tables, navigation).
+1. **Visual Breakdown**: identify every UI element (layout, inputs, buttons, tables, navigation),
+   including the marks that carry structure: a line joining timeline or stepper nodes, a connector
+   between a tree's levels, a divider between groups, a progress track. They are easy to drop
+   because they hold no data; list them, and check each one in the render against the mockup.
 2. **Component & Layout Strategy**: map each to a ZK component with the tables below and pick the
    overall layout (`<borderlayout>`, nested `<vlayout>`, …).
 3. **Tab Content Scope**: items that switch with tabs go INSIDE `<tabpanel>`. See
