@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.17.0"
+  version: "3.17.1"
 ---
 # ZUL Writer
 
@@ -519,7 +519,10 @@ to read from the renders.
 - **Figures in a column line up**: amounts and times use `font-variant-numeric: tabular-nums`,
   amounts align right in the cell and in their input (`style="text-align:right"`) under a
   right-aligned header, and a time from more than one place names its time zone.
-- **Clickable items** (rows, links, cards) look clickable: cursor, hover or link style. A small
+- **Clickable items** (rows, links, cards, empty slots) look clickable before the pointer reaches
+  them — a chevron on a row that opens details, a "+" or "Book" hint in a free slot, link styling;
+  a cursor or a hover tint alone is found only by trial, and judges of the static render flagged it
+  on three pages. A small
   control (toggle, icon button) is at least 24×24 px and does not overlap another click target.
 - **The selection stays findable**: when a collapse, filter or page change hides the selected item,
   show where it is (expand to it, mark its collapsed parent) or clear the selection and its details.
