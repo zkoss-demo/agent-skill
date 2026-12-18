@@ -707,13 +707,14 @@ not yet know what to probe, then grep the file. It is a file rather than a block
 measured, a typical generated page is ~24 KB of DOM but a 200-row grid is **231 KB**, and data
 tables are exactly what this skill generates.
 
-## Clicking and typing before the capture (`--click`, `--type`)
+## Clicking and typing before the capture (`--click`, `--type`, `--select`, `--drag`)
 
 `--click '<selector>'` clicks the first element matching the selector after ZK has mounted and
 before the image is taken. `--type '<selector>=<text>'` fills an input with the text and leaves it
 (Tab), so `onChange` fires: use it for the states that come from input, such as a filter text or a
-value the page must reject. Both are repeatable and share one order, the one on the command line;
-the image and every block after `CLICKS:` (`LAYOUT:`, `STATE:`, `HIDDEN:`, `PROBE:`) describe the
+value the page must reject. `--select '<selector>=<item label>'` chooses an item from a dropdown and
+`--drag '<source>=><target>'` drags one node onto another (both below). All four are repeatable and
+share one order, the one on the command line; the image and every block after `CLICKS:` (`LAYOUT:`, `STATE:`, `HIDDEN:`, `PROBE:`) describe the
 page after them.
 
 **Locators.** ZK gives every widget a generated uuid as its DOM id, so the id written in the `.zul`
@@ -728,6 +729,45 @@ first row that fits is used:
 | `text=Words` | the visible control whose own text or label reads that: an exact reading before a partial one (ignoring case), a button or link before a label | `text=Escalated`, `text=Save` |
 | `@name[prop="x"]` | ZK's own selector over the widget tree: ZUL component names and their properties, with the usual `:nth-child()` and combinators | `@radio[label="Escalated"]` |
 | any selector | plain CSS against the rendered DOM; if it matches nothing, the same selector is read with its type names as ZUL components, so `radio[label="Escalated"]` works without the `@` | `checkbox[label="Set up accounts and email"]` |
+
+**Reaching a state.** One step each, with the locators writers use (steps run in order; on a live
+render each reaches the controller):
+
+| To reach | Write |
+|---|---|
+| a tab, a popup's opener, a collapsed caption | `--click 'text=History'` |
+| an item of a dropdown (`combobox`, `bandbox`, `selectbox`, `listbox mold="select"`) | `--select '$assignee=Alice Wong'` |
+| text typed into a filter, a value the page must reject | `--type '$filter=urgent'` (a `readonly` input cannot be typed into: use `--select`) |
+| the value committed, as a user leaves the field | `--type '$amount=100'` (it presses Tab, so `onChange` fires) |
+| a submitted form | `--type '$name=Ann' --click 'text=Save'` |
+| a card moved to another column | `--drag 'text=SD-1001=>text=In Progress'` (a droppable header or body, `$id` or text) |
+
+Combine them in the order a user would: `--select '$assignee=Alice Wong' --drag
+'text=SD-1001=>text=In Progress'` renders the board filtered, after one card moved. Check the
+*filtered* page, not only the first paint: a header count that ignores the filter shows only there.
+
+**`--select` chooses like a user.** A native `<select>` (`selectbox`, `listbox mold="select"`)
+takes the option by its label; any other dropdown (`combobox`, `bandbox`) is opened with a click and
+the popup item reading that label (exact text) is clicked. Measured on launcher 2.1.0, ZK 10.3.0.1,
+live render: a `readonly` combobox, a selectbox, a `listbox mold="select"` and a bandbox whose
+`onSelect` ran an `@command` each changed the echo label (`ok (server)`); an item the dropdown
+lacks is `failed ... the dropdown has no item reading 'X' -- it offers: ...`. What `--click` and
+`--type` alone do: `--click '$assignee'` then `--click 'text=Alice Wong'` also works for a combobox
+and a bandbox (two steps); an editable combobox takes `--type '$cb input=Alice Wong'` when the text
+is exactly an item's label (anything else only autocompletes and sends nothing); a native
+`<select>` takes neither, since its options are not elements a click can reach, and a readonly
+input cannot be filled. The chosen item is read back like a typed value (`value changed` when the
+field no longer shows it); a bandbox's input does not show the choice, so it is not compared.
+
+**`--drag` presses, moves and releases.** It scrolls both nodes into view, presses the mouse on
+the centre of the source, moves to the centre of the target in 12 steps and releases, which is what
+ZK's `draggable="x"` / `droppable="x"` (the same value on both) and `onDrop` react to. Separator
+`=>`: split at the first one outside `[...]` and quotes, so selectors keep their `=` (`text=SD-1`)
+and `>` combinators; write `=>` only between the two locators. Measured live: a card dropped on a
+`droppable` div ran `onDrop` in the composer, and a MVVM board's `@command('drop')` moved a card to
+another column (`ok (server)`, the image showed it). Source and target must both be on screen after
+scrolling; a miss names which of the two matched nothing. Rows read `drag <source> => <target>`;
+the JSON row carries `target`.
 
 A click on a checkbox or radio lands on its label, as a user's does. `--type` takes the same locators
 and must reach the `<input>` itself: `$name` for a textbox, `$cb input` for a combobox (`text=` is for
@@ -814,8 +854,8 @@ within 5s -- hidden, covered or disabled; a menuitem inside a closed menupopup i
 click its menu first). Steps behave as a user's do, so a click anywhere else closes an open popup or
 dropdown: put the step that opens one last. On the launcher's error page no step runs and the line
 reads `CLICKS: skipped`. `--report json` carries the same list under `clicks` (null without either
-flag), each row with `action` (`click` or `type`), `selector`, `text` (null for a click), `result`,
-`detail` and `readBack` (the typed field's text after the step); `controllers.liveAu` says whether the render was live.
+flag), each row with `action` (`click`, `type`, `select` or `drag`), `selector`, `text` (null for a click or a drag), `target` (the drop locator of a drag, else null), `result`,
+`detail` and `readBack` (the typed or chosen field's text after the step); `controllers.liveAu` says whether the render was live.
 
 ## Event listeners (`--listeners`)
 

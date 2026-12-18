@@ -1630,10 +1630,16 @@ CLICKED_LABEL, TYPED_LABEL = "handled by the composer", "typed: a=b c"
 def server_event_run(*flags):
     """Render server-events.zul with these flags, with the JSON report and the DOM dump read
     back: (exit code, stdout, report dict, DOM text, PNG bytes)."""
+    return fixture_run(SERVER_EVENTS, *flags)
+
+
+def fixture_run(zul, *flags):
+    """Render one preview fixture with these flags: (exit code, stdout, report dict, DOM text,
+    PNG bytes)."""
     with tempfile.TemporaryDirectory() as tmp:
         png, report_path = Path(tmp) / "o.png", Path(tmp) / "r.json"
         code, out, _ = cli("--launcher-jar", JAR, "--out", str(png), "--report", f"json:{report_path}",
-                           "--dump-dom", *flags, str(SERVER_EVENTS))
+                           "--dump-dom", *flags, str(zul))
         data = json.loads(report_path.read_text()) if report_path.is_file() else {}
         dom = png.with_suffix(".dom.html")
         return (code, out, data, dom.read_text() if dom.is_file() else "",
@@ -1697,11 +1703,99 @@ def check_a44c_type_spec_splits_at_the_first_equals_outside_brackets():
              "input[name=q]=x": ("input[name=q]", "x"),
              "input[name='a=b']=": ("input[name='a=b']", ""),
              "$cb input=": ("$cb input", "")}
-    fails = [f"type_step({spec!r}): expected {want}, got {tuple(type_step(spec)[1:])}"
-             for spec, want in cases.items() if tuple(type_step(spec)[1:]) != want]
+    fails = [f"type_step({spec!r}): expected {want}, got {tuple(type_step(spec)[1:3])}"
+             for spec, want in cases.items() if tuple(type_step(spec)[1:3]) != want]
     code, _, err = cli("--launcher-jar", JAR, "--type", "no-equals-sign", str(GOLDEN))
     if code != 3 or "<css-selector>=<text>" not in err:
         fails.append(f"--type without '=': expected usage error 3 naming the syntax, got {code}: {err}")
+    return fails
+
+
+DROPDOWNS = FIXTURES / "dropdowns.zul"
+DRAG_DROP = FIXTURES / "drag-drop.zul"
+
+
+def check_a56_select_chooses_from_every_kind_of_dropdown():
+    """A56: `--select '<locator>=<item label>'` chooses from a combobox, a selectbox, a
+    `listbox mold="select"` and a bandbox, and each choice reaches the ViewModel's @command (on a
+    live render the echo label shows it, and the row is `ok (server)`). An item the dropdown does
+    not have is a `failed` row that names what it offers. The same choices with --click alone fail
+    on the native selects, which is why the step exists."""
+    code, out, data, dom, png = fixture_run(
+        DROPDOWNS, "--run-controllers", "--select", "$assignee=Alice Wong", "--select", "$sel=Green",
+        "--select", "$lst=Large", "--select", "$band=South", "--select", "$assignee=Carol")
+    if code != 0:
+        return [f"select steps: expected exit 0, got {code}\n{out}"]
+    live = (data.get("controllers") or {}).get("liveAu")
+    rows = [(c["action"], c["selector"], c["result"]) for c in data.get("clicks") or []]
+    served = "ok (server)" if live else "server event"
+    expected = [("select", "$assignee", served), ("select", "$sel", served),
+                ("select", "$lst", served), ("select", "$band", served),
+                ("select", "$assignee", "failed")]
+    fails = []
+    if rows != expected:
+        fails.append(f"steps (live AU: {live}): expected {expected}, got {rows}")
+    if "select $assignee = Alice Wong" not in out:
+        fails.append(f"CLICKS: has no row naming the chosen item:\n{out}")
+    if "it offers: Alice Wong, Bob Lee" not in out:
+        fails.append(f"a missing item does not name what the dropdown offers:\n{out}")
+    shown = [label in dom for label in (">Alice Wong<", ">Green<", ">Large<", ">South<")]
+    if shown != [bool(live)] * 4:
+        fails.append(f"after the steps the DOM should show the echoed choices exactly when AU is "
+                     f"live ({live}); saw {shown}")
+    if not png:
+        fails.append("no PNG written")
+    return fails
+
+
+def check_a57_drag_drops_a_card_on_a_droppable_and_the_server_hears_it():
+    """A57: `--drag '<source>=><target>'` presses on the source, moves and releases on the
+    target, so ZK's draggable/droppable raises onDrop in the composer (live render: `ok (server)`,
+    the card is in the second lane and the status label names it). A target that matches nothing
+    is a `no match` row for that locator."""
+    code, out, data, dom, png = fixture_run(
+        DRAG_DROP, "--run-controllers", "--drag", "$card=>$done", "--drag", "$card=>$nowhere")
+    if code != 0:
+        return [f"drag steps: expected exit 0, got {code}\n{out}"]
+    live = (data.get("controllers") or {}).get("liveAu")
+    rows = [(c["action"], c["selector"], c["target"], c["result"]) for c in data.get("clicks") or []]
+    served = "ok (server)" if live else "server event"
+    expected = [("drag", "$card", "$done", served), ("drag", "$card", "$nowhere", "no match")]
+    fails = []
+    if rows != expected:
+        fails.append(f"steps (live AU: {live}): expected {expected}, got {rows}")
+    if "drag $card => $done" not in out:
+        fails.append(f"CLICKS: has no row naming source and target:\n{out}")
+    if ("Card A dropped in done" in dom) != bool(live):
+        fails.append(f"the status label should name the drop exactly when AU is live ({live})")
+    if not png:
+        fails.append("no PNG written")
+    return fails
+
+
+def check_a58_select_and_drag_specs_split_outside_brackets():
+    """A58: `--select` splits like `--type` (first '=' outside [...] and quotes); `--drag` splits
+    at the first '=>' outside them, so `text=SD-1=>text=Done` and an attribute selector keep their
+    own '='; a spec missing a side is a usage error naming the syntax."""
+    sys.path.insert(0, str(SCRIPT.parent))
+    from preview.steps import drag_step, select_step
+    select_cases = {"$cb=Alice Wong": ("$cb", "Alice Wong"),
+                    "input[name=q]=a=b": ("input[name=q]", "a=b")}
+    drag_cases = {"$card=>$done": ("$card", "$done"),
+                  "text=SD-1=>text=In Progress": ("text=SD-1", "text=In Progress"),
+                  "div[data-x='a=>b']=>$lane": ("div[data-x='a=>b']", "$lane"),
+                  "$rows > row:nth-child(2)=>$lane": ("$rows > row:nth-child(2)", "$lane")}
+    fails = [f"select_step({spec!r}): expected {want}, got {tuple(select_step(spec)[1:3])}"
+             for spec, want in select_cases.items() if tuple(select_step(spec)[1:3]) != want]
+    fails += [f"drag_step({spec!r}): expected {want}, got {(drag_step(spec).selector, drag_step(spec).target)}"
+              for spec, want in drag_cases.items()
+              if (drag_step(spec).selector, drag_step(spec).target) != want]
+    for flag, spec, syntax in (("--select", "no-equals", "<css-selector>=<item label>"),
+                               ("--drag", "$card", "<source selector>=><target selector>"),
+                               ("--drag", "$card=>", "<source selector>=><target selector>")):
+        code, _, err = cli("--launcher-jar", JAR, flag, spec, str(GOLDEN))
+        if code != 3 or syntax not in err:
+            fails.append(f"{flag} {spec!r}: expected usage error 3 naming the syntax, got {code}: {err}")
     return fails
 
 
@@ -2365,6 +2459,9 @@ CHECKS = [
     ("A53 cell ellipsis    ", check_a53_a_child_that_makes_a_cell_draw_an_ellipsis_is_reported),
     ("A54 main action fold ", check_a54_a_main_action_below_the_first_screen_is_an_informational_finding),
     ("A55 empty fill       ", check_a55_a_box_left_mostly_empty_is_an_informational_finding),
+    ("A56 --select         ", check_a56_select_chooses_from_every_kind_of_dropdown),
+    ("A57 --drag           ", check_a57_drag_drops_a_card_on_a_droppable_and_the_server_hears_it),
+    ("A58 select/drag specs", check_a58_select_and_drag_specs_split_outside_brackets),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

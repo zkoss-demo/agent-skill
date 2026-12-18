@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Drag and drop fixture (A57): a card that can be dragged onto either lane. The composer moves the
+  dropped card into the lane and names it in #status, so the image shows the drop reached the server.
+-->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout apply="zwriter.previewfixtures.DragDropComposer">
+        <hlayout>
+            <div id="todo" droppable="card" width="200px" height="120px" style="border: 1px solid #888">
+                <label value="To do"/>
+                <label id="card" value="Card A" draggable="card" style="display: block; border: 1px solid #36c; padding: 6px"/>
+            </div>
+            <div id="done" droppable="card" width="200px" height="120px" style="border: 1px solid #888">
+                <label value="Done"/>
+            </div>
+        </hlayout>
+        <label id="status" value="nothing dropped"/>
+    </vlayout>
+</zk>

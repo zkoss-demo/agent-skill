@@ -24,7 +24,7 @@ from .text_report import build_summary, emit_summary
 from .launcher_jar import LauncherJar, launcher_line, resolve_launcher
 from .listeners import emit_listeners, fetch_listeners, summarize_listeners
 from .bindings import check_bindings, emit_bindings
-from .steps import click_step, type_step
+from .steps import click_step, drag_step, select_step, type_step
 from .mockup import mockup_width, png_size
 from .report import _report_spec, report_for_run, report_for_skip, report_target, screenshot_path, write_report
 
@@ -122,6 +122,22 @@ def parse_args(argv):
                              "order and CLICKS: rows as --click. The field is read back afterwards: "
                              "`value changed` when it no longer reads what was typed (the page "
                              "discarded it), `rejected` when ZK's error box refused it.")
+    parser.add_argument("--select", action="append", dest="steps", default=[], type=select_step,
+                        metavar="<selector>=<item label>",
+                        help="choose an item from a dropdown before the capture, as a user "
+                             "does: a native <select> (selectbox, listbox mold=\"select\") takes "
+                             "the option directly; a combobox or bandbox is opened and its "
+                             "popup item with that label clicked. Splits at the first '=' "
+                             "outside [...] and quotes. Same selectors, order, CLICKS: rows and "
+                             "read-back as --type.")
+    parser.add_argument("--drag", action="append", dest="steps", default=[], type=drag_step,
+                        metavar="<source>=><target>",
+                        help="drag the first element matching <source> onto the first matching "
+                             "<target> before the capture: mouse down on the source's centre, "
+                             "move in steps, mouse up on the target's centre, which is what "
+                             "ZK's draggable/droppable and onDrop react to. Splits at the first "
+                             "'=>' outside [...] and quotes. Same selectors, order and CLICKS: "
+                             "rows as --click.")
     parser.add_argument("--listeners", action="store_true",
                         help="also list every event listener on the rendered page and what "
                              "handles it (@Listen, @command, forward, zscript, ...), with the "

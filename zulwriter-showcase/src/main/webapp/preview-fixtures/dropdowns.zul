@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Dropdown fixture (A56): four ways a page offers a choice, each bound to a ViewModel that echoes
+  the chosen label in its own label. The steps that choose from them must reach the ViewModel
+  (live render only).
+-->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout viewModel="@id('vm') @init('zwriter.previewfixtures.DropdownViewModel')">
+        <hlayout>
+            <combobox id="assignee" readonly="true"
+                      onSelect="@command('pickCombobox', item=self.selectedItem.label)">
+                <comboitem label="Alice Wong"/>
+                <comboitem label="Bob Lee"/>
+            </combobox>
+            <label id="comboboxOut" value="@load(vm.combobox)"/>
+        </hlayout>
+        <hlayout>
+            <selectbox id="sel" model="@load(vm.colors)"
+                       onSelect="@command('pickSelectbox', item=vm.colors.get(self.selectedIndex))">
+                <template name="model"><label value="${each}"/></template>
+            </selectbox>
+            <label id="selectboxOut" value="@load(vm.selectbox)"/>
+        </hlayout>
+        <hlayout>
+            <listbox id="lst" mold="select"
+                     onSelect="@command('pickListbox', item=self.selectedItem.label)">
+                <listitem label="Small"/>
+                <listitem label="Large"/>
+            </listbox>
+            <label id="listboxOut" value="@load(vm.listbox)"/>
+        </hlayout>
+        <hlayout>
+            <bandbox id="band" readonly="true">
+                <bandpopup>
+                    <listbox width="150px"
+                             onSelect="@command('pickBandbox', item=self.selectedItem.label)">
+                        <listitem label="North"/>
+                        <listitem label="South"/>
+                    </listbox>
+                </bandpopup>
+            </bandbox>
+            <label id="bandboxOut" value="@load(vm.bandbox)"/>
+        </hlayout>
+    </vlayout>
+</zk>

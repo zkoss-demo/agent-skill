@@ -73,6 +73,16 @@ def emit_probe(probes):
             print(f"    ... and {total - len(shown)} more")
 
 
+def _step_description(step):
+    """What the step did, as the CLICKS: row names it: the locator alone for a click."""
+    action, selector = step.get("action"), step["selector"]
+    if action in ("type", "select"):
+        return f"{action} {selector} = {step['text']}"
+    if action == "drag":
+        return f"drag {selector} => {step['target']}"
+    return selector
+
+
 def emit_clicks(clicks):
     """Omitted entirely when neither --click nor --type was passed. Printed before LAYOUT because it says
     which state every later block was measured in: the image and the findings are of the page
@@ -83,7 +93,7 @@ def emit_clicks(clicks):
                    f"the page after them")
     width = max(len(c["result"]) for c in clicks)
     for click in clicks:
-        target = click["selector"] if click.get("action") != "type" else f"type {click['selector']} = {click['text']}"
+        target = _step_description(click)
         line = f"  - {click['result'].ljust(width)} | {target}"
         if click.get("detail"):
             line += f" | {click['detail']}"

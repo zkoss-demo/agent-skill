@@ -450,7 +450,7 @@ def _close_browser(browser):
             browser.close()
 
 
-# --- Acting before the capture (--click, --type) ---------------------------
+# --- Acting before the capture (--click, --type, --select, --drag) ---------------------------
 # What happens to an event that reaches for the server depends on the render, and the launcher
 # says which per PAGE response (X-ZK-Preview-AU: live, launcher 2.1.0 and later). On a live render
 # the desktop is kept and /zkau is handled by ZK itself, so @Listen, @Command and onChange run and
@@ -467,6 +467,10 @@ CLICK_TIMEOUT_MS = 5000      # actionability wait for one click; a hidden target
 CLICK_QUIET_MS = 300         # ZK queues an event before posting it; give it time to leave
 AU_POLL_MS = 50
 
+READ_BACK_ACTIONS = ("type", "select")
+UNREACHABLE_AS = {"click": "clickable", "type": "editable", "select": "clickable",
+                  "drag": "draggable"}
+
 # Waiting for the zAu queue to drain right after a click read stale values 20/20 on launcher
 # 2.1.0: the answer has not arrived yet, so zAu has nothing in flight. The order that held, 0/20
 # stale, is the /zkau response first, then this.
@@ -477,13 +481,62 @@ ZK_AU_IDLE = "() => !!window.zAu && !zAu.processing()"
 READ_BACK_JS = read_js("read-back.js")
 
 
-def _act(locator, step):
-    """What the user does: a click, or typing the text and leaving the field so onChange fires."""
+DRAG_MOVE_STEPS = 12         # ZK starts a drag after the pointer has moved a few pixels
+POPUP_ITEMS = '[class*="-popup"]:visible'   # a combobox's or bandbox's open dropdown
+
+
+def _act(page, locator, step, destination):
+    """What the user does: a click, typing the text and leaving the field so onChange fires,
+    choosing an item from a dropdown, or dragging one node onto another."""
     if step.action == "type":
         locator.fill(step.text, timeout=CLICK_TIMEOUT_MS)
         locator.press("Tab", timeout=CLICK_TIMEOUT_MS)
+    elif step.action == "select":
+        _choose(page, locator, step.text)
+    elif step.action == "drag":
+        _drag(page, locator, destination)
     else:
         locator.click(timeout=CLICK_TIMEOUT_MS)
+
+
+def _choose(page, dropdown, label):
+    """A native <select> (selectbox, `listbox mold="select"`) takes its option directly; any
+    other dropdown is opened with a click and its popup item with that label is clicked."""
+    if dropdown.evaluate("node => node.tagName") == "SELECT":
+        options = dropdown.locator("option")
+        if label not in options.all_inner_texts():
+            raise _no_such_item(label, options.all_inner_texts())
+        dropdown.select_option(label=label, timeout=CLICK_TIMEOUT_MS)
+        return
+    dropdown.click(timeout=CLICK_TIMEOUT_MS)
+    popup = page.locator(POPUP_ITEMS)
+    item = popup.get_by_text(label, exact=True)
+    if not item.count():
+        raise _no_such_item(label, [line for text in popup.all_inner_texts()
+                                    for line in text.splitlines()])
+    item.first.click(timeout=CLICK_TIMEOUT_MS)
+
+
+def _no_such_item(label, offered):
+    offered = [" ".join(line.split()) for line in offered if line.strip()]   # ZK pads with nbsp
+    return ValueError(f"the dropdown has no item reading {label!r}"
+                      + (f" -- it offers: {', '.join(offered)}" if offered else ""))
+
+
+def _drag(page, source, destination):
+    """Mouse down on the source's centre, move to the destination's centre in steps, mouse up."""
+    source.scroll_into_view_if_needed(timeout=CLICK_TIMEOUT_MS)
+    destination.scroll_into_view_if_needed(timeout=CLICK_TIMEOUT_MS)
+    start, end = _centre(source), _centre(destination)
+    page.mouse.move(*start)
+    page.mouse.down()
+    page.mouse.move(*end, steps=DRAG_MOVE_STEPS)
+    page.mouse.up()
+
+
+def _centre(locator):
+    box = locator.bounding_box(timeout=CLICK_TIMEOUT_MS)
+    return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
 
 
 class _AuTraffic:
@@ -513,23 +566,28 @@ class _AuTraffic:
 
 
 def _run_steps(page, steps, clicks, timeout_ms, live_au):
-    """Run each --click / --type step in order, appending one result per step. Never raises:
+    """Run each --click / --type / --select / --drag step in order, appending one result per step. Never raises:
     a step that cannot happen is a result to report, not a reason to lose the render."""
     from playwright.sync_api import TimeoutError as PWTimeout
 
     traffic = _AuTraffic(page)
     for step in steps:
         result = {"action": step.action, "selector": step.selector, "text": step.text,
-                  "result": "ok", "detail": None, "readBack": None, "candidates": []}
+                  "target": step.target, "result": "ok", "detail": None, "readBack": None,
+                  "candidates": []}
+        mark = str(len(clicks))
         try:
-            target = locate(page, step.selector, str(len(clicks)))
-            if target is None:
-                result.update(result="no match", detail=_miss_detail(step.selector))
-                _add_suggestions(page, step, result)
+            target = locate(page, step.selector, mark)
+            destination = (locate(page, step.target, mark + "-target")
+                           if target is not None and step.action == "drag" else None)
+            missed = _missed_selector(step, target, destination)
+            if missed:
+                result.update(result="no match", detail=_miss_detail(missed))
+                _add_suggestions(page, missed, result)
                 clicks.append(result)
                 continue
             sent_before = traffic.sent
-            _act(target.first, step)
+            _act(page, target.first, step, destination and destination.first)
             page.wait_for_timeout(CLICK_QUIET_MS)
             if traffic.sent > sent_before:
                 _report_server_event(page, result, traffic, timeout_ms, live_au)
@@ -537,33 +595,44 @@ def _run_steps(page, steps, clicks, timeout_ms, live_au):
                 page.wait_for_function(ZK_READY, timeout=timeout_ms)
             with contextlib.suppress(PWTimeout):
                 page.wait_for_load_state("networkidle", timeout=2000)
-            if step.action == "type":
-                _report_read_back(page, step, result, mark=str(len(clicks)))
+            if step.action in READ_BACK_ACTIONS:
+                _report_read_back(page, step, result, mark)
         except PWTimeout:
-            result.update(result="failed", detail=f"not {'editable' if step.action == 'type' else 'clickable'} "
-                                                  f"within {CLICK_TIMEOUT_MS // 1000}s (hidden, "
-                                                  f"covered or disabled)")
-            _add_suggestions(page, step, result)
+            result.update(result="failed", detail=f"not {UNREACHABLE_AS[step.action]} within "
+                                                  f"{CLICK_TIMEOUT_MS // 1000}s (hidden, covered "
+                                                  f"or disabled)")
+            _add_suggestions(page, step.selector, result)
         except Exception as failure:
             result.update(result="failed", detail=str(failure).splitlines()[0])
-            _add_suggestions(page, step, result)
+            _add_suggestions(page, step.selector, result)
         debug(step.action, f"{step.selector}: {result['result']}")
         clicks.append(result)
 
 
+def _missed_selector(step, target, destination):
+    """The locator of the step that matched nothing, or None."""
+    if target is None:
+        return step.selector
+    if step.action == "drag" and destination is None:
+        return step.target
+    return None
+
+
 def _report_read_back(page, step, result, mark):
-    """Read the typed field after the round trip. A message in ZK's error box is a rejection; a
-    value that is not what was typed (see steps.represents) was changed or thrown away by the page.
-    Either replaces an `ok` that would read as "the page took it"."""
+    """Read the typed or chosen field after the round trip. A message in ZK's error box is a
+    rejection; a value that is not what was typed (see steps.represents) was changed or thrown
+    away by the page. Either replaces an `ok` that would read as "the page took it". A dropdown
+    whose input does not show the choice (a bandbox) has nothing to compare."""
     read = page.evaluate(READ_BACK_JS, {"mark": mark})
     if read is None:
         return
     result["readBack"] = read["value"]
     if read["rejected"]:
         result.update(result="rejected", detail=read["rejected"])
-    elif not represents(step.text, read["value"]):
+    elif read["showsChoice"] and not represents(step.text, read["value"]):
+        did = "typed" if step.action == "type" else "chose"
         result.update(result="value changed",
-                      detail=f"typed {step.text!r}, the field reads {read['value']!r} after the round trip")
+                      detail=f"{did} {step.text!r}, the field reads {read['value']!r} after the round trip")
 
 
 def _miss_detail(selector):
@@ -574,9 +643,9 @@ def _miss_detail(selector):
     return "nothing on the page matches it" + (f" -- {hint}" if hint else "")
 
 
-def _add_suggestions(page, step, result):
+def _add_suggestions(page, selector, result):
     """Name locators that would match something close, so the writer can retry once correctly."""
-    result["candidates"] = suggest(page, step.selector)
+    result["candidates"] = suggest(page, selector)
     if result["candidates"]:
         result["detail"] += " -- try: " + ", ".join(result["candidates"])
 

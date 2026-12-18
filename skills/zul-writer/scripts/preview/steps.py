@@ -1,4 +1,5 @@
-"""The actions a caller asks for before the capture (--click, --type), in command-line order."""
+"""The actions a caller asks for before the capture (--click, --type, --select, --drag), in
+command-line order."""
 
 import argparse
 import re
@@ -7,9 +8,13 @@ from typing import NamedTuple, Optional
 
 
 class PreviewStep(NamedTuple):
-    action: str                 # "click" or "type"
-    selector: str
-    text: Optional[str] = None  # only a "type" step has text
+    action: str                   # "click", "type", "select" or "drag"
+    selector: str                 # what is clicked, typed into, chosen from, or picked up
+    text: Optional[str] = None    # "type": the text; "select": the item label
+    target: Optional[str] = None  # "drag": the locator the source is dropped on
+
+
+DRAG_SEPARATOR = "=>"
 
 
 def click_step(selector: str) -> PreviewStep:
@@ -19,6 +24,27 @@ def click_step(selector: str) -> PreviewStep:
 def type_step(spec: str) -> PreviewStep:
     """`<selector>=<text>`, split at the first '=' that is outside [...] and quotes, so an
     attribute selector (`input[name=q]`) keeps its '=' and the text may contain any."""
+    return PreviewStep("type", *_split(spec, "=", "<css-selector>=<text>"))
+
+
+def select_step(spec: str) -> PreviewStep:
+    """`<selector>=<item label>`, split like a --type spec."""
+    return PreviewStep("select", *_split(spec, "=", "<css-selector>=<item label>"))
+
+
+def drag_step(spec: str) -> PreviewStep:
+    """`<source>=><target>`, split at the first '=>' outside [...] and quotes. A selector
+    cannot hold '=>' there: '=' only follows an attribute name, '>' is a combinator."""
+    expected = "<source selector>=><target selector>"
+    source, target = _split(spec, DRAG_SEPARATOR, expected)
+    if not target.strip():
+        raise argparse.ArgumentTypeError(f"expected {expected}, got {spec!r}")
+    return PreviewStep("drag", source, target=target.strip())
+
+
+def _split(spec, separator, expected):
+    """(left, right) at the first `separator` outside [...] and quotes. The left side must not be
+    empty; the right may be, since a --type may clear a field."""
     depth, quote = 0, None
     for index, char in enumerate(spec):
         if quote:
@@ -29,12 +55,12 @@ def type_step(spec: str) -> PreviewStep:
             depth += 1
         elif char == "]":
             depth -= 1
-        elif char == "=" and depth == 0:
-            selector, text = spec[:index].strip(), spec[index + 1:]
-            if not selector:
+        elif depth == 0 and spec.startswith(separator, index):
+            left, right = spec[:index].strip(), spec[index + len(separator):]
+            if not left:
                 break
-            return PreviewStep("type", selector, text)
-    raise argparse.ArgumentTypeError(f"expected <css-selector>=<text>, got {spec!r}")
+            return left, right
+    raise argparse.ArgumentTypeError(f"expected {expected}, got {spec!r}")
 
 
 _NUMBER = re.compile(r"[+-]?\d[\d,]*(\.\d+)?|[+-]?\.\d+")

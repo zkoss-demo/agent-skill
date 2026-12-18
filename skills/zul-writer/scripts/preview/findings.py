@@ -374,8 +374,9 @@ def emit_next_state(state, controllers_value, zul: Path, live_au=False):
         return
     targets, omitted = _next_targets(state, zul)
     left_out = f" {omitted} more hidden or empty component(s) are not named (see HIDDEN: / EMPTY:)." if omitted else ""
-    how = (f"--click and --type what a user would (a button, a filter text, one value the page "
-           f"must reject) -- this render is live, so their handlers run"
+    how = (f"--click, --type, --select and --drag what a user would (a button, a filter text, a "
+           f"dropdown item, a card dropped on a column, one value the page must reject) -- this "
+           f"render is live, so their handlers run"
            if live_au else
            f"--click for a client-side opener; otherwise preselect the record with the most data in "
            f"the controller's init, render with --run-controllers, then put it back -- and once "
