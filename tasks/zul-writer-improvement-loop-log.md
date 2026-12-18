@@ -445,3 +445,11 @@
 - I11 寫作者只試了一次 `--select '$statusBox=Resolved'`（id 寫錯），preview 回的建議是 `@label[value="Status"]`，這個 label 不能拿來選值，寫作者就放棄了。所以狀態改變後的畫面（badge 截斷、顏色不更新）都沒看到
 - I11 兩位評審都給 P2：Send reply 按鈕被第一屏底邊切成一半。寫作者看到了，但 `below-fold` 是提示，所以留著沒改。先前 I09、I03 也是同樣的狀況
 - 已請子代理處理：`--select`／`--type` 可以用欄位標籤找控制項，找不到時建議正確種類的控制項；主要動作被第一屏底邊切掉一部分時，改報成缺陷
+
+### 第 26 輪改進 → skill 3.17.0
+
+- commit a84eceb，證據在 `tasks/preview-label-locate-evidence.md`
+- `--select`／`--type` 可以用欄位標籤指定控制項，例如 `--select 'text=Status=Resolved'`。在 I11 sandbox 上，這個寫法之前回「no match」，現在回 `ok (server)`
+- 找不到控制項時，改成建議可以操作的控制項。I11 的建議從 `@label[value="Status"]` 變成 `text=Status, text=Assignee, text=Priority`
+- 主要動作被第一屏底邊切掉一部分時，`below-fold` 改報缺陷。I11 量到 `main action cut by the fold: 20 of 36 px visible`。整個在第一屏以下的情況仍然只是提示
+- 驗證（我自己跑的）：preview 測試 87 項，只有已知的 A23、A28、A29d 失敗，新增的 A61–A63 通過；回歸 0；版本一致。子代理另外檢查了 showcase 53 頁、3 種 viewport，「cut by the fold」都沒有誤報
