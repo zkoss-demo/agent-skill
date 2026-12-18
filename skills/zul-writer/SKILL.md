@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.8.0"
+  version: "3.9.0"
 ---
 # ZUL Writer
 
@@ -394,11 +394,17 @@ correctly — do not "fix" them, report them, or re-render for them:
 
 Under `CONTROLLERS: executed` those four become real output, so a blank field, an empty table or a
 missing section **is a defect** — in the controller if it never supplied the value, in the ZUL if the
-binding names the wrong property. In both modes you cannot judge:
+binding names the wrong property. When the launcher also keeps that page live (launcher 2.1.0+;
+`CLICKS:` rows read `ok (server)`), `--click` and `--type` run the Composer's or ViewModel's real
+handlers, so the image shows the state after them. Otherwise you cannot judge:
 
-- **Anything needing a server round-trip** — server event handlers (`onClick='...'` does not run),
-  paging, sorting, on-demand data, a window opened by an event. Client-side `w:` handlers and
-  top-level `<zscript>` do run, and client-side openings are reachable with `--click`.
+- **Anything needing a server round-trip** — server event handlers (a click row reads
+  `server event … not shown`), paging, sorting, on-demand data, a window opened by an event.
+  Client-side `w:` handlers and top-level `<zscript>` do run, and client-side openings are reachable
+  with `--click`.
+
+In every mode you cannot judge:
+
 - **Theme colours and spacing** when the theme jar is not a dependency; **exact spacing, fonts,
   sub-pixel alignment, near-miss colours**; **mockup data values** — compare shape, not values.
 - **In a `--full-page` capture, the image height and where a `position: fixed` element sits** —
@@ -409,8 +415,10 @@ binding names the wrong property. In both modes you cannot judge:
 **List the states the requirements describe** — after a selection, after a step change, after a
 rejected input, the largest record, a list at its longest, an empty result — plus every `NEXT:` line
 and every `HIDDEN:` region the request expects to be seen. **Render each one before you stop**; defects
-hide in the states the first paint never reached. Server-driven states: preselect in the controller's
-init for a diagnosis render, then put it back. Client-side openings (tab, popup, dropdown): `--click`.
+hide in the states the first paint never reached. On a live render, reach each state the way a user
+would: `--click '$id'` and `--type '$id=text'`, repeated in order (select a row, filter, submit an
+input the page must reject). Otherwise preselect in the controller's init for a diagnosis render, then
+put it back. Client-side openings (tab, popup, dropdown): `--click`.
 Details: *Rendering the other states* in
 [references/preview-guidelines.md](references/preview-guidelines.md). These are diagnosis renders, not
 fix rounds. A state you could not render is reported as **unchecked**, never as fine.

@@ -131,3 +131,10 @@
 - 查原因：T05、I05 的寫作者在最終回報都說「點擊、拖曳、篩選沒測，render 只有初始狀態」，而評審剩下的問題多數出在互動之後的狀態。實測 launcher 2.0.1 的 `--run-controllers --click '$expandAll'`：CONTROLLERS 是 executed，但 Composer 的 `@Listen` 沒有執行，畫面沒變，報告也寫 `server event`。已請 zkidea-c5 讓 `--run-controllers` 模式處理 `/zkau` 事件。依 D26，下一輪等這個 jar
 - 預覽新增提示性規則 `below-fold`（`0852f94`）：列出有標題、但標題或大部分內容不在第一屏的區塊（看視窗，也看捲動容器）。T03 會報 `heading "Workflow history" | 36 of 378 px visible`。I03 不會報，因為它只有最後一列被切。showcase 18 次 render 共 3 行；`--fail-on-layout` 不計入
 - zkidea-c5 回覆：讓點擊能觸發 server 事件，會推翻 launcher 規格 L-1（只畫第一屏），必須先由使用者核可（D31）。規劃的版號是 2.1.0，用 `X-zk-preview-au: live` 標頭表示支援
+
+### 第 6 輪改進 → skill 3.9.0＋launcher 2.1.0
+
+- launcher 2.1.0（zkidea-c5，sha256 `de435706…`）：`--run-controllers` 且 controller 成功執行時，頁面保持 live，`/zkau` 事件真的會跑 `@Listen` 和 `@Command`。頁面回應帶有 `X-ZK-Preview-AU: live` 標頭
+- 預覽（`d396576`）：在 live 頁面上，點擊回報 `ok (server)`，會等 `/zkau` 回應處理完才截圖；新增 `--type '$id=text'`，和 `--click` 依命令列順序執行。實測 I05 `--click '$expandAll'` 後，人資部門分支確實展開了
+- SKILL.md：在 live 頁面上，用 `--click` 和 `--type` 像使用者一樣走到各個狀態（選取、篩選、送出會被拒絕的輸入）
+- 也包含：`below-fold`（`0852f94`），以及第 5 輪新增的檢查清單規則（`668d4b7`）
