@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- a tabbox with a fixed height around a 4-row grid, and a bordered card with a fixed height around one
+     line: both leave a large empty area inside their frame, so empty-fill reports each once (the tabbox
+     stands for its panel and the grid, which share the same empty strip). -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout>
+        <tabbox id="invoices" width="600px" height="420px">
+            <tabs><tab label="Invoices (4)"/></tabs>
+            <tabpanels>
+                <tabpanel>
+                    <grid>
+                        <columns><column label="No."/><column label="Amount"/></columns>
+                        <rows>
+                            <row><label value="INV-1"/><label value="100"/></row>
+                            <row><label value="INV-2"/><label value="200"/></row>
+                            <row><label value="INV-3"/><label value="300"/></row>
+                            <row><label value="INV-4"/><label value="400"/></row>
+                        </rows>
+                    </grid>
+                </tabpanel>
+            </tabpanels>
+        </tabbox>
+        <div id="card" width="600px" height="300px" style="border:1px solid #888">
+            <label value="Only one line of content"/>
+        </div>
+    </vlayout>
+</zk>

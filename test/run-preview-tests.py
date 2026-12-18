@@ -1605,7 +1605,7 @@ def check_a43_titled_sections_below_the_first_screen_are_reported():
     fails = []
     size = ("--width", "1280", "--height", "600")
     code, out, _, _ = render_own("layout-below-fold.zul", *size)
-    got = [re.sub(r"\s+\|", " |", e) for e in layout_entries(out)]
+    got = [re.sub(r"\s+\|", " |", e) for e in layout_entries(out) if e.startswith("below-fold")]
     expected = ['below-fold | heading "Workflow history" | 58 of 220 px visible (scroll container div#region)',
                 'below-fold | panel "Reviewers" | 57 of 390 px visible (below the viewport)',
                 'below-fold | groupbox "Audit trail" | 0 of 257 px visible, title not visible (below the viewport)']
@@ -1977,6 +1977,30 @@ def check_a54_a_main_action_below_the_first_screen_is_an_informational_finding()
     return fails
 
 
+def check_a55_a_box_left_mostly_empty_is_an_informational_finding():
+    """A55: a framed box (border or distinct fill) with a large empty area under its content is an
+    `empty-fill` finding naming the outermost such box, a prompt (it is in INFORMATIONAL_LAYOUT_RULES).
+
+    Both judges of the I04 customer page wrote that the table panel is 170-250px taller than its 4-6
+    rows (rounds 4 and 14), and the picture did not make the writer see it. The fixture has a tabbox
+    with a fixed height around a 4-row grid (one line for the tabbox, panel and grid share the strip)
+    and a 300px bordered card around one line. The counter-fixture has a tabbox that sizes to its rows,
+    a listbox that scrolls 12 rows, a tall listbox showing its emptyMessage, and a card only a little
+    taller than its text.
+    """
+    fails = []
+    code, out, _, _ = render_own("layout-empty-fill.zul")
+    got = [re.sub(r"\s+\|", " |", e) for e in layout_entries(out) if e.startswith("empty-fill")]
+    patterns = [r"empty-fill \| tabbox#invoices \| content ends \d+ px above the bottom of a 420 px box; drop the height or vflex .*rows=\"N\"",
+                r"empty-fill \| div#card \| content ends \d+ px above the bottom of a 300 px box; .*"]
+    if code != 0 or len(got) != 2 or not all(re.fullmatch(p, e) for p, e in zip(patterns, got)):
+        fails.append(f"layout-empty-fill: expected exit 0 and two lines matching {patterns}, got {code}:\n{got}")
+    code, out, _, _ = render_own("layout-empty-fill-quiet.zul")
+    if code != 0 or any(e.startswith("empty-fill") for e in layout_entries(out)):
+        fails.append(f"layout-empty-fill-quiet: nothing here leaves a large empty area, got {code}:\n{out}")
+    return fails
+
+
 def check_a40_hidden_lines_carry_selectors_the_flags_accept():
     """A40: every HIDDEN: line ends in a selector --probe finds, and a tab's panel names the
     click that opens it.
@@ -2340,6 +2364,7 @@ CHECKS = [
     ("A52 typed read-back  ", check_a52_a_typed_value_the_page_threw_away_is_not_ok),
     ("A53 cell ellipsis    ", check_a53_a_child_that_makes_a_cell_draw_an_ellipsis_is_reported),
     ("A54 main action fold ", check_a54_a_main_action_below_the_first_screen_is_an_informational_finding),
+    ("A55 empty fill       ", check_a55_a_box_left_mostly_empty_is_an_informational_finding),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

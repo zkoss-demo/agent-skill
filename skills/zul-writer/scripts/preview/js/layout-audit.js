@@ -587,6 +587,92 @@
            {overflow: over, cell: locator(cell)});
   }
 
+  // --- rule 13: empty-fill ------------------------------------------------
+  // A framed box (a border, or a fill that differs from its parent's) whose content stops far above
+  // its bottom edge: a tab panel or grid sized for 15 rows holding 4, a card stretched by a fixed
+  // `height` or a `vflex` filling a tall parent. The picture shows a large empty bordered area under
+  // the content and the page looks unfinished, which a reviewer of the PNG calls out and the author
+  // of the ZUL does not see. "Content" is ink: text, a replaced element (input, img, canvas...), a
+  // box that paints and has nothing inside it, or a table row/cell. Only the OUTERMOST framed box is
+  // reported, because the tabbox, its panel and the grid in it all share the same empty strip.
+  // Left alone: a box that shows an empty-model message (that is EMPTY:'s business), the borderlayout
+  // regions (a whole page shorter than the screen is normal), a box with no ink at all (a placeholder
+  // is not "short content"), and a box whose content is scrolled past its bottom edge (the gap is then
+  // negative by itself).
+  const EMPTY_FILL_MIN_PX = 120;
+  const EMPTY_FILL_MIN_FRACTION = 0.25;
+  const EMPTY_FILL_REMEDY = 'drop the height or vflex so the box sizes to its content, or use vflex="min"; ' +
+    'for a list meant to show N rows use rows="N"';
+  const EMPTY_FILL_SKIPPED = '.z-borderlayout, .z-north, .z-south, .z-west, .z-east, .z-center, ' +
+    '.z-north-body, .z-south-body, .z-west-body, .z-east-body, .z-center-body';
+  const EMPTY_BODY = '[class*="-emptybody"]';
+  const INK_TAGS = {INPUT: 1, TEXTAREA: 1, SELECT: 1, BUTTON: 1, IMG: 1, CANVAS: 1, SVG: 1, IFRAME: 1,
+                    VIDEO: 1, OBJECT: 1, EMBED: 1, TR: 1, TD: 1, TH: 1};
+  const isTransparent = (color) => !color || color === 'transparent' || TRANSPARENT.test(color);
+  // A table cell is as tall as the tallest cell of its row, so the gap under short text is the
+  // neighbour's doing, not a height the author set.
+  const isTableCell = (cs) => cs.display.indexOf('table') === 0;
+  const PAGE_WIDTH_SLACK_PX = 20;   // a scrollbar or a page margin
+  // A fill as wide as the window is the page's own background (a vlayout with vflex="1" and a grey
+  // fill), and a page shorter than the screen is normal.
+  const spansViewportWidth = (el) => el.getBoundingClientRect().width >= window.innerWidth - PAGE_WIDTH_SLACK_PX;
+  const hasBorder = (cs) => ['Top', 'Right', 'Bottom', 'Left'].some((edge) =>
+    cs['border' + edge + 'Style'] !== 'none' && parseFloat(cs['border' + edge + 'Width']) > 0);
+  const hasFillDistinctFromParent = (el, cs) => {
+    const parent = el.parentElement && style(el.parentElement);
+    return !isTransparent(cs.backgroundColor) && !(parent && parent.backgroundColor === cs.backgroundColor);
+  };
+  const isFramed = (el) => {
+    const cs = style(el);
+    if (!cs || isTableCell(cs) || !paints(el, cs)) return false;
+    return hasBorder(cs) || (hasFillDistinctFromParent(el, cs) && !spansViewportWidth(el));
+  };
+  const hasInkOfItsOwn = (el) => {
+    if (INK_TAGS[el.tagName.toUpperCase()]) return true;
+    if (ownText(el)) return true;
+    return paints(el, style(el)) && !hasBoxInside(el);
+  };
+  const inkBottomOf = (box) => {
+    let bottom = -Infinity;
+    const take = (rect) => { if (rect.height > MIN_BOX_PX) bottom = Math.max(bottom, rect.bottom); };
+    Array.prototype.forEach.call(box.querySelectorAll('*'), (el) => {
+      if (hiddenSomewhere(el) || !hasInkOfItsOwn(el)) return;
+      ownTextNodes(el).forEach((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        take(range.getBoundingClientRect());
+      });
+      if (!ownText(el)) take(el.getBoundingClientRect());
+    });
+    return bottom;
+  };
+  // ZK renders the emptybody element of every grid and listbox and hides it while there are rows.
+  const showsEmptyMessage = (box) => Array.prototype.some.call(box.querySelectorAll(EMPTY_BODY),
+    (el) => !hiddenSomewhere(el) && hasVisibleBox(el));
+  const emptyFillOf = (box) => {
+    const rect = box.getBoundingClientRect();
+    if (rect.height < EMPTY_FILL_MIN_PX / (1 - EMPTY_FILL_MIN_FRACTION)) return null;
+    if (showsEmptyMessage(box)) return null;
+    const inkBottom = inkBottomOf(box);
+    if (inkBottom === -Infinity) return null;
+    const empty = paddingBox(box, style(box)).bottom - inkBottom;
+    return empty >= EMPTY_FILL_MIN_PX && empty >= rect.height * EMPTY_FILL_MIN_FRACTION
+      ? {empty: empty, height: rect.height} : null;
+  };
+  const emptyFillBoxes = [];
+  for (let i = 0; i < all.length; i++) {
+    const box = all[i];
+    if (hiddenSomewhere(box) || box.matches(EMPTY_FILL_SKIPPED) || !isFramed(box)) continue;
+    if (emptyFillBoxes.some((outer) => outer.contains(box))) continue;
+    const fill = emptyFillOf(box);
+    if (!fill) continue;
+    emptyFillBoxes.push(box);
+    record('empty-fill', box,
+           'content ends ' + px(fill.empty) + ' px above the bottom of a ' + px(fill.height) + ' px box; ' +
+             EMPTY_FILL_REMEDY,
+           {emptyPx: fill.empty, heightPx: fill.height});
+  }
+
   // --- rule 5: icon-not-rendered -----------------------------------------
   // A font icon that renders as an empty box, decided by measurement rather than by markup.
   // The mechanism: an icon is a Private Use Area codepoint in ::before, and it only draws if

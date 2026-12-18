@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- the counter-fixture of layout-empty-fill.zul: a tabbox that sizes to its rows; a listbox that is
+     200px high and scrolls 12 rows; a tall listbox showing its emptyMessage (EMPTY:'s business); a framed
+     box that is only a little roomier than its text. None leaves a large empty area under content. -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout>
+        <tabbox id="sized" width="600px">
+            <tabs><tab label="Invoices (4)"/></tabs>
+            <tabpanels>
+                <tabpanel>
+                    <grid>
+                        <columns><column label="No."/><column label="Amount"/></columns>
+                        <rows>
+                            <row><label value="INV-1"/><label value="100"/></row>
+                            <row><label value="INV-2"/><label value="200"/></row>
+                            <row><label value="INV-3"/><label value="300"/></row>
+                            <row><label value="INV-4"/><label value="400"/></row>
+                        </rows>
+                    </grid>
+                </tabpanel>
+            </tabpanels>
+        </tabbox>
+        <listbox id="scrolling" width="600px" height="200px">
+            <listhead><listheader label="Name"/></listhead>
+            <listitem label="Item 1"/><listitem label="Item 2"/><listitem label="Item 3"/>
+            <listitem label="Item 4"/><listitem label="Item 5"/><listitem label="Item 6"/>
+            <listitem label="Item 7"/><listitem label="Item 8"/><listitem label="Item 9"/>
+            <listitem label="Item 10"/><listitem label="Item 11"/><listitem label="Item 12"/>
+        </listbox>
+        <listbox id="nothing" width="600px" height="300px" emptyMessage="No invoices yet">
+            <listhead><listheader label="Name"/></listhead>
+        </listbox>
+        <div id="roomy" width="600px" height="90px" style="border:1px solid #888">
+            <label value="A box a little taller than its line"/>
+        </div>
+    </vlayout>
+</zk>
