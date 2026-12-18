@@ -599,3 +599,12 @@
 
 - preview 加一條「可點元素的中心被其他元素蓋住」的量測：目前 popup-covers 只看有文字的元素，I05 的圖示按鈕漏掉了。這是 launcher／preview 的通用改進，沒有在本輪實作
 - T10 顯示 skill 已寫明的陷阱仍會被忽略；SKILL.md 已遠超 5,750 字，瘦身可能比再加條文有效
+
+## 迴圈後：NS1、NS2（2026-12-18）→ skill 3.18.0
+
+- **NS1 新量測規則 `click-blocked`**（`c0c52f5`）：對 small-target 的目標（原生控制項與 `cursor: pointer` 區塊）在可見部分的中心點做 `elementFromPoint`，答案是無關元素時回報，不要求遮蓋物有底色。fixture `click-blocked.zul`／`click-clear.zul`、測試 A64 通過
+  - 掃描：最終重跑 20 個頁面（`--run-controllers`、1366x768）只有 I05 被報（真實缺陷）；showcase 9 頁沒有任何回報
+  - 同一 class 的多個按鈕依既有規則以 (rule, locator) 去重，I05 的 3 個按鈕只列一行
+- **NS2 SKILL.md 精簡**（`8531831`）：6,121 → 5,242 字。可用性清單整段移到新檔 `references/usability-checklist.md`（原文保留），SKILL.md 每項留一行；*Other states*、*What you cannot judge*、LAYOUT 豁免段落濃縮，細節已在 preview-guidelines。Step 4 加一段列出 MVVM 陷阱（T10 犯的正是 reference 已寫的那條）
+- 測試：preview 套件 87 項中 5 項失敗（A28、A29、A29b、A29c、A34），在乾淨的 HEAD worktree 上同樣失敗，與本次改動無關；A59、A64 通過；schema、mockup、版本一致性測試通過
+- 兩項都沒有再跑 cleanroom 案例驗證效果
