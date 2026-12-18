@@ -828,7 +828,7 @@ console: `--click '$queueRows > row:nth-child(2) button' --click '$endCallBtn' -
 outcome selected; the last two on a fresh page found no match.
 
 ```
-CLICKS: 4 before the capture -- the image and every block below show the page after them
+CLICKS: 4 before the capture -- the image and every block below show the page after them; measured after them: LAYOUT 1 (popup-covers 1)
   - ok (server) | $go
   - ok (server) | type $name = Ann
   - ok          | $t2

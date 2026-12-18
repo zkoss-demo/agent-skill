@@ -83,14 +83,16 @@ def _step_description(step):
     return selector
 
 
-def emit_clicks(clicks):
+def emit_clicks(clicks, measured=None):
     """Omitted entirely when neither --click nor --type was passed. Printed before LAYOUT because it says
     which state every later block was measured in: the image and the findings are of the page
-    after these clicks, not of its first paint."""
+    after these clicks, not of its first paint. `measured` is the SUMMARY: text; it is repeated on
+    this line because writers filter a step run with `grep -A4 CLICKS`, which drops SUMMARY: and
+    LAYOUT: both -- a popup covering a field went unread that way."""
     if not clicks:
         return
     emit("CLICKS", f"{len(clicks)} before the capture -- the image and every block below show "
-                   f"the page after them")
+                   f"the page after them" + (f"; measured after them: {measured}" if measured else ""))
     width = max(len(c["result"]) for c in clicks)
     for click in clicks:
         target = _step_description(click)

@@ -1822,6 +1822,10 @@ def check_a59_a_popup_over_the_next_control_is_reported_and_one_beside_it_is_not
         expected.insert(0, 'popup-covers | notification "Your changes have been saved." | covers button#reset "Reset"')
     if code != 0 or [e.split(" (")[0] for e in got] != expected:
         fails.append(f"popup-covers: expected exit 0 and {expected} (live AU: {live}), got {code}: {got}")
+    # `grep -A4 CLICKS` drops SUMMARY: and LAYOUT:, so the CLICKS: line repeats the counts.
+    clicks_line = next((l for l in out.splitlines() if l.startswith("CLICKS:")), "")
+    if not re.search(rf"measured after them: LAYOUT \d+ \(.*popup-covers {len(got)}\b", clicks_line):
+        fails.append(f"CLICKS: line does not repeat the LAYOUT count: {clicks_line!r}")
     code, out, _, _, _ = fixture_run(POPUP_BESIDE, *steps)
     got = [e for e in layout_entries(out) if e.startswith("popup-covers")]
     if code != 0 or got:

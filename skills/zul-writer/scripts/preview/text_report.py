@@ -43,7 +43,7 @@ def build_summary(layout, bindings, state, warnings, controllers_value, zul: Pat
     return summary
 
 
-def _summary_text(summary):
+def summary_text(summary):
     parts = []
     for name in _COUNTED_BLOCKS:
         if name not in summary:
@@ -59,7 +59,7 @@ def _summary_text(summary):
 
 
 def emit_summary(summary):
-    emit("SUMMARY", f"{_summary_text(summary)} — full report: {summary['fullReport']}")
+    emit("SUMMARY", f"{summary_text(summary)} — full report: {summary['fullReport']}")
 
 
 # --- The copy on disk ------------------------------------------------------

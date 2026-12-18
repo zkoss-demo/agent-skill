@@ -20,7 +20,7 @@ from .emit import emit, emit_clicks, emit_layout, emit_probe, emit_warnings
 from .findings import emit_disabled, emit_empty, emit_hidden, emit_next_state, emit_state, literal_row_groups
 from .java import find_java
 from .launcher import Launcher, launcher_at_least, supports_classpath_file, zk_xml_status
-from .text_report import build_summary, emit_summary
+from .text_report import build_summary, emit_summary, summary_text
 from .launcher_jar import LauncherJar, launcher_line, resolve_launcher
 from .listeners import emit_listeners, fetch_listeners, summarize_listeners
 from .bindings import check_bindings, emit_bindings
@@ -348,7 +348,7 @@ def report_success(target: Target, args, launcher: LauncherJar, warnings, contro
     emit("ZK", ", ".join(zk_jars) or "unknown")
     emit("LAUNCHER", launcher_line(launcher))
     emit("CONTROLLERS", controllers_value)
-    emit_clicks(clicks)
+    emit_clicks(clicks, summary_text(summary) if summary else None)
     emit_bindings(bindings)    # before LAYOUT: these are ZK's own verdicts, fixed first
     emit_layout(layout)
     emit_state(state)
