@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.12.1"
+  version: "3.12.2"
 ---
 # ZUL Writer
 
@@ -448,7 +448,9 @@ Read the renders once more for these before you stop:
 - A pick-one list shows that rows can be picked and which one is (`checkmark="true"` or a clear
   selected style).
 - Changing an upper choice that would discard the user's input asks first, or keeps the input.
-- Informational text is not in the error colour.
+- Informational text is not in the error colour. A colour that carries meaning follows each value's
+  own state (a usage bar turns warning or critical past its threshold), and a colour the page's legend
+  defines (red = shortage) is not reused for anything else.
 - One outcome gets one message, not a notification plus an inline line repeating it.
 
 These are usability defects, not pixel matching against a mockup: the rule is still *structure, not pixels*.
@@ -489,7 +491,8 @@ to read from the renders.
   a rejection says what it conflicts with and what would work. One word keeps one meaning on a page
   (not "Cancel" for both closing a dialog and deleting a record).
 - **Validation errors** appear at the field with a worded message (`constraint`, `Clients.wrongValue`),
-  not as framework default text or a distant banner.
+  not as framework default text or a distant banner, and the message does not cover the values the
+  user needs to correct the input (the reference figure in the same row).
 - **Clickable items** (rows, links, cards) look clickable: cursor, hover or link style. A small
   control (toggle, icon button) is at least 24×24 px and does not overlap another click target.
 - **The selection stays findable**: when a collapse, filter or page change hides the selected item,
