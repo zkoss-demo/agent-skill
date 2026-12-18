@@ -1,4 +1,4 @@
-({collectCap, fullPage}) => {
+({collectCap, fullPage, feedback}) => {
   const zk = window.zk;
   const findings = [], seen = new Set(), claimed = new Set();
   let total = 0;
@@ -1496,6 +1496,140 @@
            {covered: covered.length, popupWidth: card.right - card.left, popupHeight: card.bottom - card.top},
            popupName(popup));
   });
+
+  // --- rule 14: feedback-far ---------------------------------------------------------------------
+  // The text the LAST step made appear, when the user cannot see it or it lies far from where they
+  // acted. The step answers "did it work?" only if the answer is where the user is looking, and a
+  // PNG of the page after the step hides both failures: a confirmation scrolled off the top of the
+  // viewport, and an error a screen away from the field it is about.
+  //
+  // `feedback` is passed only when steps ran, and the audit then runs twice: with phase 'before',
+  // just ahead of the last step, it stashes what the page shows (the findings of that run are
+  // discarded; the whole audit takes ~25 ms); with phase 'after', once the step has settled, it
+  // compares and reports.
+  //
+  // A message is a text that is NEW after the step: a node that was not on the page or whose text
+  // changed, and of which the page shows more than before once every number is masked. Masking is
+  // what tells a message from a recalculated figure (`Total 344.05` -> `Total 350.00` is the same
+  // text; `Quantity must be greater than 0.` is not on the page before it appears). Not messages:
+  // a value the steps typed or chose, text in a data row or a control (rows grow, buttons relabel),
+  // in a window title, in a floating popup (popup-covers measures those) or in a window the step
+  // opened, and more than FEEDBACK_MAX_NEW_TEXTS new texts at once, which is a new screen (a tab, a
+  // drill-down) and not a message.
+  //
+  // FEEDBACK_FAR_PX is the gap between the text and the control acted on, on the larger axis.
+  // Measured on real pages: text that belongs to the action sat 14, 27 and 109 px from the control
+  // (an error beside Submit, a tab panel's first line, a left-aligned line under a right-hand tab);
+  // the texts judges called far sat 304 and 307 px away. 200 px lies between with room on both sides.
+  const FEEDBACK_STASH = '__zulFeedbackBefore';
+  const FEEDBACK_FAR_PX = 200;
+  const FEEDBACK_MAX_NEW_TEXTS = 3;
+  const CLICKABLE_PARTS = CONTROL + ', [role=button], [role=tab], [role=menuitem], .z-tab, .z-menu, ' +
+    '.z-menuitem, .z-toolbarbutton';
+  const FLOATING_POPUPS = POPUP + ', .z-popup, .z-menupopup, .z-tooltip, .z-dropdown, ' +
+    '[class*="-popup"]';
+  const NOT_A_MESSAGE = FLOATING_POPUPS + ', ' + CLICKABLE_PARTS + ', ' + DATA_ROW + ', ' +
+    SECTION_TITLE;
+  const maskNumbers = (text) => text.replace(/\d+([.,]\d+)*/g, '#');
+  const hasLetter = (text) => /[A-Za-zÀ-￿]/.test(text);
+  const keyOf = (el) => maskNumbers(ownText(el));
+  const shownTexts = () => all.filter((el) => !NOT_TEXT_TAGS[el.tagName] &&
+    !hiddenSomewhere(el) && opacityUp(el) >= POPUP_MIN_OPACITY && hasLetter(ownText(el)));
+  const countByKey = (texts) => texts.reduce((counts, el) => {
+    counts[keyOf(el)] = (counts[keyOf(el)] || 0) + 1;
+    return counts;
+  }, {});
+  const unionOf = (rects) => ({
+    left: Math.min.apply(null, rects.map((r) => r.left)),
+    right: Math.max.apply(null, rects.map((r) => r.right)),
+    top: Math.min.apply(null, rects.map((r) => r.top)),
+    bottom: Math.max.apply(null, rects.map((r) => r.bottom))});
+  const gapBetween = (a, b) => ({
+    dx: Math.max(0, a.left - b.right, b.left - a.right),
+    dy: Math.max(0, a.top - b.bottom, b.top - a.bottom)});
+  // "331 px left of and 180 px above", the larger distance first.
+  const directionFrom = (message, target, gap) => [
+    {px: gap.dx, where: message.right <= target.left ? 'left of' : 'right of'},
+    {px: gap.dy, where: message.bottom <= target.top ? 'above' : 'below'}]
+    .filter((side) => side.px >= 1).sort((a, b) => b.px - a.px)
+    .map((side) => px(side.px) + ' px ' + side.where).join(' and ');
+  const textName = (el) => {
+    const widget = widgetOf(el);
+    return (widget ? zulTag(widget) : el.tagName.toLowerCase()) + ' "' +
+      snip(ownText(el), MAX_NAME_CHARS) + '"';
+  };
+  // Where the text was lost to, when no part of it can be seen: the viewport side it lies past (and
+  // by how much), else the scrolling or clipping container that hides it. Null when it is in view.
+  const lostFromView = (el, rect) => {
+    if (visiblePart(el, rect)) return null;
+    const past = [
+      {px: -rect.bottom, where: 'above the viewport'},
+      {px: rect.top - window.innerHeight, where: 'below the viewport'},
+      {px: -rect.right, where: 'left of the viewport'},
+      {px: rect.left - window.innerWidth, where: 'right of the viewport'}]
+      .filter((side) => side.px >= 0).sort((a, b) => b.px - a.px);
+    return past[0] || {px: 0, where: 'scrolled out of its container'};
+  };
+  const stashBeforeStep = (targetMark) => {
+    const target = document.querySelector('[data-preview-click="' + targetMark + '"]');
+    const texts = shownTexts();
+    window[FEEDBACK_STASH] = {
+      counts: countByKey(texts),
+      keys: new WeakMap(texts.map((el) => [el, keyOf(el)])),
+      windows: new WeakSet(Array.prototype.filter.call(document.querySelectorAll('.z-window'), isShown)),
+      target: target,
+      targetName: target ? coveredName(target) : null};
+  };
+  // The texts that are new after the step, per masked text no more than the page shows extra of it.
+  const newTexts = (before, echoed) => {
+    const now = shownTexts();
+    const nowCounts = countByKey(now);
+    const inWindowTheStepOpened = (el) => {
+      const win = el.closest('.z-window');
+      return !!win && !before.windows.has(win);
+    };
+    const isNew = (el) => before.keys.get(el) !== keyOf(el) && !el.closest(NOT_A_MESSAGE) &&
+      echoed.indexOf(ownText(el)) < 0 && !inWindowTheStepOpened(el);
+    return Object.keys(nowCounts).reduce((fresh, key) => {
+      const added = nowCounts[key] - (before.counts[key] || 0);
+      const sameKey = added > 0 ? now.filter((el) => keyOf(el) === key && isNew(el)) : [];
+      return fresh.concat(sameKey.slice(-added));
+    }, []);
+  };
+  // The control's box now; null when the step removed or hid it (a dialog's Save that closed),
+  // because there is then nowhere to measure from.
+  const targetRectNow = (target) => (!target.isConnected || hiddenSomewhere(target))
+    ? null : target.getBoundingClientRect();
+  // detail and measured of the finding for one new text, or null when it is where it should be.
+  const feedbackProblem = (el, before, step, targetRect) => {
+    const rects = drawnRects(el).filter((r) => r.width > 0 && r.height > 0);
+    if (!rects.length) return null;
+    const rect = unionOf(rects);
+    const lost = lostFromView(el, rect);
+    if (lost) {
+      return {detail: 'not visible: ' + (lost.px ? px(lost.px) + ' px ' : '') + lost.where +
+                ', after acting on ' + before.targetName + ' (' + step + ')',
+              measured: {kind: 'out-of-view', informational: false}};
+    }
+    if (!targetRect) return null;
+    const gap = gapBetween(rect, targetRect);
+    const away = px(Math.max(gap.dx, gap.dy));
+    if (away <= FEEDBACK_FAR_PX) return null;
+    return {detail: 'appeared ' + directionFrom(rect, targetRect, gap) + ' ' + before.targetName +
+              ' (' + step + ')',
+            measured: {kind: 'far', awayPx: away, informational: true}};
+  };
+
+  if (feedback && feedback.phase === 'before') stashBeforeStep(feedback.targetMark);
+  const stashed = window[FEEDBACK_STASH];
+  if (feedback && feedback.phase === 'after' && stashed && stashed.target) {
+    const targetRect = targetRectNow(stashed.target);
+    const fresh = newTexts(stashed, feedback.echoed);
+    (fresh.length <= FEEDBACK_MAX_NEW_TEXTS ? fresh : []).forEach((el) => {
+      const problem = feedbackProblem(el, stashed, feedback.step, targetRect);
+      if (problem) record('feedback-far', el, problem.detail, problem.measured, textName(el));
+    });
+  }
 
   return {total: total, findings: findings,
           viewport: {w: window.innerWidth, h: window.innerHeight}};

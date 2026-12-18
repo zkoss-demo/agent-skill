@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Feedback near fixture (A60), the counter-fixture: typing 0 into #quantity shows the error right
+  beside the field, and recalculates the total, a figure 500 px above it. Render it live, typing
+  0 into #quantity: the error is near the field, and a total that merely changes is not a message.
+-->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout apply="zwriter.previewfixtures.FeedbackNearComposer" spacing="0">
+        <label id="total" value="Total: 12.50"/>
+        <div height="500px"/>
+        <hlayout valign="middle">
+            <decimalbox id="quantity" value="1" width="100px"/>
+            <label id="quantityError" value="Quantity must be greater than 0." visible="false"/>
+        </hlayout>
+    </vlayout>
+</zk>

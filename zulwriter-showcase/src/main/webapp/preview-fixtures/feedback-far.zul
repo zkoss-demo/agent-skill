@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Feedback far fixture (A60): Save shows its confirmation at the top of the page, 500 px above the
+  button. Render it live, pressing #save:
+  - at a viewport tall enough for the whole page the confirmation is visible but far from Save;
+  - at a viewport of 400 px the page scrolls to Save and the confirmation is above the viewport.
+-->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout apply="zwriter.previewfixtures.FeedbackFarComposer" spacing="0">
+        <label id="confirmation" value="Your changes were saved." visible="false"/>
+        <div height="500px"/>
+        <button id="save" label="Save changes" style="background: #0b5cad; color: #fff"/>
+    </vlayout>
+</zk>

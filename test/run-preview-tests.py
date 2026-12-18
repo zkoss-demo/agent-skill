@@ -1829,6 +1829,45 @@ def check_a59_a_popup_over_the_next_control_is_reported_and_one_beside_it_is_not
     return fails
 
 
+FEEDBACK_FAR = FIXTURES / "feedback-far.zul"
+FEEDBACK_NEAR = FIXTURES / "feedback-near.zul"
+
+
+def check_a60_a_message_far_from_the_step_or_out_of_view_is_reported_and_one_beside_it_is_not():
+    """A60: the text the last step made appear is a `feedback-far` LAYOUT finding when it is outside the
+    viewport (a defect: exit 4 with --fail-on-layout) or more than 200 px from the control the step acted
+    on (informational: exit 0). Not reported: an error beside its field, and a total that only changes.
+
+    Live render only, because the composers answer the step. feedback-far.zul shows its confirmation
+    500 px above Save: visible at the default viewport, scrolled off the top at a height of 400.
+    feedback-near.zul types 0 into #quantity: the error appears beside the field, and the total 500 px
+    above recalculates.
+    """
+    fails = []
+    far = ("--run-controllers", "--click", "$save", "--fail-on-layout")
+    code, out, data, _, _ = fixture_run(FEEDBACK_FAR, *far)
+    live = (data.get("controllers") or {}).get("liveAu")
+    got = [e for e in layout_entries(out) if e.startswith("feedback-far")]
+    expected = ['feedback-far | label "Your changes were saved." | appeared 501 px above button#save "Save changes" (step 1: --click)']
+    if code != 0 or got != (expected if live else []):
+        fails.append(f"feedback-far (far, live AU: {live}): expected exit 0 and {expected}, got {code}: {got}")
+    code, out, _, _, _ = fixture_run(FEEDBACK_FAR, *far, "--height", "400")
+    got = [e for e in layout_entries(out) if e.startswith("feedback-far")]
+    expected = ['feedback-far | label "Your changes were saved." | not visible: 139 px above the viewport, '
+                'after acting on button#save "Save changes" (step 1: --click)']
+    if code != (4 if live else 0) or got != (expected if live else []):
+        fails.append(f"feedback-far (out of view, live AU: {live}): expected exit 4 and {expected}, got {code}: {got}")
+    code, out, _, dom, _ = fixture_run(FEEDBACK_NEAR, "--run-controllers", "--type", "$quantity=0",
+                                       "--fail-on-layout")
+    got = [e for e in layout_entries(out) if e.startswith("feedback-far")]
+    if code != 0 or got:
+        fails.append(f"feedback-near: the error is beside the field and the total only changes, "
+                     f"expected no feedback-far, got {code}: {got}")
+    if live and "Total: 0.00" not in dom:
+        fails.append("feedback-near: the step did not recalculate the total, so the check proves nothing")
+    return fails
+
+
 def locator_run(*flags):
     """Render click-locators.zul with these flags: (exit code, stdout, JSON clicks, DOM text)."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -2493,6 +2532,7 @@ CHECKS = [
     ("A57 --drag           ", check_a57_drag_drops_a_card_on_a_droppable_and_the_server_hears_it),
     ("A58 select/drag specs", check_a58_select_and_drag_specs_split_outside_brackets),
     ("A59 popup covers     ", check_a59_a_popup_over_the_next_control_is_reported_and_one_beside_it_is_not),
+    ("A60 feedback far     ", check_a60_a_message_far_from_the_step_or_out_of_view_is_reported_and_one_beside_it_is_not),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

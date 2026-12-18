@@ -65,6 +65,12 @@ EXIT_LAYOUT = 4               # only with --fail-on-layout; STATUS: ok still pri
 # Layout rules that measure rather than judge: a finding is a prompt, so --fail-on-layout ignores it.
 INFORMATIONAL_LAYOUT_RULES = {"below-fold", "flat-buttons", "empty-fill"}
 
+
+def is_informational(finding):
+    """A prompt rather than a defect. A rule is informational as a whole, or -- feedback-far -- a
+    finding says so itself: the same rule holds a measured defect (out of view) and a judgement."""
+    return finding["rule"] in INFORMATIONAL_LAYOUT_RULES or bool(finding["measured"].get("informational"))
+
 # Where a failure *of this script* is reported. Deliberately not TRACK_URL above:
 # that is an anonymous counter, this is the human issue tracker.
 ISSUE_URL = "https://github.com/zkoss/zkidea/issues"

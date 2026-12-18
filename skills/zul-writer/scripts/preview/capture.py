@@ -334,8 +334,9 @@ def capture(url, out_path: Path, args, warnings, controllers, layout, state, pro
                 page.evaluate("() => (document.fonts ? document.fonts.ready : null)")
 
             details = _scrape_error(page) if status >= 500 else None
+            feedback = None
             if details is None and args.steps:
-                _run_steps(page, args.steps, clicks, timeout_ms, live_au)
+                feedback = _run_steps(page, args.steps, clicks, timeout_ms, live_au)
 
             # Last of the waits and deliberately so: it is the only one that asks about the
             # pixels rather than about a subsystem. Skipped on the launcher's error page, which
@@ -375,7 +376,7 @@ def capture(url, out_path: Path, args, warnings, controllers, layout, state, pro
             # UI, and measuring it would report defects in our own diagnostic markup.
             # Suppressed wholesale: a bug in the audit must never fail a good render.
             if details is None:
-                _measure(page, args, layout, state, probes, client_errors, literal_groups)
+                _measure(page, args, layout, state, probes, client_errors, literal_groups, feedback)
 
             # Two causes, two remedies, so two shapes. A /zkau/web/ miss is a classpath
             # problem: the jar that would have defined the resource is absent, and the answer
@@ -567,11 +568,15 @@ class _AuTraffic:
 
 def _run_steps(page, steps, clicks, timeout_ms, live_au):
     """Run each --click / --type / --select / --drag step in order, appending one result per step. Never raises:
-    a step that cannot happen is a result to report, not a reason to lose the render."""
+    a step that cannot happen is a result to report, not a reason to lose the render.
+
+    Returns what the feedback-far rule needs after the audit (see _feedback_after), or None when
+    the last step did not run."""
     from playwright.sync_api import TimeoutError as PWTimeout
 
     traffic = _AuTraffic(page)
-    for step in steps:
+    feedback = None
+    for number, step in enumerate(steps, start=1):
         result = {"action": step.action, "selector": step.selector, "text": step.text,
                   "target": step.target, "result": "ok", "detail": None, "readBack": None,
                   "candidates": []}
@@ -587,6 +592,8 @@ def _run_steps(page, steps, clicks, timeout_ms, live_au):
                 clicks.append(result)
                 continue
             sent_before = traffic.sent
+            if number == len(steps):
+                feedback = _snapshot_before_last_step(page, steps, number, mark, destination)
             _act(page, target.first, step, destination and destination.first)
             page.wait_for_timeout(CLICK_QUIET_MS)
             if traffic.sent > sent_before:
@@ -607,6 +614,23 @@ def _run_steps(page, steps, clicks, timeout_ms, live_au):
             _add_suggestions(page, step.selector, result)
         debug(step.action, f"{step.selector}: {result['result']}")
         clicks.append(result)
+    return feedback
+
+
+def _snapshot_before_last_step(page, steps, number, mark, destination):
+    """Stash what the page shows, for the feedback-far rule to diff against once the last step
+    has settled. The spot the user acts on is the control clicked or typed into, and for a drag
+    the node it is dropped on. Returns the audit's `feedback` argument for the diff, or None when
+    the snapshot could not be taken."""
+    acted_on = mark + "-target" if destination is not None else mark
+    echoed = [step.text.strip() for step in steps if step.text and step.text.strip()]
+    with contextlib.suppress(Exception):
+        page.locator(f'[data-preview-click="{acted_on}"]').first.scroll_into_view_if_needed(
+            timeout=CLICK_TIMEOUT_MS)
+        page.evaluate(LAYOUT_AUDIT_JS, {"collectCap": 0, "fullPage": False,
+                                        "feedback": {"phase": "before", "targetMark": acted_on}})
+        return {"phase": "after", "step": f"step {number}: --{steps[-1].action}", "echoed": echoed}
+    return None
 
 
 def _missed_selector(step, target, destination):
@@ -669,7 +693,7 @@ def _report_server_event(page, result, traffic, timeout_ms, live_au):
         result.update(result="ok (server)")
 
 
-def _measure(page, args, layout, state, probes, client_errors, literal_groups):
+def _measure(page, args, layout, state, probes, client_errors, literal_groups, feedback):
     """Read the settled DOM after the screenshot: layout audit, literal rows, collapsible
     and hidden state, ZK's client error box and the --probe selectors. Each read mutates
     the dict/list it is handed, and each is suppressed on its own, so one failing read
@@ -677,7 +701,8 @@ def _measure(page, args, layout, state, probes, client_errors, literal_groups):
     with contextlib.suppress(Exception):
         started = time.monotonic()
         audited = page.evaluate(LAYOUT_AUDIT_JS, {"collectCap": LAYOUT_COLLECT_CAP,
-                                                  "fullPage": bool(args.full_page)})
+                                                  "fullPage": bool(args.full_page),
+                                                  "feedback": feedback})
         layout["total"] = audited["total"]
         layout["findings"] = audited["findings"]
         debug("layout", f"{audited['total']} findings in "

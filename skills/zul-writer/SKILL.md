@@ -469,7 +469,7 @@ Each item is the default behaviour, not an open design question: when the reques
 what the item says (clear or reveal a hidden selection, make counts follow the filter) instead of
 picking another behaviour and asking the user to confirm it.
 
-The preview measures part of this list — `cut-rows`, `cell-ellipsis`, `empty-fill`, `small-target`, `popup-covers` and `flat-buttons` in `LAYOUT:`, and a main action below the first screen as `below-fold`
+The preview measures part of this list — `cut-rows`, `cell-ellipsis`, `empty-fill`, `small-target`, `popup-covers`, `feedback-far` and `flat-buttons` in `LAYOUT:`, and a main action below the first screen as `below-fold`
 (rule table in [references/preview-guidelines.md](references/preview-guidelines.md)); the rest is yours
 to read from the renders.
 
@@ -498,7 +498,8 @@ to read from the renders.
 - **Messages follow the state**: a guidance, status or error message — and a panel title or a live
   value such as a timer — is replaced, cleared or marked as stopped as soon as the state it describes
   changes — an error disappears once the input is corrected — and the
-  outcome of an action appears next to the control that triggered it, not in a distant line.
+  outcome of an action appears next to the control that triggered it, not in a distant line
+  (`feedback-far` reports one that is out of view or over 200 px from it).
 - **An irreversible action names its target**: the record it will apply to (account, document,
   recipient) is visible next to the button that posts, pays or approves.
 - **Prevent, then explain**: when the page already knows a limit, offer only the choices that fit it;
