@@ -456,6 +456,9 @@ Read the renders once more for these before you stop:
 - One outcome gets one message, not a notification plus an inline line repeating it.
 
 These are usability defects, not pixel matching against a mockup: the rule is still *structure, not pixels*.
+Each item is the default behaviour, not an open design question: when the request is silent, build
+what the item says (clear or reveal a hidden selection, make counts follow the filter) instead of
+picking another behaviour and asking the user to confirm it.
 
 The preview measures part of this list — `cut-rows`, `cell-ellipsis`, `empty-fill`, `small-target` and `flat-buttons` in `LAYOUT:`, and a main action below the first screen as `below-fold`
 (rule table in [references/preview-guidelines.md](references/preview-guidelines.md)); the rest is yours
