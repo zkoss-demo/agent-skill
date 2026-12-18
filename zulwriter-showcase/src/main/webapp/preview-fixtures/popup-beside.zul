@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Popup covers, the counter-fixture (A59): the same two popups with nothing under them. Save's
+  notification opens to its LEFT (start_center), into the empty margin; the Unit Cost column is
+  wide of the error popup of #qty, which fits in the Quantity column's free space.
+  Render it live, pressing #save and typing abc into #qty.
+-->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout apply="zwriter.previewfixtures.PopupComposer" spacing="24px" style="padding-left: 360px">
+        <hlayout>
+            <button id="save" label="Save changes">
+                <custom-attributes popupPosition="start_center"/>
+            </button>
+            <button id="reset" label="Reset"/>
+        </hlayout>
+        <grid width="900px">
+            <columns>
+                <column label="Quantity" width="440px"/>
+                <column label="Unit Cost"/>
+            </columns>
+            <rows>
+                <row>
+                    <textbox id="qty" width="100px" constraint="/[0-9]+/: digits only"/>
+                    <textbox id="unitCost" value="3.00" width="100px"/>
+                </row>
+            </rows>
+        </grid>
+    </vlayout>
+</zk>

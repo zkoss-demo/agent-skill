@@ -363,7 +363,7 @@
   }
 
   // ZK's floating widgets, which sit above the page by design.
-  const INTENTIONAL_OVERLAY = '.z-popup, .z-menupopup, .z-notification, .z-errbox, ' +
+  const INTENTIONAL_OVERLAY = '.z-popup, .z-menupopup, .z-notification, .z-errbox, .z-errorbox, ' +
     '.z-tooltip, .z-modal-mask, .z-window-modal, .z-window-popup, .z-window-overlapped, ' +
     '.z-window-highlighted, .z-combobox-popup, .z-bandbox-popup, .z-datebox-popup, ' +
     '.z-timebox-popup, .z-colorbox-popup, .z-dropdown, .z-select-popup';
@@ -1396,6 +1396,100 @@
            (hiddenMainActions.length - MAX_MAIN_ACTIONS) + ' more main actions below the first screen',
            {actions: hiddenMainActions.length}, 'page');
   }
+
+  // --- rule 12: popup-covers ---------------------------------------------------------------------
+  // A notification or a field error popup drawn over a control the user needs next, or over the
+  // values they are about to read. ZK opens the popup beside its reference component, so the
+  // reference itself is rarely under it; the neighbours are: "Your changes have been saved."
+  // anchored to Save and opened to the right lies on Reset, and an error popup beside a Quantity
+  // input lies on the Unit Cost input next to it and on the rows below. covered-content leaves
+  // these popups out on purpose (they float by design), so without this rule nothing measured them.
+  //
+  // Same hit test as covered-content: a point on the VISIBLE part of the control is asked
+  // `elementFromPoint`, and the control is covered when the answer is inside the popup's card. The
+  // card is the popup's content box: the padding ZK leaves for the pointer arrow paints nothing.
+  // What is covered is a control (button, input, select, link, a checkbox or radio) or the text
+  // of a grid, listbox or tree cell, and only what is in the viewport can be hit-tested.
+  const POPUP = '.z-notification, .z-errorbox';
+  const CONTROL = INTERACTIVE + ', .z-checkbox, .z-radio';
+  const DATA_ROW = '.z-row, .z-listitem, .z-treerow';
+  const COLUMN_HEADER = '.z-column, .z-listheader, .z-treecol';
+  const MAX_COVERED_PER_POPUP = 4;
+  const POPUP_MIN_OPACITY = 0.1;
+
+  const isCheckboxOrRadioInput = (el) => el.matches('input[type=checkbox], input[type=radio]') &&
+    !!el.closest('.z-checkbox, .z-radio');
+  const isDataCellText = (el) => !!el.closest(DATA_ROW) && !!el.closest('td') && !!ownText(el);
+  // The control or cell text that is drawn: one rectangle for a control, one per line of text.
+  const popupTargetRects = (el) => el.matches(CONTROL) ? [el.getBoundingClientRect()] : drawnRects(el);
+  const columnOf = (el) => {
+    const cell = el.closest('td');
+    const table = cell && cell.closest('.z-grid, .z-listbox, .z-tree');
+    const headers = table ? table.querySelectorAll(COLUMN_HEADER) : [];
+    const header = cell && headers[cell.cellIndex];
+    return header ? snip(header.textContent.trim(), MAX_NAME_CHARS) : '';
+  };
+  const rowName = (row) => {
+    const firstCell = row.querySelector('td');
+    const first = firstCell ? snip(firstCell.textContent.trim(), MAX_NAME_CHARS) : '';
+    const position = Array.prototype.indexOf.call(row.parentElement.children, row) + 1;
+    return first ? 'row "' + first + '"' : 'row ' + position;
+  };
+  // A control in a data row has no name of its own worth printing (`decimalbox[value="[object
+  // Object]"]` three times over), so it is named by where it is: its column and the row's first cell.
+  const coveredName = (el) => {
+    const row = el.closest(DATA_ROW);
+    if (row) {
+      const w = widgetOf(el);
+      const kind = w ? zulTag(w) : el.tagName.toLowerCase();
+      return (el.matches(CONTROL) ? kind : 'cell "' + snip(ownText(el), MAX_NAME_CHARS) + '"') +
+             ' in column "' + columnOf(el) + '" of ' + rowName(row);
+    }
+    const label = el.tagName === 'BUTTON' ? el.textContent.trim() : '';
+    return locator(el) + (label ? ' "' + snip(label, MAX_NAME_CHARS) + '"' : '');
+  };
+  const popupName = (popup) => {
+    const kind = popup.matches('.z-errorbox') ? 'errorbox' : 'notification';
+    return kind + ' "' + snip(popup.textContent.trim(), MAX_NAME_CHARS) + '"';
+  };
+  const pointInside = (x, y, box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  const hitsPopupCard = (part, card, popup) => SAMPLE_POINTS.some((point) => {
+    const x = part.left + (part.right - part.left) * point[0];
+    const y = part.top + (part.bottom - part.top) * point[1];
+    return pointInside(x, y, card) && popup.contains(document.elementFromPoint(x, y));
+  });
+  // The size of the part of the control the popup's card lies on, or null when it does not.
+  const coveredPart = (el, card, popup) => {
+    const rects = popupTargetRects(el);
+    for (let k = 0; k < rects.length; k++) {
+      const part = visiblePart(el, rects[k]);
+      if (!part || !hitsPopupCard(part, card, popup)) continue;
+      return {width: Math.min(part.right, card.right) - Math.max(part.left, card.left),
+              height: Math.min(part.bottom, card.bottom) - Math.max(part.top, card.top)};
+    }
+    return null;
+  };
+  const isShown = (el) => !hiddenSomewhere(el) && opacityUp(el) >= POPUP_MIN_OPACITY;
+  const popups = Array.prototype.filter.call(document.querySelectorAll(POPUP), isShown);
+  const isPopupTarget = (el) => !NOT_TEXT_TAGS[el.tagName] && !el.closest(POPUP) && isShown(el) &&
+    (el.matches(CONTROL) ? !isCheckboxOrRadioInput(el) : isDataCellText(el));
+  const targets = popups.length ? all.filter(isPopupTarget) : [];
+  popups.forEach((popup) => {
+    const card = contentBox(popup, style(popup));
+    const covered = [];
+    targets.forEach((el) => {
+      const part = coveredPart(el, card, popup);
+      if (part) covered.push({el: el, width: part.width, height: part.height});
+    });
+    if (!covered.length) return;
+    const listed = covered.slice(0, MAX_COVERED_PER_POPUP).map((c) =>
+      coveredName(c.el) + ' (' + px(c.width) + 'x' + px(c.height) + ' px)');
+    const more = covered.length - listed.length;
+    record('popup-covers', popup,
+           'covers ' + listed.join(', ') + (more > 0 ? ', and ' + more + ' more' : ''),
+           {covered: covered.length, popupWidth: card.right - card.left, popupHeight: card.bottom - card.top},
+           popupName(popup));
+  });
 
   return {total: total, findings: findings,
           viewport: {w: window.innerWidth, h: window.innerHeight}};

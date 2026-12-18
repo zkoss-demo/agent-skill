@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Popup covers fixture (A59): a notification and a field error popup that lie on controls the user
+  needs next. Render it live, pressing #save and typing abc into #qty:
+  - Save's notification opens to its right (end_center), on top of the Reset button beside it;
+  - the error popup of #qty opens to its right, on top of the Unit Cost input in the next column.
+-->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout apply="zwriter.previewfixtures.PopupComposer" spacing="24px">
+        <hlayout>
+            <button id="save" label="Save changes">
+                <custom-attributes popupPosition="end_center"/>
+            </button>
+            <button id="reset" label="Reset"/>
+        </hlayout>
+        <grid width="560px">
+            <columns>
+                <column label="Quantity" width="140px"/>
+                <column label="Unit Cost"/>
+            </columns>
+            <rows>
+                <row>
+                    <textbox id="qty" width="100px" constraint="/[0-9]+/: digits only"/>
+                    <textbox id="unitCost" value="3.00" width="100px"/>
+                </row>
+            </rows>
+        </grid>
+    </vlayout>
+</zk>

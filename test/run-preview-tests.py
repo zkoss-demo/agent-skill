@@ -1799,6 +1799,36 @@ def check_a58_select_and_drag_specs_split_outside_brackets():
     return fails
 
 
+POPUP_COVERS = FIXTURES / "popup-covers.zul"
+POPUP_BESIDE = FIXTURES / "popup-beside.zul"
+
+
+def check_a59_a_popup_over_the_next_control_is_reported_and_one_beside_it_is_not():
+    """A59: a notification or a field error popup that lies on a control is a `popup-covers` LAYOUT
+    finding, naming what it covers; the same popups opened into empty space are not reported.
+
+    Live render only, because the notification is raised by the composer on Save. The fixture's
+    notification opens to the right of Save, on Reset, and its error popup opens to the right of
+    #qty, on the Unit Cost input; the counter-fixture opens the notification to the left of Save
+    and leaves the Quantity column wide enough for the error popup.
+    """
+    steps = ("--run-controllers", "--click", "$save", "--type", "$qty=abc")
+    fails = []
+    code, out, data, _, _ = fixture_run(POPUP_COVERS, *steps)
+    live = (data.get("controllers") or {}).get("liveAu")
+    got = [e for e in layout_entries(out) if e.startswith("popup-covers")]
+    expected = ['popup-covers | errorbox "digits only" | covers textbox in column "Unit Cost" of row 1']
+    if live:
+        expected.insert(0, 'popup-covers | notification "Your changes have been saved." | covers button#reset "Reset"')
+    if code != 0 or [e.split(" (")[0] for e in got] != expected:
+        fails.append(f"popup-covers: expected exit 0 and {expected} (live AU: {live}), got {code}: {got}")
+    code, out, _, _, _ = fixture_run(POPUP_BESIDE, *steps)
+    got = [e for e in layout_entries(out) if e.startswith("popup-covers")]
+    if code != 0 or got:
+        fails.append(f"popup-beside: nothing is under the popups, expected no popup-covers, got {code}: {got}")
+    return fails
+
+
 def locator_run(*flags):
     """Render click-locators.zul with these flags: (exit code, stdout, JSON clicks, DOM text)."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -2462,6 +2492,7 @@ CHECKS = [
     ("A56 --select         ", check_a56_select_chooses_from_every_kind_of_dropdown),
     ("A57 --drag           ", check_a57_drag_drops_a_card_on_a_droppable_and_the_server_hears_it),
     ("A58 select/drag specs", check_a58_select_and_drag_specs_split_outside_brackets),
+    ("A59 popup covers     ", check_a59_a_popup_over_the_next_control_is_reported_and_one_beside_it_is_not),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already
