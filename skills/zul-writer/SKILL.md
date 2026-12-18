@@ -464,7 +464,8 @@ to read from the renders.
   on typing).
 - **Read-only values** use `readonly`, not `disabled` — a disabled input reads as faint grey.
 - **Column widths follow content**: no name column truncated while others have slack (`hflex` weights);
-  numbers right-aligned (`align="right"` on the `<column>`/`<listheader>`).
+  numbers right-aligned (`align="right"` on the `<column>`/`<listheader>`). A figure that grows with
+  the user's input (a total, a count) has room for at least one more digit than the sample shows.
 - **Scroll areas**: a fixed height must not cut a row in half with no cue, a list must not be so
   short it shows one or two rows, and a panel or tab panel must not keep a fixed height that leaves
   a large empty area under short content (`vflex`, or no height). To fit the first screen, shrink
