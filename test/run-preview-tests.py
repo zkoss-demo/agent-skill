@@ -1816,6 +1816,76 @@ def check_a48_a_miss_names_locators_that_would_match():
     return fails
 
 
+def check_a49_rows_cut_by_a_scroll_container_with_no_cue_are_reported():
+    """A49: a scroll container whose repeated rows run past its bottom edge, with no scrollbar to
+    say so, is a LAYOUT finding naming how many rows show and how much of the next one.
+
+    Judges kept writing "4 of 8 numbers visible, a sliver of the fifth, no scrollbar or count"
+    about pictures the writer had read as complete. The fixture cuts a listbox and a plain div of
+    repeated rows; a one-row cut of a short list stays rows-out-of-view's (reported once, not
+    twice). The controls: a listbox with room for every row, a box of unrelated blocks (not rows)
+    and the 12-row list in a 3-row box, where most of the list lies below the edge and plainly
+    scrolls. The rule is a defect, so --fail-on-layout exits 4 on the fixture.
+    """
+    fails = []
+    code, out, _, _ = render_own("layout-cut-rows.zul")
+    cut = [re.sub(r"\s+\|", " |", e) for e in layout_entries(out) if e.startswith("cut-rows")]
+    patterns = [r"cut-rows \| listbox#numbers \| 4 of 8 rows visible, row 5 cut at \d+%",
+                r"cut-rows \| div#feed \| 3 of 5 rows visible, row 4 cut at \d+%"]
+    if code != 0 or len(cut) != 2 or not all(re.fullmatch(p, e) for p, e in zip(patterns, cut)):
+        fails.append(f"layout-cut-rows: expected exit 0 and cut-rows lines matching {patterns}, got {code}:\n{cut}")
+    if any(e.startswith("rows-out-of-view") for e in cut) or not any(
+            e.startswith("rows-out-of-view | listbox#short") for e in layout_entries(out)):
+        fails.append(f"layout-cut-rows: listbox#short is rows-out-of-view's, once:\n{out}")
+    code, _, _, _ = render_own("layout-cut-rows.zul", "--fail-on-layout")
+    if code != 4:
+        fails.append(f"layout-cut-rows: cut-rows is a defect, --fail-on-layout expected exit 4, got {code}")
+    code, out, _, _ = render(FIXTURES / "layout-long-list-scrolls.zul")
+    if code != 0 or any(e.startswith("cut-rows") for e in layout_entries(out)):
+        fails.append(f"layout-long-list-scrolls: a list that mostly lies below the edge scrolls plainly:\n{out}")
+    return fails
+
+
+def check_a50_a_click_area_under_24_px_is_reported():
+    """A50: an interactive control with a click area under 24x24 px (WCAG 2.5.8) is a LAYOUT
+    finding, and the controls that merely look small are not.
+
+    Judges flagged tree arrows and expand/collapse buttons of 6-18px. The fixture reports an
+    icon-only button, a checkbox with no label and a pointer-cursor div. It stays silent for a
+    big icon button, a disabled one, a checkbox measured together with its label, a link made of
+    text, and a 10px icon inside a clickable row that answers the same click.
+    """
+    code, out, _, _ = render_own("layout-small-target.zul")
+    got = [re.sub(r"\s+\|", " |", e) for e in layout_entries(out) if e.startswith("small-target")]
+    expected = ["small-target | button#closeIcon | 18x24 px click area (minimum 24x24)",
+                "small-target | checkbox#bare | 20x20 px click area (minimum 24x24)",
+                "small-target | div#chip | 14x14 px click area (minimum 24x24)"]
+    if code != 0 or got != expected:
+        return [f"layout-small-target: expected exit 0 and exactly {expected}, got {code}:\n{got}"]
+    return []
+
+
+def check_a51_same_looking_filled_buttons_in_one_group_are_an_informational_finding():
+    """A51: two or more buttons of one group that wear the same coloured fill are reported, as a
+    prompt that never fails --fail-on-layout.
+
+    Judges flagged Back drawn exactly like Next and like an irreversible "Activate line". The
+    fixture groups three default buttons; the controls are a group whose buttons differ (grey,
+    outlined, filled), a row of icon-only buttons and a lone button.
+    """
+    fails = []
+    code, out, _, _ = render_own("layout-flat-buttons.zul")
+    got = [re.sub(r"\s+\|", " |", e) for e in layout_entries(out) if e.startswith("flat-buttons")]
+    expected = ['flat-buttons | hlayout#wizardNav | 3 buttons look alike (background #0b5fa5, text #ffffff): '
+                '"Back", "Next", "Activate line"']
+    if code != 0 or got != expected:
+        fails.append(f"layout-flat-buttons: expected exit 0 and exactly {expected}, got {code}:\n{got}")
+    code, _, _, _ = render_own("layout-flat-buttons.zul", "--fail-on-layout")
+    if code != 0:
+        fails.append(f"layout-flat-buttons: an informational rule must not fail --fail-on-layout, got {code}")
+    return fails
+
+
 def check_a40_hidden_lines_carry_selectors_the_flags_accept():
     """A40: every HIDDEN: line ends in a selector --probe finds, and a tab's panel names the
     click that opens it.
@@ -2173,6 +2243,9 @@ CHECKS = [
     ("A46 ZUL-style locator", check_a46_zul_style_locators_resolve_against_the_widget_tree),
     ("A47 text= locator    ", check_a47_a_text_locator_clicks_the_control_that_reads_that),
     ("A48 miss suggestions ", check_a48_a_miss_names_locators_that_would_match),
+    ("A49 cut rows         ", check_a49_rows_cut_by_a_scroll_container_with_no_cue_are_reported),
+    ("A50 small target     ", check_a50_a_click_area_under_24_px_is_reported),
+    ("A51 flat buttons     ", check_a51_same_looking_filled_buttons_in_one_group_are_an_informational_finding),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- cut-rows: `numbers` shows 4 of its 8 rows with a sliver of the fifth and no scrollbar (Marble's
+     scrollbars are hover-only overlays); `feed` is a plain div cut the same way. `short` loses
+     only one row and belongs to rows-out-of-view, so cut-rows must not repeat it. The controls
+     must stay silent: `roomy` shows every row, and `sections` overflows its box but holds
+     unrelated blocks, not rows. (A drawn scrollbar is the cue the rule accepts, but the capture
+     browser hides scrollbars, so no fixture can draw one.) -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout spacing="12px">
+        <listbox id="numbers" width="300px" height="248px">
+            <listhead><listheader label="Number"/></listhead>
+            <listitem><listcell label="One"/></listitem>
+            <listitem><listcell label="Two"/></listitem>
+            <listitem><listcell label="Three"/></listitem>
+            <listitem><listcell label="Four"/></listitem>
+            <listitem><listcell label="Five"/></listitem>
+            <listitem><listcell label="Six"/></listitem>
+            <listitem><listcell label="Seven"/></listitem>
+            <listitem><listcell label="Eight"/></listitem>
+        </listbox>
+        <div id="feed" width="300px" height="100px" style="overflow:hidden">
+            <div sclass="feed-item" height="30px">First</div>
+            <div sclass="feed-item" height="30px">Second</div>
+            <div sclass="feed-item" height="30px">Third</div>
+            <div sclass="feed-item" height="30px">Fourth</div>
+            <div sclass="feed-item" height="30px">Fifth</div>
+        </div>
+        <listbox id="short" width="300px" height="150px">
+            <listhead><listheader label="Short"/></listhead>
+            <listitem><listcell label="One"/></listitem>
+            <listitem><listcell label="Two"/></listitem>
+            <listitem><listcell label="Three"/></listitem>
+        </listbox>
+        <listbox id="roomy" width="300px">
+            <listhead><listheader label="Roomy"/></listhead>
+            <listitem><listcell label="One"/></listitem>
+            <listitem><listcell label="Two"/></listitem>
+            <listitem><listcell label="Three"/></listitem>
+            <listitem><listcell label="Four"/></listitem>
+            <listitem><listcell label="Five"/></listitem>
+        </listbox>
+        <div id="sections" width="300px" height="100px" style="overflow:hidden">
+            <div sclass="summary-block" height="60px">Summary</div>
+            <label sclass="note-block" value="Note"/>
+            <div sclass="chart-block" height="60px">Chart</div>
+            <div sclass="footer-block" height="60px">Footer</div>
+        </div>
+    </vlayout>
+</zk>

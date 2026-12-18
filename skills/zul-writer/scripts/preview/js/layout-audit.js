@@ -362,6 +362,94 @@
     });
   }
 
+  // ZK's floating widgets, which sit above the page by design.
+  const INTENTIONAL_OVERLAY = '.z-popup, .z-menupopup, .z-notification, .z-errbox, ' +
+    '.z-tooltip, .z-modal-mask, .z-window-modal, .z-window-popup, .z-window-overlapped, ' +
+    '.z-window-highlighted, .z-combobox-popup, .z-bandbox-popup, .z-datebox-popup, ' +
+    '.z-timebox-popup, .z-colorbox-popup, .z-dropdown, .z-select-popup';
+
+  // --- rule 9: cut-rows (runs before rule 2) -----------------------------------------------------
+  // A scroll container -- a grid, listbox or tree body, or any element with overflow auto, scroll
+  // or hidden -- whose repeated rows run past its bottom edge while nothing tells the reader
+  // there are more: the last visible row is cut part-way, or whole rows are hidden. Marble's
+  // scrollbars are hover-only overlays, so the picture of such a container shows no scrollbar at
+  // all; a judge reading it sees "4 numbers" where the page holds 8.
+  //
+  // The one cue that is measured is a drawn scrollbar (offsetWidth > clientWidth), as in
+  // rows-out-of-view, which reports a short cut of a mesh body first and so owns it. A sliver of
+  // the next row is not counted as a cue: it is the symptom.
+  //
+  // Only a cut that leaves at least half the rows visible is reported: when most of the list lies
+  // below the edge it plainly overflows, the same calibration as rows-out-of-view, which is why
+  // the 12-row list in a 3-row box (layout-long-list-scrolls) stays quiet.
+  //
+  // What a "row" is for a plain element is decided by its children, not guessed from layout:
+  // three or more visible children that share a tag and class and stack top to bottom (one
+  // wrapper level is looked through, because vlayout and ZK's own wrappers add one). Anything
+  // else is a container of unrelated blocks, which below-fold reports.
+  const MIN_LIST_ROWS = 3;
+  const LIST_SIGNATURE_SHARE = 0.8;
+  const MAX_WRAPPER_DEPTH = 2;
+  const MAX_HIDDEN_ROW_SHARE = 0.5;
+  const MIN_SLIVER_SHARE = 0.02, PERCENT = 100;
+  const CLIPS_VERTICALLY = {auto: 1, scroll: 1, hidden: 1, clip: 1};
+  const visibleBoxChildren = (el) => Array.prototype.filter.call(el.children, (child) => {
+    const r = child.getBoundingClientRect();
+    const cs = style(child);
+    return r.width > 0.5 && r.height > 0.5 && !!cs && cs.position !== 'absolute' && cs.position !== 'fixed';
+  });
+  const signatureOf = (el) => el.tagName + '.' + String(el.className).replace(/\bz-[\w-]*(selected|focus|hover)[\w-]*/g, '');
+  const stacked = (rows) => rows.every((row, i) =>
+    i === 0 || row.getBoundingClientRect().top >= rows[i - 1].getBoundingClientRect().bottom - 1);
+  const repeatedRowsOf = (container) => {
+    let kids = visibleBoxChildren(container);
+    for (let depth = 0; kids.length === 1 && depth < MAX_WRAPPER_DEPTH; depth++) kids = visibleBoxChildren(kids[0]);
+    if (kids.length < MIN_LIST_ROWS) return [];
+    const counts = {};
+    kids.forEach((k) => { const sig = signatureOf(k); counts[sig] = (counts[sig] || 0) + 1; });
+    const top = Object.keys(counts).reduce((a, b) => (counts[a] >= counts[b] ? a : b));
+    if (counts[top] < kids.length * LIST_SIGNATURE_SHARE) return [];
+    const rows = kids.filter((k) => signatureOf(k) === top);
+    return (rows.length >= MIN_LIST_ROWS && stacked(rows)) ? rows : [];
+  };
+  const meshRowsOf = (container) => {
+    for (const cls in BODY_ROWS) {
+      if (container.classList.contains(cls)) {
+        return Array.prototype.filter.call(container.querySelectorAll(BODY_ROWS[cls]), (row) => {
+          const r = row.getBoundingClientRect();
+          return r.width > 0.5 && r.height > 0.5;
+        });
+      }
+    }
+    return null;
+  };
+  for (let i = 0; i < all.length; i++) {
+    const el = all[i];
+    const cs = style(el);
+    if (!cs || !CLIPS_VERTICALLY[cs.overflowY] || claimed.has(el)) continue;
+    if (el.scrollHeight <= el.clientHeight + 1 || el.clientHeight <= 0) continue;
+    if (el.offsetWidth - el.clientWidth > 0) continue;            // a scrollbar is drawn
+    if (hiddenSomewhere(el) || el.closest(INTENTIONAL_OVERLAY)) continue;
+    const rows = meshRowsOf(el) || repeatedRowsOf(el);
+    if (rows.length < MIN_LIST_ROWS) continue;
+    const viewBottom = el.getBoundingClientRect().top + el.clientTop + el.clientHeight;
+    const shown = rows.filter((row) => row.getBoundingClientRect().bottom <= viewBottom + 1);
+    const hidden = rows.length - shown.length;
+    if (hidden === 0 || hidden > rows.length * MAX_HIDDEN_ROW_SHARE) continue;
+    const next = rows[shown.length].getBoundingClientRect();
+    const sliver = Math.max(0, viewBottom - next.top) / next.height;
+    const cutRow = sliver > MIN_SLIVER_SHARE;
+    record('cut-rows', el,
+           shown.length + ' of ' + rows.length + ' rows visible' +
+             (cutRow ? ', row ' + (shown.length + 1) + ' cut at ' + px(sliver * PERCENT) + '%' : ''),
+           {rowsVisible: shown.length, rows: rows.length, cutRow: cutRow ? shown.length + 1 : null,
+            visibleShare: cutRow ? sliver : 0, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight});
+    rows.slice(shown.length).forEach((row) => {
+      claimed.add(row);
+      row.querySelectorAll('*').forEach((inner) => claimed.add(inner));
+    });
+  }
+
   // --- rule 2: clipped-text ----------------------------------------------
   // Measured on the nearest CLIPPING box, not on the text element itself: ZK renders
   // <label> and <a> as display:inline, where clientWidth and scrollWidth are both 0,
@@ -792,11 +880,6 @@
   //  - a cover must paint (a background colour or image, effectively opaque). A transparent
   //    layer hides nothing; and pointer interception alone is not a visual defect.
   const COVER_POSITIONS = {sticky: 1, fixed: 1, absolute: 1};
-  // ZK's floating widgets, which sit above the page by design.
-  const INTENTIONAL_OVERLAY = '.z-popup, .z-menupopup, .z-notification, .z-errbox, ' +
-    '.z-tooltip, .z-modal-mask, .z-window-modal, .z-window-popup, .z-window-overlapped, ' +
-    '.z-window-highlighted, .z-combobox-popup, .z-bandbox-popup, .z-datebox-popup, ' +
-    '.z-timebox-popup, .z-colorbox-popup, .z-dropdown, .z-select-popup';
   const INTERACTIVE = 'button, input:not([type=hidden]), select, textarea, a[href]';
   const OPAQUE_ENOUGH = 0.9;
   const MIN_COVER_PX = 2;
@@ -1021,6 +1104,117 @@
              {sections: cuts.length}, 'page');
     }
   }
+
+  // --- rule 10: small-target -----------------------------------------------------------------
+  // An interactive control whose click area is under 24x24 CSS px (WCAG 2.5.8 target size, minimum):
+  // a 6px tree arrow or a 16px expand button is hard to hit and sits next to what the finger
+  // misses onto. Two kinds of element are a target: a natively interactive one (button, link,
+  // input, select, ARIA button/checkbox/tab...), and the root of a `cursor: pointer` region, which
+  // is how ZK and an author's stylesheet mark "this is clickable" on a span or an icon.
+  //
+  // The area is the element's own box, joined with its labels' boxes for a checkbox or radio
+  // (a click on the label toggles it). A link or label made of text is a line of text, whose size
+  // follows the line height -- WCAG exempts that, and measured on the showcase pages the nav links
+  // and breadcrumbs (17-21px tall) were most of the noise. A text <button> or input is not: its
+  // height is the author's to give. A child of a pointer region is not a target of its own:
+  // the region it sits in answers the same click (an icon inside a clickable row), and a native
+  // control nested in another is measured as the outer one. Disabled controls are exempt, as WCAG
+  // exempts inactive ones. The page's spacing exception is not applied: the spec's other way out,
+  // a 24px circle clear of every other target, would silence the cramped toolbars this exists for.
+  const MIN_TARGET_PX = 24;
+  const NATIVE_TARGET = 'button, a[href], select, textarea, input:not([type=hidden]), ' +
+    '[role=button], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], [onclick]';
+  const isPointer = (el) => { const cs = style(el); return !!cs && cs.cursor === 'pointer'; };
+  const clickAreaOf = (el) => {
+    const rects = [el.getBoundingClientRect()];
+    // ZK renders empty labels beside a checkbox (one of them at the page origin); only a label
+    // with a box of its own is something a click can land on.
+    Array.prototype.forEach.call(el.labels || [], (label) => {
+      const r = label.getBoundingClientRect();
+      if (r.width > 0.5 && r.height > 0.5) rects.push(r);
+    });
+    return unionRect(rects);
+  };
+  const isLineOfText = (el) => {
+    if (el.matches('button, select, textarea, input:not([type=checkbox]):not([type=radio])')) return false;
+    const owners = [el].concat(Array.prototype.slice.call(el.labels || []));
+    return owners.some((owner) => owner.textContent.trim().length > 0);
+  };
+  const isTarget = (el) => {
+    if (el.disabled || el.closest('[disabled]') && el.matches('input, button, select, textarea')) return false;
+    if (el.matches(NATIVE_TARGET)) return !(el.parentElement && el.parentElement.closest(NATIVE_TARGET));
+    return isPointer(el) && !(el.parentElement && isPointer(el.parentElement));
+  };
+  const smallTargets = [];
+  for (let i = 0; i < all.length; i++) {
+    const el = all[i];
+    if (NOT_TEXT_TAGS[el.tagName] || !isTarget(el) || hiddenSomewhere(el) || opacityUp(el) < 0.1) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 0.5 || r.height < 0.5 || !visiblePart(el, r)) continue;
+    if (isLineOfText(el)) continue;
+    const area = clickAreaOf(el);
+    const width = area.right - area.left, height = area.bottom - area.top;
+    if (px(width) < MIN_TARGET_PX || px(height) < MIN_TARGET_PX) smallTargets.push({el: el, width: width, height: height});
+  }
+  smallTargets.forEach((t) => {
+    record('small-target', t.el, px(t.width) + 'x' + px(t.height) + ' px click area (minimum ' + MIN_TARGET_PX + 'x' + MIN_TARGET_PX + ')',
+           {width: t.width, height: t.height});
+  });
+
+  // --- rule 11: flat-buttons ---------------------------------------------------------------------
+  // INFORMATIONAL. Two or more buttons of one group that render with the same filled look: the
+  // same opaque background colour and the same text colour. A reader of the picture cannot tell
+  // the primary action from the secondary one (Back drawn exactly like Next, or like an
+  // irreversible "Activate"), which is a hierarchy question for the author, not a defect.
+  //
+  // A group is the buttons that share a parent WIDGET, so the wrappers ZK puts around each child of
+  // an hlayout or toolbar do not split it. Only buttons that carry text and a chromatic fill count:
+  // a transparent or white background is the outlined, text or neutral look, which is the remedy,
+  // and a row of icon-only buttons is equal in weight on purpose. Measured on the showcase pages,
+  // white "Filter"/"Export" and "XPath"/"ID" pairs were all of the noise before the fill had to
+  // be coloured. Disabled and hidden buttons are skipped.
+  const MIN_FILLED_ALPHA = 0.9;
+  const MIN_FILL_SATURATION = 0.25;
+  const MIN_FILL_LIGHTNESS = 0.2, MAX_FILL_LIGHTNESS = 0.85;
+  const isChromatic = (c) => {
+    const hi = Math.max(c.r, c.g, c.b) / 255, lo = Math.min(c.r, c.g, c.b) / 255;
+    const lightness = (hi + lo) / 2;
+    const saturation = hi === lo ? 0 : (hi - lo) / (1 - Math.abs(2 * lightness - 1));
+    return saturation >= MIN_FILL_SATURATION && lightness >= MIN_FILL_LIGHTNESS && lightness <= MAX_FILL_LIGHTNESS;
+  };
+  const buttonLook = (el) => {
+    const cs = style(el);
+    const bg = cs && parseColor(cs.backgroundColor);
+    if (!bg || bg.a < MIN_FILLED_ALPHA || !isChromatic(bg) || !el.textContent.trim()) return null;
+    const fg = parseColor(cs.color);
+    return fg ? 'background ' + hex(bg) + ', text ' + hex(fg) : null;
+  };
+  const groupOf = (el) => {
+    const w = widgetOf(el);
+    return (w && w.parent && nodeOf(w.parent)) || el.parentElement;
+  };
+  const buttonGroups = new Map();
+  for (let i = 0; i < all.length; i++) {
+    const el = all[i];
+    if (el.tagName !== 'BUTTON' || el.disabled || hiddenSomewhere(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 0.5 || r.height < 0.5) continue;
+    const look = buttonLook(el);
+    if (!look) continue;
+    const group = groupOf(el);
+    if (!buttonGroups.has(group)) buttonGroups.set(group, {});
+    const byLook = buttonGroups.get(group);
+    (byLook[look] = byLook[look] || []).push(el);
+  }
+  buttonGroups.forEach((byLook, group) => {
+    Object.keys(byLook).forEach((look) => {
+      const same = byLook[look];
+      if (same.length < 2) return;
+      const names = same.map((b) => '"' + snip(b.textContent.trim() || locator(b), 20) + '"').join(', ');
+      record('flat-buttons', same[0], same.length + ' buttons look alike (' + look + '): ' + names,
+             {buttons: same.length, look: look}, locator(group));
+    });
+  });
 
   return {total: total, findings: findings,
           viewport: {w: window.innerWidth, h: window.innerHeight}};

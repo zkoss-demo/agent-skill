@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- flat-buttons: `wizardNav` holds Back, Next and Activate line in one filled look, so nothing
+     tells the primary action from the rest. Silent: `varied` (Back is neutral grey, Cancel is
+     outlined; the stock z-button-secondary and -outlined exist only in ZK 11), `iconBar`
+     (icon-only buttons are equal in weight on purpose) and `lonely` (one button has nothing to be
+     confused with). The fill is darkened from ZK's default so low-contrast stays out of the run
+     and the fail-on-layout flag can prove that flat-buttons alone does not fail it. -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <style>
+        .z-button { background: #0b5fa5; color: #fff; }
+        .quiet-neutral { background: #e5e7eb; color: #222; }
+        .quiet-outlined { background: transparent; color: #0b5fa5; border: 1px solid #0b5fa5; }
+    </style>
+    <vlayout spacing="12px">
+        <hlayout id="wizardNav">
+            <button label="Back"/>
+            <button label="Next"/>
+            <button label="Activate line"/>
+        </hlayout>
+        <hlayout id="varied">
+            <button label="Back" sclass="quiet-neutral"/>
+            <button label="Cancel" sclass="quiet-outlined"/>
+            <button label="Next"/>
+        </hlayout>
+        <hlayout id="iconBar">
+            <button iconSclass="z-icon-plus"/>
+            <button iconSclass="z-icon-times"/>
+        </hlayout>
+        <hlayout id="lonely"><button label="Save"/></hlayout>
+    </vlayout>
+</zk>

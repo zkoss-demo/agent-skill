@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- small-target: controls whose click area is under 24x24 px. Reported: `closeIcon` (an
+     icon-only button, 18x18), `bare` (a checkbox with no label, 20x20) and `chip` (a div that
+     says cursor:pointer, 14x14). Silent: `bigIcon` (32x32), `disabledMini` (inactive controls are
+     exempt), `labelled` (a checkbox is measured with its label), `backLink` (a link made of text
+     is a line of text, whatever its line height), and `rowIcon`, a 10px icon inside a clickable
+     row that answers the same click. -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout spacing="12px">
+        <hlayout id="toolbar" spacing="12px" valign="middle">
+            <button id="closeIcon" iconSclass="z-icon-times" style="width:18px;height:18px;padding:0;min-width:0"/>
+            <button id="bigIcon" iconSclass="z-icon-plus" style="width:32px;height:32px;padding:0;min-width:0"/>
+            <button id="disabledMini" disabled="true" iconSclass="z-icon-times" style="width:18px;height:18px;padding:0;min-width:0"/>
+            <checkbox id="bare"/>
+            <checkbox id="labelled" label="Remember me"/>
+            <a id="backLink" label="Back to list"/>
+            <div id="chip" style="display:inline-block;width:14px;height:14px;cursor:pointer;background:#ccc"/>
+        </hlayout>
+        <div id="clickRow" style="cursor:pointer;width:300px;height:32px;border:1px solid #ccc">
+            <div id="rowIcon" style="display:inline-block;width:10px;height:10px;background:#888;cursor:pointer"/>
+            Open the details of this row
+        </div>
+    </vlayout>
+</zk>
