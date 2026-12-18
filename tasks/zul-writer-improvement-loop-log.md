@@ -166,3 +166,11 @@
 - 定位器修好後，點擊大多成功：T07 有 55 次 `ok (server)`、1 次 `no match`；I08 有 11 次 `ok (server)`、7 次 `no match`
 - 兩位評審都提、而且檢查清單其實已經寫了的問題：固定高度的表格切掉半列，又沒有捲軸或筆數提示（T07，P1＋P2，headless Chrome 的捲軸是 overlay，截圖裡看不到）；Back 和 Next、不可撤回的 Activate 用同樣的主要按鈕樣式（T07，P2）；樹狀展開箭頭只有約 6px，對比又低（I08，P2）；全部展開後總計列被第一屏底緣切掉（I08，P2）
 - 第 8 輪的方向：把前三項做成預覽可量測的規則（`cut-rows`、`small-target`、`flat-buttons`），子代理進行中，雜訊太高的就放棄
+
+### 第 8 輪改進 → skill 3.11.0＋launcher 2.1.0
+
+- 預覽新增三條規則（`efd3c4a`），三條都保留，showcase 9 頁都是 0 筆：
+  - `cut-rows`（缺陷）：沒有畫出捲軸的捲動容器把列截掉，而且至少一半的列看得到。只露一兩列的長清單本來就明顯要捲，不報
+  - `small-target`（缺陷）：點擊區小於 24×24px。純文字連結、停用的控制項、位在更大點擊區內的元素都豁免
+  - `flat-buttons`（提示）：同一組裡外觀完全相同的彩色填色按鈕
+- 在真實頁面實測：T07 進到 step 1 後會報 `cut-rows | listbox#numberList | 4 of 8 rows visible` 和 Back／Next 的 `flat-buttons`；I08 會報 Expand all／Collapse all。I08 的樹狀箭頭放在可點的整列裡，所以 `small-target` 不報（和評審意見不同，整列可點擊的設計是合理的）

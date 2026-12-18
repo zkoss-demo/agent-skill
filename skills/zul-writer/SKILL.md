@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.10.0"
+  version: "3.11.0"
 ---
 # ZUL Writer
 
@@ -438,6 +438,10 @@ Read the renders once more for these before you stop:
 - One outcome gets one message, not a notification plus an inline line repeating it.
 
 These are usability defects, not pixel matching against a mockup: the rule is still *structure, not pixels*.
+
+The preview measures part of this list — `cut-rows`, `small-target` and `flat-buttons` in `LAYOUT:`
+(rule table in [references/preview-guidelines.md](references/preview-guidelines.md)); the rest is yours
+to read from the renders.
 
 - **Button hierarchy**: one primary action per view; secondary and destructive actions look different,
   never every button in the primary style. On ZK 11 use the theme's button variants
