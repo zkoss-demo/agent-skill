@@ -225,7 +225,17 @@ Planner 讀兩份評審報告後，把每個問題歸到一類：
 - [x] 階段 0：24 個案例（`tasks/eval-private/loop/cases/CATALOG.md`），每個有 brief、criteria、func.py，圖片案例另有 mockup.png。功能腳本都採寬鬆的標籤比對（同義詞、忽略大小寫與多餘字詞），起因是 e2e 測試中 `func-S4.py` 因欄名 "Payment Document No" 判 12 項全部無法測
 - [x] runner `test/cleanroom/loop.py`（`ca22f1f`、`3f495ce`）：run／pair／rejudge／status／next，32 個單元測試通過；S4 e2e 一次 0.76 USD
 - [x] 與 zkidea-c5 約定需求格式與 jar 交付（§5.4）
-- [ ] 階段 1：基準輪，24 個案例 × `loop/v3.4.0` ＋ launcher `2.0.0+159-61cf2ae`（2026-12-17 開跑，每批 4 個）
-- [ ] 基準輪後：修功能腳本在真實 ZK 頁面上的錯誤並 rejudge；重評 2 份校正美觀分數雜訊（D30 門檻）；negative control
-- [ ] 改善輪
-- [ ] 階段 3：收尾與回歸（含修 `func-S4.py` 的欄名比對）
+- [x] 階段 1：基準輪，24 個案例 × `loop/v3.4.0` ＋ launcher `2.0.0+159-61cf2ae`（2026-12-17 開跑，每批 4 個）
+- [x] 基準輪後：修功能腳本在真實 ZK 頁面上的錯誤並 rejudge；重評 2 份校正美觀分數雜訊（D30 門檻）；negative control
+- [x] 改善輪
+- [x] 階段 3：收尾與回歸（含修 `func-S4.py` 的欄名比對）
+
+## 10. 審查（2026-12-18）
+
+細節與每個案例的分數見 `tasks/zul-writer-improvement-loop-log.md` 的階段 3 三節。
+
+- **結果**：skill 3.4.0 → 3.17.5、launcher 2.0.0 → 2.1.0。練習組 20 個案例全部依 D29／D30 停止；最終重跑和階段 1 同一案例比，美觀平均 30.21 → 31.23，P1 9 → 4、P2 56 → 36。功能 208/215 → 204/215，差距來自 T10、I05 兩個頁面的真實缺陷
+- **保留組**（沒看過的案例）：美觀 30.63 → 31.38，在雜訊範圍內；P1 1 → 0、P2 10 → 6。能說的是嚴重問題變少、沒有退步，不能說美觀分數提高
+- **回歸組**：S1 找到共用 `ListModelList` 的缺陷（3.17.4 修），S4 持平
+- **限制**：每個案例每個版本多半只跑一次，美觀分數同條件下差 1–2 分是常態；評審腳本在過程中多次放寬（標籤比對、等動畫、點 checkbox 的位置），較晚的功能分數比較寬鬆。3.17.4、3.17.5 的兩條新規則只用 render 驗證，沒有再跑案例
+- **後續建議**：preview 加「可點元素中心被蓋住」的量測（I05）；SKILL.md 瘦身（已寫明的陷阱仍被忽略，T10）；清理 `/Users/Shared/zul-writer-cleanroom/{ab,loop}/` 下的 `rc-*` 複本與 scratchpad 內的 judge 複本
