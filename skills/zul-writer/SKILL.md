@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.12.3"
+  version: "3.13.0"
 ---
 # ZUL Writer
 
@@ -369,7 +369,9 @@ Judge **structure**, not pixels and not data. Fix only these:
   Fix the `LAYOUT:` findings first, before anything judged by eye. A defect rule is not yours to
   waive with a reason ("the tree has its own scroll bar" — on a Mac, and in the image, no scrollbar
   shows until the user scrolls); fix it, or list it as an open defect in your final report. Only
-  `below-fold` and `flat-buttons` are prompts you may keep with a stated reason.
+  `below-fold`, `flat-buttons` and `empty-fill` are prompts you may keep with a stated reason — for
+  `empty-fill` only when the empty area is meant (a drop zone, a fixed canvas); otherwise drop the
+  box's `height`/`vflex` so it sizes to its content, or use `rows="N"` for a list.
 - **Raw unstyled HTML** where a ZK component was intended.
 - **A missing asset in `WARNINGS`** — check the path, then the `DOCROOT:` line; a `~./` URL means a
   jar is missing, so ask about the dependency.
@@ -455,7 +457,7 @@ Read the renders once more for these before you stop:
 
 These are usability defects, not pixel matching against a mockup: the rule is still *structure, not pixels*.
 
-The preview measures part of this list — `cut-rows`, `cell-ellipsis`, `small-target` and `flat-buttons` in `LAYOUT:`, and a main action below the first screen as `below-fold`
+The preview measures part of this list — `cut-rows`, `cell-ellipsis`, `empty-fill`, `small-target` and `flat-buttons` in `LAYOUT:`, and a main action below the first screen as `below-fold`
 (rule table in [references/preview-guidelines.md](references/preview-guidelines.md)); the rest is yours
 to read from the renders.
 
