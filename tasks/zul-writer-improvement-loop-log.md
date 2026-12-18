@@ -174,3 +174,18 @@
   - `small-target`（缺陷）：點擊區小於 24×24px。純文字連結、停用的控制項、位在更大點擊區內的元素都豁免
   - `flat-buttons`（提示）：同一組裡外觀完全相同的彩色填色按鈕
 - 在真實頁面實測：T07 進到 step 1 後會報 `cut-rows | listbox#numberList | 4 of 8 rows visible` 和 Back／Next 的 `flat-buttons`；I08 會報 Expand all／Collapse all。I08 的樹狀箭頭放在可點的整列裡，所以 `small-target` 不報（和評審意見不同，整列可點擊的設計是合理的）
+
+## 第 8 輪（2026-12-18）：T09、I09 × skill 3.11.0＋launcher 2.1.0
+
+| 案例 | 功能（錯誤, F+V） | 美觀 | 和上一次比 |
+|---|---|---|---|
+| T09 | 0, 15 → 0, 15 | 31.0 → 28.5 | 都沒提高（美觀下降） |
+| I09 | 0, 12 → 0, 15（重評後） | 26.0 → 29.0 | **兩者都提高**：基準輪 F2–F4 的「method binding 沒更新」已經消失（3.5.0 加入的 MVVM binding pitfalls 有效） |
+
+- I09 首評有 4 項 untestable。查證後是評分程式的問題：`ab_judge_lib.type_into` 清空欄位的動作太快，ZK 偶爾沒有送出 onChange（新交付 7/20、舊交付 1/20）。按 Tab 前停 150ms 後是 0/40（`fix(cleanroom)` commit）。I09 的 func.py 另外做了修正：回填失敗時保留 fail，不再被改成 untestable
+- T09 寫作者看到 `flat-buttons` 卻沒修，理由是「三個週按鈕都不是主要動作」。他不知道 ZK 的預設按鈕本身就是 primary 樣式。評審另外指出：刪除預約的按鈕和 Close 長得一樣、Duration 選單提供排不進去的時段、衝突訊息沒說和哪一筆衝突、「Cancel」在同一頁有兩種意思
+
+### 第 9 輪改進 → skill 3.11.1
+
+- SKILL.md Step 2：寫按鈕時就決定樣式，預設 `<button>` 就是 primary，只給每個 view 或 dialog 的主要動作用；`flat-buttons` 的說明補上「沒有主要動作的一組也要換 variant」
+- 檢查清單：已知限制時只提供合法選項；拒絕訊息要說衝突對象和可行的做法；同一個詞在一頁只有一個意思
