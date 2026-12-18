@@ -298,3 +298,14 @@
 
 - 預覽新增 `--select '<locator>=<item>'`（combobox、bandbox、selectbox、`listbox mold="select"`），以及 `--drag '<src>=><tgt>'`（`6cbb104`）。在 T05 實測：選 Alice Wong、把 SD-1001 拖到 In Progress，兩步都是 `ok (server)`，截圖也看得到評審指出的「欄位計數忽略篩選」。文件新增「Reaching a state」的一行指令清單
 - SKILL.md：在 live render 上，使用者到得了的狀態 preview 都到得了；檢查清單的每一項都是預設行為（`862f974`）
+
+## 第 16 輪（2026-12-18）：T06、I07 第 3 次執行 × skill 3.14.0＋launcher 2.1.0
+
+| 案例 | 功能（錯誤, F+V） | 美觀 | 和上一次比 | 狀態 |
+|---|---|---|---|---|
+| T06 | 0, 16 → 0, 16 | 32.0 → 31.0 | 都沒提高 | **停止** |
+| I07 | 0, 12 → 0, 12 | 30.0 → 31.0 | 都沒提高 | **停止** |
+
+- I07「0% 進度條還有綠色一小段」第二次出現，只出現在評審的「全部取消勾選」截圖。以 ZK 11 實測 `progressmeter` 從 50 降到 0，等 AU 完成後寬度是 `0%`，所以畫面停在最終狀態時沒有殘留。推測是評審 func.py 每步只等 400ms，截到 ZK 寬度動畫的中途；未證實，案例已停止，不再追查
+- T06 的 radio 標籤「Wrong nu」被裁切：preview 在同一個狀態確實會報 `clipped-text | radio[label="Wrong number"]`，寫作者的 render 也報過一次；但後續修改後，寫作者檢查的那一組資料（第 2 列、Escalated）不再出現，評審點的是另一組。屬於隨資料變化的裁切，沒有新的通用修正
+- 本輪沒有新的 skill 改動，第 17 輪沿用 3.14.0
