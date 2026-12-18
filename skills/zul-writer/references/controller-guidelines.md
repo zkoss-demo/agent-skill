@@ -37,7 +37,11 @@ Each of these passed Step 3, Layer 7 and `BINDINGS:`, and broke the running page
 - **Do not read `event.value` of an input's `onChange`.** `onChange="@command('x', v=event.value)"` on
   a number input delivered the value as a String (`"4"`), so a Java `v instanceof Number` check
   rejected every valid edit. Bind the property instead — `value="@bind(vm.qty)"` — and validate with a
-  `validator` or a `constraint`; or pass `v=self.value`.
+  `validator` or a `constraint`; or pass `v=self.value`. The same raw text arrives in Java:
+  `((InputEvent) event).getValue()` from `@ContextParam(ContextType.TRIGGER_EVENT)` returned `"100"`,
+  so an `instanceof BigDecimal` check turned every typed amount into null and the field was blanked.
+  Take the component's converted value (`amount=self.value`, or the box's `getValue()`), never the
+  event's.
 - **Every extra `@command` argument needs a `key=`, and the key is never `value`.** The command name
   is the annotation's unnamed argument, stored under the default key `value`, and ZK keeps only the last
   unnamed argument: `@command('save', item)` loads without error but loses `'save'` — the command
