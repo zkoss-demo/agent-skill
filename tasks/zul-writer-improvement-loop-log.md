@@ -218,7 +218,8 @@
 - T11 每格後面的「…」：ZK `.z-row-content` 的 `text-overflow:ellipsis`，只要子元件超出 content box 0.4px，Chrome 就會畫出「…」。現有的 escapes-parent 規則有 2px 容差，所以沒抓到
 - I11 兩位評審都說：1366×768 下，主要動作「Send reply」在第一屏以下
 
-### 第 11 輪改進 → skill 3.12.0（進行中）
+### 第 11 輪改進 → skill 3.12.0＋launcher 2.1.0
 
 - controller-guidelines：Java 端的 `InputEvent.getValue()` 也是原始文字（`ee0bdcb`）
-- 預覽（子代理進行中）：`--type` 打完回讀欄位值，值被吃掉時要標示出來；新規則抓格子裡的「…」；`below-fold` 擴大到第一屏看不到的主要動作按鈕
+- 預覽（`1574aa6`）：`--type` 打完會回讀欄位值，值被清空或改變時標 `value changed`，被 ZK 錯誤框拒絕時標 `rejected`。在 T11 上重現：原本顯示 `ok (server)`，現在顯示 `typed '100', the field reads ''`。新增 `cell-ellipsis` 規則（缺陷），T11 上報 3 行，修法是給子元件加 `max-width:100%`。`below-fold` 也會報第一屏看不到的唯一彩色主要動作，I11 上報 `button "Send reply" ... 5 px below`。showcase 18 次 render 都是 0 筆
+- SKILL.md：`ok (server)` 只代表 handler 有執行；`value changed`／`rejected` 就是要修或要回報的狀態

@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.11.2"
+  version: "3.12.0"
 ---
 # ZUL Writer
 
@@ -428,7 +428,9 @@ would: `--click '$id'` and `--type '$id=text'`, repeated in order (select a row,
 input the page must reject). Write a locator the way you read the `.zul` — `$id`,
 `$id > row:nth-child(2) button`, `radio[label="Escalated"]`, or `text=Escalated` (clicks only); a
 `no match` row ends with `try: …` locators to retry with, and the step that shows a widget must come
-before the step that clicks it. Otherwise preselect in the controller's init for a diagnosis render, then
+before the step that clicks it. `ok (server)` means the handler ran, not that the page kept the value:
+a type row reading `value changed` (the field came back empty or different) or `rejected` is the
+state to fix or report. Otherwise preselect in the controller's init for a diagnosis render, then
 put it back. Client-side openings (tab, popup, dropdown): `--click`.
 Details: *Rendering the other states* in
 [references/preview-guidelines.md](references/preview-guidelines.md). These are diagnosis renders, not
@@ -447,7 +449,7 @@ Read the renders once more for these before you stop:
 
 These are usability defects, not pixel matching against a mockup: the rule is still *structure, not pixels*.
 
-The preview measures part of this list — `cut-rows`, `small-target` and `flat-buttons` in `LAYOUT:`
+The preview measures part of this list — `cut-rows`, `cell-ellipsis`, `small-target` and `flat-buttons` in `LAYOUT:`, and a main action below the first screen as `below-fold`
 (rule table in [references/preview-guidelines.md](references/preview-guidelines.md)); the rest is yours
 to read from the renders.
 
