@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.17.1"
+  version: "3.17.2"
 ---
 # ZUL Writer
 
@@ -486,7 +486,13 @@ to read from the renders.
   Counts and totals shown beside a filter follow the filter, or say plainly that they cover all rows.
 - **Every input has a visible label**; a placeholder is a hint, never the only label (it vanishes
   on typing).
-- **Read-only values** use `readonly`, not `disabled` — a disabled input reads as faint grey.
+- **Read-only values** use `readonly`, not `disabled` — a disabled input reads as faint grey. A record
+  that became final (posted, submitted, approved) locks every field the same way: a `readonly`
+  textbox still looks editable, so either show the values as text (labels in place of the inputs) or
+  give every locked field one look — not greyed dropdowns beside dark-bordered textboxes, which
+  judges flagged after submit on three pages.
+- **A child row's text starts right of its parent's text** in a tree or grouped table (country under
+  region), not merely right of the parent's arrow; the indent is what shows the level.
 - **Column widths follow content**: no name column truncated while others have slack (`hflex` weights);
   numbers right-aligned (`align="right"` on the `<column>`/`<listheader>`). A figure that grows with
   the user's input (a total, a count) has room for at least one more digit than the sample shows.
