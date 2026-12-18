@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Server events fixture (A44): a button and a textbox whose handlers, in a SelectorComposer,
+  change a label. Clicking #go and typing into #name are visible in the image only when the
+  render runs the controller and the launcher answers /zkau (X-ZK-Preview-AU: live).
+  #zgo and #zname are the same with zscript handlers, which exist on an isolated render too
+  (A44b): there the events reach the server and are not answered.
+-->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout apply="zwriter.previewfixtures.ServerEventsComposer">
+        <button id="go" label="Go"/>
+        <label id="clicked" value="not clicked"/>
+        <textbox id="name"/>
+        <label id="typed" value="nothing typed"/>
+        <button id="zgo" label="Script" onClick='zlabel.setValue("script clicked")'/>
+        <textbox id="zname" onChange='zlabel.setValue("script typed")'/>
+        <label id="zlabel" value="no script"/>
+    </vlayout>
+</zk>

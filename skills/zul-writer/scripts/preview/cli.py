@@ -24,6 +24,7 @@ from .text_report import build_summary, emit_summary
 from .launcher_jar import LauncherJar, launcher_line, resolve_launcher
 from .listeners import emit_listeners, fetch_listeners, summarize_listeners
 from .bindings import check_bindings, emit_bindings
+from .steps import click_step, type_step
 from .mockup import mockup_width, png_size
 from .report import _report_spec, report_for_run, report_for_skip, report_target, screenshot_path, write_report
 
@@ -97,16 +98,25 @@ def parse_args(argv):
                              "for when you do not yet know what to --probe; a data-heavy page "
                              "can run to hundreds of KB, which is why it is a file. Takes no "
                              "value -- use --out to place it.")
-    parser.add_argument("--click", action="append", default=[], metavar="<css-selector>",
+    parser.add_argument("--click", action="append", dest="steps", default=[], type=click_step,
+                        metavar="<css-selector>",
                         help="click the first element matching this selector before the "
                              "capture, to show a tab, popup, dropdown or collapsed section the "
-                             "first paint hides. Repeatable; clicks run in order. ZK's DOM ids "
-                             "are generated, so name a ZUL id as $id, optionally followed by a "
-                             "CSS selector inside it: '$cb .z-combobox-button'. Client-side "
-                             "only: a click that sends an event to the server is reported as "
-                             "such, because the preview never runs its handler. Adds a CLICKS: "
+                             "first paint hides. Repeatable; clicks and --type run in the order "
+                             "given. ZK's DOM ids are generated, so name a ZUL id as $id, "
+                             "optionally followed by a CSS selector inside it: "
+                             "'$cb .z-combobox-button'. On a live render (--run-controllers, "
+                             "AU: live) a click that sends an event to the server runs its "
+                             "handler and the image shows the result; otherwise it is reported "
+                             "as a server event whose effect is not shown. Adds a CLICKS: "
                              "block, and the image and every block after it show the page "
                              "after the clicks.")
+    parser.add_argument("--type", action="append", dest="steps", default=[], type=type_step,
+                        metavar="<css-selector>=<text>",
+                        help="fill an input with the text and leave it (Tab), so onChange "
+                             "fires, before the capture. Split at the first '=' outside "
+                             "[...] and quotes, so the text may contain '='. Same selectors, "
+                             "order and CLICKS: rows as --click.")
     parser.add_argument("--listeners", action="store_true",
                         help="also list every event listener on the rendered page and what "
                              "handles it (@Listen, @command, forward, zscript, ...), with the "
@@ -261,7 +271,7 @@ def report_render_error(target: Target, args, details, warnings, controllers_val
         emit("TRACE", first[0] + (f"  (+{len(first) - 1} more lines)" if len(first) > 1 else ""))
         debug_lines("error page trace", first)
     emit("CONTROLLERS", controllers_value)
-    if args.click:
+    if args.steps:
         emit("CLICKS", "skipped — the error page is not your UI")
     emit("SCREENSHOT", f"{target.out_path}   [ERROR PAGE — this is not your UI]")
     if dom.get("path"):
@@ -295,7 +305,7 @@ def size_value(args, out_path: Path) -> str:
 
 
 def report_success(target: Target, args, launcher: LauncherJar, warnings, controllers_value,
-                   layout, state, probes, dom, listeners, clicks, bindings, summary):
+                   layout, state, probes, dom, listeners, clicks, bindings, summary, live_au=False):
     resolved = target.resolved
     zk_jars = [j.name for j in resolved["jars"] if re.match(r"zk-\d", j.name)]
     emit("STATUS", "ok")
@@ -318,10 +328,10 @@ def report_success(target: Target, args, launcher: LauncherJar, warnings, contro
     emit_bindings(bindings)    # before LAYOUT: these are ZK's own verdicts, fixed first
     emit_layout(layout)
     emit_state(state)
-    emit_hidden(state, target.zul, clicked=bool(args.click))
-    emit_disabled(state, clicked=bool(args.click))
-    emit_empty(state, clicked=bool(args.click))
-    emit_next_state(state, controllers_value, target.zul)
+    emit_hidden(state, target.zul, clicked=bool(args.steps))
+    emit_disabled(state, clicked=bool(args.steps))
+    emit_empty(state, clicked=bool(args.steps))
+    emit_next_state(state, controllers_value, target.zul, live_au)
     emit_probe(probes)
     emit_listeners(listeners)
     emit_warnings(warnings)
@@ -400,7 +410,7 @@ def main(argv=None):
                                 target.zul, text_report.PATH)
         code = report_success(target, args, launcher, warnings, controllers_value,
                              layout_findings, state, probes, dom, listeners, clicks, bindings,
-                             summary)
+                             summary, live_au=bool(controllers.get("live_au")))
     # Last, and after the exit code exists: --fail-on-layout's 4 is decided on
     # report_success's final line, and REPORT: is the only line allowed after WARNINGS.
     write_report(report_for_run(code, args, target, launcher, warnings, controllers,

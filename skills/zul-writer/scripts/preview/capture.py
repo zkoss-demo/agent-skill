@@ -277,6 +277,7 @@ def capture(url, out_path: Path, args, warnings, controllers, layout, state, pro
             debug("GET", url)
             response = page.goto(url, wait_until="load", timeout=timeout_ms)
             status = response.status if response else 0
+            live_au = False
             debug("http status", status)
 
             # The launcher states the controller mode per response (see its README). Absent
@@ -288,6 +289,9 @@ def capture(url, out_path: Path, args, warnings, controllers, layout, state, pro
                 if failure:
                     controllers["failure"] = failure
                     warnings.append(f"controller failure: {failure}")
+                live_au = response.header_value(LIVE_AU_HEADER) == LIVE_AU_VALUE
+                controllers["live_au"] = live_au
+                debug("server events", "live" if live_au else "not run (no live AU on this render)")
 
             # Whether this page has a ZK client engine at all is answered from the HTML the
             # server sent, and deliberately not by asking the live page. The question used to be
@@ -328,8 +332,8 @@ def capture(url, out_path: Path, args, warnings, controllers, layout, state, pro
                 page.evaluate("() => (document.fonts ? document.fonts.ready : null)")
 
             details = _scrape_error(page) if status >= 500 else None
-            if details is None:
-                _click(page, args, clicks, timeout_ms)
+            if details is None and args.steps:
+                _run_steps(page, args.steps, clicks, timeout_ms, live_au)
 
             # Last of the waits and deliberately so: it is the only one that asks about the
             # pixels rather than about a subsystem. Skipped on the launcher's error page, which
@@ -444,16 +448,27 @@ def _close_browser(browser):
             browser.close()
 
 
-# --- Clicking before the capture (--click) --------------------------------
-# The launcher answers an AU request with 200 and runs nothing: no listener, no zscript handler,
-# no binder command. Measured on launcher 2.0.0 + ZK 10.2.1: a button whose onClick sets a
-# label posted to /zkau, got 200, and the label never changed -- with nothing on the page to
-# say so. A combobox, menu, tab, groupbox, tree item and datebox, by contrast, opened or
-# switched entirely client-side and posted nothing. So the one thing a click result must say is
-# whether it reached for the server: that is the line between "the image shows what a user
-# would see" and "the image shows what a user would see if the handler did nothing".
+# --- Acting before the capture (--click, --type) ---------------------------
+# What happens to an event that reaches for the server depends on the render, and the launcher
+# says which per PAGE response (X-ZK-Preview-AU: live, launcher 2.1.0 and later). On a live render
+# the desktop is kept and /zkau is handled by ZK itself, so @Listen, @Command and onChange run and
+# their smart updates come back. Otherwise (isolated render, controller failure, older launcher)
+# the launcher answers an AU request with an empty 200 and runs nothing: measured on launcher 2.0.0
+# + ZK 10.2.1, a button whose onClick sets a label posted to /zkau, got 200, and the label never
+# changed -- with nothing on the page to say so. A combobox, menu, tab, groupbox, tree item and
+# datebox, by contrast, opened or switched entirely client-side and posted nothing. So the one
+# thing a result must say is whether the step reached for the server, and whether it was answered.
+LIVE_AU_HEADER = "x-zk-preview-au"
+LIVE_AU_VALUE = "live"
+
 CLICK_TIMEOUT_MS = 5000      # actionability wait for one click; a hidden target fails here
 CLICK_QUIET_MS = 300         # ZK queues an event before posting it; give it time to leave
+AU_POLL_MS = 50
+
+# Waiting for the zAu queue to drain right after a click read stale values 20/20 on launcher
+# 2.1.0: the answer has not arrived yet, so zAu has nothing in flight. The order that held, 0/20
+# stale, is the /zkau response first, then this.
+ZK_AU_IDLE = "() => !!window.zAu && !zAu.processing()"
 
 
 # ZK renders every widget with a generated uuid as its DOM id, so `#t2` -- the id the .zul
@@ -482,43 +497,94 @@ def _click_target(page, selector, index):
     return page.locator(f'[data-preview-click="{mark}"]')
 
 
-def _click(page, args, clicks, timeout_ms):
-    """Click each --click selector in order, appending one result per selector. Never raises:
-    a click that cannot happen is a result to report, not a reason to lose the render."""
+def _act(locator, step):
+    """What the user does: a click, or typing the text and leaving the field so onChange fires."""
+    if step.action == "type":
+        locator.fill(step.text, timeout=CLICK_TIMEOUT_MS)
+        locator.press("Tab", timeout=CLICK_TIMEOUT_MS)
+    else:
+        locator.click(timeout=CLICK_TIMEOUT_MS)
+
+
+class _AuTraffic:
+    """The POST /zkau requests the page has sent, and which of them are still unanswered."""
+
+    def __init__(self, page):
+        self.sent = 0
+        self.unanswered = set()
+        page.on("request", self._on_request)
+        page.on("requestfinished", self._on_answered)
+        page.on("requestfailed", self._on_answered)
+
+    def _on_request(self, request):
+        if request.method == "POST" and ZKAU_PATH.rstrip("/") in request.url:
+            self.sent += 1
+            self.unanswered.add(request)
+
+    def _on_answered(self, request):
+        self.unanswered.discard(request)
+
+    def wait_answered(self, page, timeout_ms):
+        """False when a request is still unanswered after the budget."""
+        deadline = time.monotonic() + timeout_ms / 1000
+        while self.unanswered and time.monotonic() < deadline:
+            page.wait_for_timeout(AU_POLL_MS)
+        return not self.unanswered
+
+
+def _run_steps(page, steps, clicks, timeout_ms, live_au):
+    """Run each --click / --type step in order, appending one result per step. Never raises:
+    a step that cannot happen is a result to report, not a reason to lose the render."""
     from playwright.sync_api import TimeoutError as PWTimeout
 
-    posted = []
-    page.on("request", lambda r: posted.append(r.url) if r.method == "POST"
-            and ZKAU_PATH.rstrip("/") in r.url else None)
-    for selector in args.click:
-        result = {"selector": selector, "result": "ok", "detail": None}
+    traffic = _AuTraffic(page)
+    for step in steps:
+        result = {"action": step.action, "selector": step.selector, "text": step.text,
+                  "result": "ok", "detail": None}
         try:
-            target = _click_target(page, selector, len(clicks))
+            target = _click_target(page, step.selector, len(clicks))
             if target is None or target.count() == 0:
-                hint = zul_id_hint(selector)
+                hint = zul_id_hint(step.selector)
                 result.update(result="no match",
                               detail="nothing on the page matches it" + (f" -- {hint}" if hint else ""))
                 clicks.append(result)
                 continue
-            before = len(posted)
-            target.first.click(timeout=CLICK_TIMEOUT_MS)
+            sent_before = traffic.sent
+            _act(target.first, step)
             page.wait_for_timeout(CLICK_QUIET_MS)
+            if traffic.sent > sent_before:
+                _report_server_event(page, result, traffic, timeout_ms, live_au)
             with contextlib.suppress(PWTimeout):
                 page.wait_for_function(ZK_READY, timeout=timeout_ms)
             with contextlib.suppress(PWTimeout):
                 page.wait_for_load_state("networkidle", timeout=2000)
-            if len(posted) > before:
-                result.update(result="server event",
-                              detail="the click was sent to the server, which the preview does "
-                                     "not run: whatever its handler would change is not shown")
         except PWTimeout:
-            result.update(result="failed", detail=f"not clickable within "
-                                                  f"{CLICK_TIMEOUT_MS // 1000}s (hidden, covered "
-                                                  f"or disabled)")
+            result.update(result="failed", detail=f"not {'editable' if step.action == 'type' else 'clickable'} "
+                                                  f"within {CLICK_TIMEOUT_MS // 1000}s (hidden, "
+                                                  f"covered or disabled)")
         except Exception as failure:
             result.update(result="failed", detail=str(failure).splitlines()[0])
-        debug("click", f"{selector}: {result['result']}")
+        debug(step.action, f"{step.selector}: {result['result']}")
         clicks.append(result)
+
+
+def _report_server_event(page, result, traffic, timeout_ms, live_au):
+    """The step sent an event to the server. On a live render wait for its answer, then for ZK to
+    apply it, so the image shows the handler's effect; elsewhere say that nothing ran."""
+    from playwright.sync_api import TimeoutError as PWTimeout
+
+    if not live_au:
+        result.update(result="server event",
+                      detail="the event was sent to the server, which this render does not run: "
+                             "whatever its handler would change is not shown")
+    elif not traffic.wait_answered(page, timeout_ms):
+        result.update(result="server event",
+                      detail=f"no response within {timeout_ms // 1000}s: the image may not show "
+                             f"the handler's effect")
+    else:
+        with contextlib.suppress(PWTimeout):
+            page.wait_for_function(ZK_AU_IDLE, timeout=timeout_ms)
+        result.update(result="ok (server)")
 
 
 def _measure(page, args, layout, state, probes, client_errors, literal_groups):

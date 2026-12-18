@@ -1623,6 +1623,88 @@ def check_a43_titled_sections_below_the_first_screen_are_reported():
     return fails
 
 
+SERVER_EVENTS = FIXTURES / "server-events.zul"
+CLICKED_LABEL, TYPED_LABEL = "handled by the composer", "typed: a=b c"
+
+
+def server_event_run(*flags):
+    """Render server-events.zul with these flags, with the JSON report and the DOM dump read
+    back: (exit code, stdout, report dict, DOM text, PNG bytes)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        png, report_path = Path(tmp) / "o.png", Path(tmp) / "r.json"
+        code, out, _ = cli("--launcher-jar", JAR, "--out", str(png), "--report", f"json:{report_path}",
+                           "--dump-dom", *flags, str(SERVER_EVENTS))
+        data = json.loads(report_path.read_text()) if report_path.is_file() else {}
+        dom = png.with_suffix(".dom.html")
+        return (code, out, data, dom.read_text() if dom.is_file() else "",
+                png.read_bytes() if png.is_file() else b"")
+
+
+def check_a44_clicks_and_typing_reach_the_controller_on_a_live_render():
+    """A44: on a live render (the PAGE response carries X-ZK-Preview-AU: live) a click and a typed
+    value run their @Listen handlers and the image shows the effect: `ok (server)`. Without the
+    header -- a launcher older than 2.1.0 -- the same steps keep the honest `server event` row, so
+    this check holds on both and says which one it saw. The steps run in command-line order and
+    the text may contain '='."""
+    code, out, data, dom, png = server_event_run(
+        "--run-controllers", "--type", "$name=a=b c", "--click", "$go", "--click", "$nope")
+    fails = []
+    if code != 0:
+        return [f"live steps: expected exit 0, got {code}\n{out}"]
+    live = (data.get("controllers") or {}).get("liveAu")
+    rows = [(c["action"], c["selector"], c["result"]) for c in data.get("clicks") or []]
+    served = "ok (server)" if live else "server event"
+    expected = [("type", "$name", served), ("click", "$go", served), ("click", "$nope", "no match")]
+    if rows != expected:
+        fails.append(f"steps (live AU: {live}): expected {expected}, got {rows}")
+    if [c["text"] for c in data.get("clicks") or []][:1] != ["a=b c"]:
+        fails.append(f"--type: the text was not split at the first '=': {data.get('clicks')}")
+    if "type $name = a=b c" not in out:
+        fails.append(f"CLICKS: has no row naming the typed text:\n{out}")
+    shown = (CLICKED_LABEL in dom, TYPED_LABEL in dom)
+    if shown != (bool(live), bool(live)):
+        fails.append(f"after the steps the DOM should show the handlers' labels exactly when AU is "
+                     f"live ({live}); saw clicked/typed: {shown}")
+    return fails
+
+
+def check_a44b_an_isolated_render_keeps_the_server_event_row():
+    """A44b: without --run-controllers the zscript handlers still exist, but nothing answers the
+    event: a click and typing stay `server event ... not shown` and the label keeps its first-paint
+    text. (A composer's listeners do not exist there at all, so its button posts nothing.)"""
+    code, out, data, dom, _ = server_event_run("--type", "$zname=x", "--click", "$zgo")
+    fails = []
+    if code != 0:
+        return [f"isolated steps: expected exit 0, got {code}\n{out}"]
+    if (data.get("controllers") or {}).get("liveAu"):
+        fails.append("an isolated render reported liveAu")
+    results = [c["result"] for c in data.get("clicks") or []]
+    if results != ["server event", "server event"]:
+        fails.append(f"isolated: expected two `server event` rows, got {results}")
+    if "not shown" not in out:
+        fails.append(f"isolated: the row does not say the effect is not shown:\n{out}")
+    if "no script" not in dom:
+        fails.append("isolated: the zscript handler's label changed, or the first-paint one is gone")
+    return fails
+
+
+def check_a44c_type_spec_splits_at_the_first_equals_outside_brackets():
+    """A44c: `--type` takes `<selector>=<text>`; a '=' inside [...] or quotes belongs to the
+    selector, any later one to the text, and a spec without a selector or '=' is a usage error."""
+    sys.path.insert(0, str(SCRIPT.parent))
+    from preview.steps import PreviewStep, type_step
+    cases = {"$name=a=b": ("$name", "a=b"),
+             "input[name=q]=x": ("input[name=q]", "x"),
+             "input[name='a=b']=": ("input[name='a=b']", ""),
+             "$cb input=": ("$cb input", "")}
+    fails = [f"type_step({spec!r}): expected {want}, got {tuple(type_step(spec)[1:])}"
+             for spec, want in cases.items() if tuple(type_step(spec)[1:]) != want]
+    code, _, err = cli("--launcher-jar", JAR, "--type", "no-equals-sign", str(GOLDEN))
+    if code != 3 or "<css-selector>=<text>" not in err:
+        fails.append(f"--type without '=': expected usage error 3 naming the syntax, got {code}: {err}")
+    return fails
+
+
 def check_a40_hidden_lines_carry_selectors_the_flags_accept():
     """A40: every HIDDEN: line ends in a selector --probe finds, and a tab's panel names the
     click that opens it.
@@ -1973,6 +2055,9 @@ CHECKS = [
     ("A41 low contrast     ", check_a41_low_contrast_is_measured_per_colour_pair),
     ("A42 covered content  ", check_a42_content_under_a_painted_positioned_box_is_covered),
     ("A43 below the fold   ", check_a43_titled_sections_below_the_first_screen_are_reported),
+    ("A44 live clicks+typing", check_a44_clicks_and_typing_reach_the_controller_on_a_live_render),
+    ("A44b isolated steps  ", check_a44b_an_isolated_render_keeps_the_server_event_row),
+    ("A44c --type syntax   ", check_a44c_type_spec_splits_at_the_first_equals_outside_brackets),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

@@ -74,7 +74,7 @@ def emit_probe(probes):
 
 
 def emit_clicks(clicks):
-    """Omitted entirely when --click was not passed. Printed before LAYOUT because it says
+    """Omitted entirely when neither --click nor --type was passed. Printed before LAYOUT because it says
     which state every later block was measured in: the image and the findings are of the page
     after these clicks, not of its first paint."""
     if not clicks:
@@ -83,7 +83,8 @@ def emit_clicks(clicks):
                    f"the page after them")
     width = max(len(c["result"]) for c in clicks)
     for click in clicks:
-        line = f"  - {click['result'].ljust(width)} | {click['selector']}"
+        target = click["selector"] if click.get("action") != "type" else f"type {click['selector']} = {click['text']}"
+        line = f"  - {click['result'].ljust(width)} | {target}"
         if click.get("detail"):
             line += f" | {click['detail']}"
         print(line)

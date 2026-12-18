@@ -366,16 +366,20 @@ def has_next_state(state, controllers_value, zul: Path) -> bool:
     return controllers_value == "executed" and bool(_next_targets(state, zul)[0])
 
 
-def emit_next_state(state, controllers_value, zul: Path):
+def emit_next_state(state, controllers_value, zul: Path, live_au=False):
     """Omitted unless controllers executed and at least one hidden or empty component is worth
-    naming."""
+    naming. On a live render (the launcher answers server events) a click or typing reaches the
+    states a handler produces; otherwise those are reached by preselecting them in the init."""
     if not has_next_state(state, controllers_value, zul):
         return
     targets, omitted = _next_targets(state, zul)
     left_out = f" {omitted} more hidden or empty component(s) are not named (see HIDDEN: / EMPTY:)." if omitted else ""
+    how = (f"--click and --type what a user would (a button, a filter text, one value the page "
+           f"must reject) -- this render is live, so their handlers run"
+           if live_au else
+           f"--click for a client-side opener; otherwise preselect the record with the most data in "
+           f"the controller's init, render with --run-controllers, then put it back -- and once "
+           f"more with one input the page must reject")
     emit("NEXT", f"this image shows the page before anything is chosen. Not shown yet: "
-                 f"{'; '.join(targets)}.{left_out} Render the state that fills them: --click for a "
-                 f"client-side opener; otherwise preselect the record with the most data in the "
-                 f"controller's init, render with --run-controllers, then put it back -- and once "
-                 f"more with one input the page must reject. See *Rendering the other states* in "
-                 f"references/preview-guidelines.md.")
+                 f"{'; '.join(targets)}.{left_out} Render the state that fills them: {how}. "
+                 f"See *Rendering the other states* in references/preview-guidelines.md.")

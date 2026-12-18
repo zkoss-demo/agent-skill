@@ -321,7 +321,8 @@ locator `--click` and `--probe` accept (`$id`, or a path from the nearest ancest
 unselected tabpanel also gets `reveal: --click '<tab selector>'`. Components that never draw
 (`<style>`, `<script>`, `<timer>`) are left out. An entry the request expects to be seen is a state
 this render did not reach. When that state opens client-side, `--click` reaches it (see *Clicking
-before the capture*); a selected row, as here, is server state and needs the second render below.
+and typing before the capture*); a selected row, as here, is server state: on a live render
+(`CLICKS:` says `ok (server)`) click the row, otherwise it needs the second render below.
 
 Arranging the second render costs one line in the controller: start with a row selected, render,
 then put it back. Select the row with the most data behind it (`items.stream().max(...)`), not
@@ -340,24 +341,28 @@ to be seen, or when the page has content driven by a selection or by input valid
 printed after a render whose controllers ran (`CONTROLLERS: executed`) when a hidden or empty region
 can be reached, between `EMPTY:` and `WARNINGS:`; an isolated render never prints it. It names at most
 three targets, one per kind, and says how many it left out; components inside repeated rows and ones
-only a server event can show are not named. A detail pane gated on a selection or a "no results"
+only a server event can show are not named (on a live render, `--click` and `--type` reach those too). A detail pane gated on a selection or a "no results"
 message has a second layout the first paint never reached, and defects hide there preferentially.
 For each `HIDDEN:` entry the request expects to be seen, render the state that shows it:
 
 - **Opened client-side** (a tab, popup, dropdown, collapsed groupbox or tree item): `--click` what a
   user would click — `--click '$t2'` for `<tab id="t2">`, `--click '$cb .z-combobox-button'`. Never
-  `#id`. `CLICKS:` reports `ok`, `no match`, `failed`, or `server event` (its effect is not in the
-  image). See *Clicking before the capture*.
-- **Produced by the server**: a second render — preselect in `@Init`, render, put it back — and
-  compare the pane's *geometry* across the two, as *A page with an empty state has two first paints*
-  above describes.
+  `#id`. `CLICKS:` reports `ok`, `no match`, `failed`, `ok (server)` (a live render ran the handler and
+  the image shows it) or `server event` (it did not run; its effect is not in the image). See
+  *Clicking and typing before the capture*.
+- **Produced by the server, live render** (`LAUNCHER:` 2.1.0 or later and `CONTROLLERS: executed`):
+  `--click` the row or button and `--type '$filter=text'` the input a user would use; the handlers
+  run and the image shows the result (`CLICKS:` says `ok (server)`). Compare the pane's *geometry*
+  with the first paint, as *A page with an empty state has two first paints* above describes.
+- **Produced by the server, anything else** (isolated, controllers failed, older launcher): a second
+  render — preselect in `@Init`, render, put it back — and compare the geometry across the two.
 
-After the first paint, render two more states the same way. They are diagnosis renders, not fix
-rounds:
+After the first paint, render two more states the same way (on a live render, by clicking and
+typing instead of preselecting). They are diagnosis renders, not fix rounds:
 
 1. **The largest record** — preselect the item with the longest lists, not `items.get(0)` (usually
    the smallest); `rows-out-of-view` then reports a list that cuts rows off.
-2. **One rejected input** — preset a value the page must refuse, so `clipped-text` measures whether
+2. **One rejected input** — preset a value the page must refuse (live: `--type` it), so `clipped-text` measures whether
    its error message fits.
 
 ## Disabled and empty (the `DISABLED:` and `EMPTY:` blocks)
@@ -697,41 +702,67 @@ not yet know what to probe, then grep the file. It is a file rather than a block
 measured, a typical generated page is ~24 KB of DOM but a 200-row grid is **231 KB**, and data
 tables are exactly what this skill generates.
 
-## Clicking before the capture (`--click`)
+## Clicking and typing before the capture (`--click`, `--type`)
 
 `--click '<selector>'` clicks the first element matching the selector after ZK has mounted and
-before the image is taken. Repeatable; the clicks run in order, and the image and every block after
-`CLICKS:` (`LAYOUT:`, `STATE:`, `HIDDEN:`, `PROBE:`) describe the page after them.
+before the image is taken. `--type '<selector>=<text>'` fills an input with the text and leaves it
+(Tab), so `onChange` fires: use it for the states that come from input, such as a filter text or a
+value the page must reject. Both are repeatable and share one order, the one on the command line;
+the image and every block after `CLICKS:` (`LAYOUT:`, `STATE:`, `HIDDEN:`, `PROBE:`) describe the
+page after them.
 
 **Selectors.** ZK gives every widget a generated uuid as its DOM id, so the id written in the `.zul`
 is not in the DOM and `#t2` matches nothing. Write a ZUL id as **`$t2`**, ZK's own client-side
 spelling, optionally followed by a CSS selector inside that widget: `$cb .z-combobox-button` is the
 arrow of `<combobox id="cb">`, `$ti .z-tree-icon` the toggle of `<treeitem id="ti">`. Any other
 selector is plain CSS against the rendered DOM. A `#id` that matches nothing is reported with the
-`$id` spelling.
+`$id` spelling. `--type` takes the same selectors and must reach the `<input>` itself: `$name` for
+a textbox, `$cb input` for a combobox. It splits at the first `=` outside `[...]` and quotes, so the
+text may contain `=` (`--type '$q=a=b'` types `a=b`) and a selector keeps its own (`input[name=q]=x`).
 
 ```
-CLICKS: 3 before the capture -- the image and every block below show the page after them
-  - ok           | $t2
-  - server event | $btn | the click was sent to the server, which the preview does not run: whatever its handler would change is not shown
-  - no match     | #t1 | nothing on the page matches it -- ZK's DOM ids are generated, so a ZUL id is written $t1, not #t1
+CLICKS: 4 before the capture -- the image and every block below show the page after them
+  - ok (server) | $go
+  - ok (server) | type $name = Ann
+  - ok          | $t2
+  - no match    | #t1 | nothing on the page matches it -- ZK's DOM ids are generated, so a ZUL id is written $t1, not #t1
 ```
 
-**What a click can and cannot reach.** Measured on launcher 2.0.0 with stock ZK 10.2.1: a combobox
-dropdown, a menu, a tab switch, a groupbox collapse, a literal `<treeitem open="false">` expanding
-and a datebox calendar all happened in the browser and sent nothing to the server. A button with an
-`onClick` handler — zscript here; a Composer or ViewModel handler is the same request — sent its
-event to `/zkau`, the launcher answered 200, and the handler never ran: the label it sets kept its
-first-paint text, with nothing on the page to say so. That silence is why the result is
-`server event` rather than `ok`: the image shows the page as if the handler did nothing. Data a
+**A live render runs the handlers.** With `--run-controllers` and controllers that really ran
+(`CONTROLLERS: executed`), launcher 2.1.0 keeps the page's desktop and hands `/zkau` to ZK itself,
+so `@Listen`, `@Command` and `onChange` run and their updates come back. The launcher says so per
+render with the response header `X-ZK-Preview-AU: live`, and the preview reads it. A step that sent
+an event to the server then waits for the answer and for ZK to apply it, and is reported
+**`ok (server)`**: the image shows what the handler did. Measured on launcher 2.1.0 with ZK
+10.3.0.1: a button's `@Listen` and a textbox's `onChange` each changed a label and the image showed
+the new text. Waiting only for ZK's own queue right after the click showed the old text in 20 of 20
+runs; waiting for the `/zkau` response first and then for the queue showed it in 20 of 20 (the
+launcher's measurement). A step that sends nothing (a tab, a dropdown) stays plain `ok`. If no
+response arrives within the timeout the row reads `server event | ... no response within Ns` and
+the image may not show the effect. The launcher keeps the 8 most recent live pages, handles one
+page's events serially and puts no time limit on a handler.
+
+**Without the header the old behaviour holds.** An isolated render (no `--run-controllers`), a
+render whose controllers failed (`CONTROLLERS: failed`) and a launcher older than 2.1.0 do not run
+handlers. Measured on launcher 2.0.0 with stock ZK 10.2.1: a combobox dropdown, a menu, a tab
+switch, a groupbox collapse, a literal `<treeitem open="false">` expanding and a datebox calendar
+all happened in the browser and sent nothing to the server, but a button with an `onClick` handler
+sent its event to `/zkau`, got a 200, and the label it sets kept its first-paint text, with nothing
+on the page to say so. That silence is why the result is **`server event`** rather than `ok`, with
+the detail `not shown`: the image shows the page as if the handler did nothing. An isolated render has
+no controller listeners at all, so a click that only a controller handles sends nothing and reads
+plain `ok` (measured on launcher 2.1.0): add `--run-controllers` before trusting it. Where handlers cannot run, reach those
+states by preselecting them in the controller's init (see *Rendering the other states*). Data a
 component loads from the server when opened (a model-backed tree's children, the next page of a
-paged listbox) is not reachable for the same reason; this was not separately measured.
+paged listbox) follows the same rule; it was not separately measured.
 
-The other results: `no match` (nothing matches), `failed` (matched, but not clickable within 5s —
-hidden, covered or disabled; a menuitem inside a closed menupopup is the usual case, so click its
-menu first). Clicks behave as a user's do, so a click anywhere else closes an open popup or
-dropdown: put the click that opens one last. On the launcher's error page no click runs and the line reads `CLICKS: skipped`.
-`--report json` carries the same list under `clicks` (null without the flag).
+The other results: `no match` (nothing matches), `failed` (matched, but not clickable or editable
+within 5s -- hidden, covered or disabled; a menuitem inside a closed menupopup is the usual case, so
+click its menu first). Steps behave as a user's do, so a click anywhere else closes an open popup or
+dropdown: put the step that opens one last. On the launcher's error page no step runs and the line
+reads `CLICKS: skipped`. `--report json` carries the same list under `clicks` (null without either
+flag), each row with `action` (`click` or `type`), `selector`, `text` (null for a click), `result`
+and `detail`; `controllers.liveAu` says whether the render was live.
 
 ## Event listeners (`--listeners`)
 
@@ -923,7 +954,7 @@ Useful flags: `--debug` (see above), `--width`/`--height` (default 1280x900), `-
 whole scrollable page, `--timeout` for slow pages, `--browser-channel chrome|msedge|chromium`,
 `--launcher-version` to move off the pinned render helper, `--run-controllers` /
 `--no-run-controllers` to run (or force off) the project's real controllers,
-`--controller-timeout` for their budget, `--click` to open a tab, popup or collapsed section before the capture (see *Clicking before the capture*), `--fail-on-layout` to exit 4 when the `LAYOUT:`
+`--controller-timeout` for their budget, `--click` to open a tab, popup or collapsed section before the capture (see *Clicking and typing before the capture*; `--type` fills an input), `--fail-on-layout` to exit 4 when the `LAYOUT:`
 block has any finding, and `--report json[:<path>]` to write the run as one JSON object as well
 (see *The JSON report* above).
 

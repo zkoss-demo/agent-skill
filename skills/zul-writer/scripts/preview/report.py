@@ -96,9 +96,10 @@ def report_for_run(exit_code, args, target: "Target", launcher, warnings, contro
         # `failures` is the spec's plural key over a singular header, so 0 or 1 element: the
         # launcher reports one x-zk-preview-controller-failure and no more.
         controllers={"mode": controllers.get("mode") or "skipped",
-                     "failures": [controllers["failure"]] if controllers.get("failure") else []},
-        # Null when --click was not passed; on the error page the clicks never ran, so empty.
-        clicks=list(clicks) if args.click else None,
+                     "failures": [controllers["failure"]] if controllers.get("failure") else [],
+                     "liveAu": bool(controllers.get("live_au"))},
+        # Null when neither --click nor --type was passed; on the error page the clicks never ran, so empty.
+        clicks=list(clicks) if args.steps else None,
         # The COLLECT cap (200), not the print cap (25): a JSON consumer that got the printed
         # 25 with no way to tell would be reading a silent truncation, which nothing here does.
         layout={"total": layout.get("total", 0), "findings": layout.get("findings") or []},
