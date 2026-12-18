@@ -348,7 +348,8 @@ def residual_errors(func_dir):
     errors = read_json(os.path.join(func_dir, "delivery-errors.json"))
     if errors is None:
         return None
-    return len(errors["console_errors"]) + max(len(errors["server_errors"]), errors["zk_error_boxes_max"])
+    # func-S1.py and func-S4.py predate the loop cases and do not record server_errors.
+    return len(errors["console_errors"]) + max(len(errors.get("server_errors", [])), errors["zk_error_boxes_max"])
 
 
 def evaluate_delivery(sandbox, case_dir, brief, criteria_md, mockup):
