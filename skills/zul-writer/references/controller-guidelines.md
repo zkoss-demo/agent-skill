@@ -137,3 +137,11 @@ Getting either half wrong fails quietly. An unresolvable variable renders as **e
 ### 6. Grouped models: `GroupsModelArray` takes four type parameters
 
 `GroupsModelArray<D, H, F, E>` is data, group head, group foot and element. Write all four; a three-argument diamond falls back to the raw type, and the `createGroupHead` / `createGroupFoot` overrides then no longer match the methods they are meant to override. Layer 7 flags any other count.
+
+### 7. A tree model's root is not a row
+
+`new DefaultTreeModel<>(root)` renders the root's children as the top rows; the root itself is never shown.
+A bill of materials built as `new DefaultTreeModel<>(bicycle)` opened with Frame Assembly, Wheel
+Assembly and Drivetrain as three top rows and no "City Bicycle" row, so the finished product, its fixed
+Quantity and its Line Cost were missing. When the page needs a visible top item, wrap it: create a
+plain root node and add the top item as its only child (`root.add(bicycle)`).
