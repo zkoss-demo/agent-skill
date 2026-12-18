@@ -355,3 +355,20 @@
 - `low-contrast`、`small-target` 不再量 ZK 自己的通知與錯誤框外觀（關閉鈕 18×18、主題的紅字），先前每個有錯誤框的頁面都會誤報
 - SKILL.md 檢查清單：通知開在控制項旁邊（`start_center`）或用頁內文字，不蓋住下一個按鈕或列
 - 驗證：preview 測試 83 項，只有已知的 A23、A28、A29d 失敗；回歸 0；版本一致
+
+## 第 20 輪（2026-12-18）：T11、I11 第 3 次執行 × skill 3.15.0＋launcher 2.1.0
+
+| 案例 | 功能（錯誤, F+V） | 美觀 | 和上一次比 | 狀態 |
+|---|---|---|---|---|
+| T11 | 0, 7 → 0, 15 | 22.0 → **29.0** | **兩項都提高** | 繼續 |
+| I11 | 0, 14 → 0, 15（重評後） | 30.5 → 30.0 | **功能提高**；美觀第 2 次沒提高 → 美觀停止 | 功能繼續 |
+
+- I11 第一次評分是 7/11：F7、F8、F10、F11 失敗。原因在評審端：標題列的兩個 badge 是並排的 inline-block，`innerText` 把它們黏成 "ClosedHigh"，所以找不到 "Closed"。func.py 的 `header_text` 改成逐個文字節點讀取、用空白分開，重評後 11/11。其他案例的 func.py 也用 `innerText`，但只有這裡拿並排 badge 做比對，沒有改
+- I11 的頁面缺陷（兩位評審都提到）：狀態改成 Closed 後，badge 仍是 Open 的藍色，原因是 `getStatusSclass()` 讀 `status`，但 setter 只通知 `"status"`；Urgent badge 超出卡片被截斷，寫作者沒有 render 改過值的狀態（0 次 click）
+- T11：寫作者用 `popup-covers` 改了三次通知位置，但評審在「已過帳」狀態仍看到 toast 蓋住合計列。合計是一般 label，不是控制項也不是格子文字，原規則量不到
+
+### 第 21 輪改進 → skill 3.15.1
+
+- `popup-covers` 改成蓋到任何文字都回報。用 T11 的已過帳狀態重跑：舊規則量不到，新規則回報 toast 蓋住 Total Credit、Difference 與金額
+- controller-guidelines：由其他屬性算出來的 getter（樣式、標籤、計數、合計）要一起通知，或用 `@DependsOn`
+- 驗證：preview 測試 83 項，只有已知的 A23、A28、A29d 失敗；回歸 0；版本一致
