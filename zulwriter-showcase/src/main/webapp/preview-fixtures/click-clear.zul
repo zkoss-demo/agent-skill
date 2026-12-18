@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Click blocked, the counter-fixture (A64): the same two controls, clear of what lies near them.
+  The toggle is raised above the next level's box (z-index: 1) and the strip over the button lets
+  clicks through (pointer-events: none). A static render is enough.
+-->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <style>
+        .cb-card { position: relative; width: 200px; height: 60px; border: 1px solid #ccc; }
+        .cb-toggle { position: absolute; left: 88px; bottom: -20px; width: 24px; height: 24px;
+                     border-radius: 50%; border: 2px solid #2f6fdd; background: #fff; cursor: pointer; z-index: 1; }
+        .cb-children { position: relative; height: 80px; border-top: 1px solid #ccc; }
+        .cb-strip { position: absolute; left: 0; top: 0; width: 300px; height: 60px; pointer-events: none; }
+    </style>
+    <vlayout spacing="40px" style="padding: 24px">
+        <div>
+            <div sclass="cb-card">
+                <label value="Card"/>
+                <div id="toggle" sclass="cb-toggle"/>
+            </div>
+            <div sclass="cb-children"><label value="Children"/></div>
+        </div>
+        <div style="position: relative">
+            <button id="apply" label="Apply"/>
+            <div sclass="cb-strip"/>
+        </div>
+    </vlayout>
+</zk>

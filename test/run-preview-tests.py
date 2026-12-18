@@ -1833,6 +1833,30 @@ def check_a59_a_popup_over_the_next_control_is_reported_and_one_beside_it_is_not
     return fails
 
 
+CLICK_BLOCKED = FIXTURES / "click-blocked.zul"
+CLICK_CLEAR = FIXTURES / "click-clear.zul"
+
+
+def check_a64_a_control_whose_centre_another_element_lies_on_is_reported_and_one_clear_of_it_is_not():
+    """A64: a control whose centre another element lies on is a `click-blocked` LAYOUT finding naming
+    that element, whether it paints (a later, positioned container over a toggle hanging below its
+    card) or not (a transparent strip over a button); the same controls raised above the container
+    or under a strip that lets clicks through are not reported.
+    """
+    fails = []
+    code, out, _, _, _ = fixture_run(CLICK_BLOCKED)
+    got = [e for e in layout_entries(out) if e.startswith("click-blocked")]
+    expected = ["click-blocked | div#toggle | its centre is under div.cb-children, which takes the click",
+                "click-blocked | button#apply | its centre is under div.cb-strip, which takes the click"]
+    if code != 0 or got != expected:
+        fails.append(f"click-blocked: expected exit 0 and {expected}, got {code}: {got}")
+    code, out, _, _, _ = fixture_run(CLICK_CLEAR)
+    got = [e for e in layout_entries(out) if e.startswith("click-blocked")]
+    if code != 0 or got:
+        fails.append(f"click-clear: nothing takes the clicks, expected no click-blocked, got {code}: {got}")
+    return fails
+
+
 FEEDBACK_FAR = FIXTURES / "feedback-far.zul"
 FEEDBACK_NEAR = FIXTURES / "feedback-near.zul"
 
@@ -2621,6 +2645,7 @@ CHECKS = [
     ("A61 label control    ", check_a61_type_and_select_reach_the_control_a_label_names),
     ("A62 miss by label    ", check_a62_a_missed_type_or_select_suggests_the_controls_of_that_kind_by_label),
     ("A63 cut by fold      ", check_a63_a_main_action_cut_by_the_fold_is_a_defect_and_one_wholly_on_screen_is_not),
+    ("A64 click blocked    ", check_a64_a_control_whose_centre_another_element_lies_on_is_reported_and_one_clear_of_it_is_not),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

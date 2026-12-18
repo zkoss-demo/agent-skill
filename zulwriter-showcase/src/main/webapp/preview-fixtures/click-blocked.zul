@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Click blocked (A64): two controls whose centre another element lies on. The card's toggle hangs
+  12px below the card (position: absolute), and the next level's box, positioned and later in the
+  page, lies on its lower half and its centre. The button sits under a transparent, absolutely
+  positioned strip that paints nothing. A static render is enough.
+-->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <style>
+        .cb-card { position: relative; width: 200px; height: 60px; border: 1px solid #ccc; }
+        .cb-toggle { position: absolute; left: 88px; bottom: -20px; width: 24px; height: 24px;
+                     border-radius: 50%; border: 2px solid #2f6fdd; background: #fff; cursor: pointer; }
+        .cb-children { position: relative; height: 80px; border-top: 1px solid #ccc; }
+        .cb-strip { position: absolute; left: 0; top: 0; width: 300px; height: 60px; }
+    </style>
+    <vlayout spacing="40px" style="padding: 24px">
+        <div>
+            <div sclass="cb-card">
+                <label value="Card"/>
+                <div id="toggle" sclass="cb-toggle"/>
+            </div>
+            <div sclass="cb-children"><label value="Children"/></div>
+        </div>
+        <div style="position: relative">
+            <button id="apply" label="Apply"/>
+            <div sclass="cb-strip"/>
+        </div>
+    </vlayout>
+</zk>

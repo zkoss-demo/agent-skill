@@ -1653,6 +1653,58 @@
     });
   }
 
+  // --- rule 15: click-blocked --------------------------------------------------------------------
+  // A control whose centre another element lies on, so a click where the user aims lands on that
+  // element instead. Nothing has to paint for this: a transparent container stacked above a button
+  // takes its click as surely as a toolbar does, and the picture shows the button untouched. Seen
+  // on an org chart whose expand/collapse buttons hung half over the bottom edge of each card
+  // (`position: absolute; bottom: -12px`): the next level's container came later in the page and
+  // lay on the lower half, so on 3 of 4 buttons the centre answered the container and a click did
+  // nothing. small-target and covered-content were silent; the icon had no text for popup-covers.
+  //
+  // The targets are small-target's: native controls and the roots of `cursor: pointer` regions,
+  // enabled and on screen. One point is asked, the centre of the visible part, as that is where a
+  // user clicks. Not blocked: an answer inside the control, its widget or its label; an
+  // intentional overlay (a popup, a notification, a modal's mask: popup-covers and the modal own
+  // those); and a control covered-content already reported.
+  const MAX_BLOCKED_PER_BLOCKER = 3;
+  const reportedCovered = new Set();
+  coveredBy.forEach((victims) => victims.forEach((v) => reportedCovered.add(v.el)));
+  // The outermost element around `hit` that does not hold `el`: the container that lies on it.
+  const blockerOf = (hit, el) => {
+    let n = hit;
+    while (n.parentElement && n.parentElement !== document.body && !n.parentElement.contains(el)) n = n.parentElement;
+    return n;
+  };
+  const ownsHit = (el, hit) => related(el, hit) ||
+    Array.prototype.some.call(el.labels || [], (label) => label.contains(hit));
+  const blockedBy = new Map();
+  for (let i = 0; i < all.length; i++) {
+    const el = all[i];
+    if (NOT_TEXT_TAGS[el.tagName] || !isTarget(el) || reportedCovered.has(el)) continue;
+    if (hiddenSomewhere(el) || opacityUp(el) < 0.1) continue;
+    const r = el.getBoundingClientRect();
+    const part = r.width >= 0.5 && r.height >= 0.5 ? visiblePart(el, r) : null;
+    if (!part) continue;
+    const hit = document.elementFromPoint((part.left + part.right) / 2, (part.top + part.bottom) / 2);
+    if (!hit || ownsHit(el, hit) || hit.closest(INTENTIONAL_OVERLAY)) continue;
+    const blocker = blockerOf(hit, el);
+    if (!blockedBy.has(blocker)) blockedBy.set(blocker, []);
+    blockedBy.get(blocker).push(el);
+  }
+  blockedBy.forEach((controls, blocker) => {
+    controls.forEach((el, index) => {
+      if (index >= MAX_BLOCKED_PER_BLOCKER) return;
+      record('click-blocked', el, 'its centre is under ' + locator(blocker) + ', which takes the click',
+             {blocker: locator(blocker)});
+    });
+    if (controls.length > MAX_BLOCKED_PER_BLOCKER) {
+      record('click-blocked', blocker,
+             (controls.length - MAX_BLOCKED_PER_BLOCKER) + ' more controls whose centre it lies on',
+             {controls: controls.length}, locator(blocker) + ' (blocker)');
+    }
+  });
+
   return {total: total, findings: findings,
           viewport: {w: window.innerWidth, h: window.innerHeight}};
 }
