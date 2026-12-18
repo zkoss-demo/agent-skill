@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.14.0"
+  version: "3.14.1"
 ---
 # ZUL Writer
 
@@ -449,8 +449,9 @@ Read the renders once more for these before you stop:
   state), not "No results" — that is the answer to a search that ran.
 - A chart names its unit and granularity (day, week, month; currency) on an axis or in its title,
   and each point covers the period its label names.
-- A pick-one list shows that rows can be picked and which one is (`checkmark="true"` or a clear
-  selected style).
+- A pick-one list shows that rows can be picked and which one is: `checkmark="true"` on the listbox
+  (a radio per row). The theme's selected-row tint alone reads like hover — in two judged runs both
+  reviewers missed the chosen row of a plain listbox.
 - Changing an upper choice that would discard the user's input asks first, or keeps the input.
 - Informational text is not in the error colour. A colour that carries meaning follows each value's
   own state (a usage bar turns warning or critical past its threshold), and a colour the page's legend
