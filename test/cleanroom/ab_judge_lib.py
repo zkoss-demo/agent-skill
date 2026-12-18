@@ -19,7 +19,9 @@ def norm(s):
 
 
 def number(s):
-    m = re.search(r"-?[\d,]*\.?\d+", (s or "").replace(" ", ""))
+    # Pages write a negative with the typographic minus (U+2212); dashes stay separators.
+    t = re.sub("[\u2212\ufe63\uff0d]", "-", (s or "").replace(" ", ""))
+    m = re.search(r"-?[\d,]*\.?\d+", t)
     if not m:
         raise Untestable(f"no number in {s!r}")
     return float(m.group(0).replace(",", ""))
