@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.15.1"
+  version: "3.15.2"
 ---
 # ZUL Writer
 
@@ -508,7 +508,12 @@ to read from the renders.
   not as framework default text or a distant banner, and the message does not cover the values the
   user needs to correct the input (the reference figure in the same row). A notification opens
   where nothing is either: beside its control (`Clients.showNotification(msg, type, ref,
-  "start_center", ms)`) or as an inline label, not on the next button or row.
+  "start_center", ms)`) or as an inline label, not on the next button or row. The field in error is
+  marked too (a `constraint` turns its border red; a message in a label needs an error `sclass` on
+  the input), and a required field is marked before the first submit.
+- **Figures in a column line up**: amounts and times use `font-variant-numeric: tabular-nums`,
+  amounts align right in the cell and in their input (`style="text-align:right"`) under a
+  right-aligned header, and a time from more than one place names its time zone.
 - **Clickable items** (rows, links, cards) look clickable: cursor, hover or link style. A small
   control (toggle, icon button) is at least 24×24 px and does not overlap another click target.
 - **The selection stays findable**: when a collapse, filter or page change hides the selected item,
