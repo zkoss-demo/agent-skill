@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.14.1"
+  version: "3.14.2"
 ---
 # ZUL Writer
 
@@ -438,7 +438,10 @@ state to fix or report. Otherwise preselect in the controller's init for a diagn
 put it back. Client-side openings (tab, popup, dropdown): `--click`.
 Details: *Rendering the other states* in
 [references/preview-guidelines.md](references/preview-guidelines.md). These are diagnosis renders, not
-fix rounds. A state you could not render is reported as **unchecked**, never as fine.
+fix rounds. **Unchecked** is only for a state the preview cannot reach (a file upload, server push,
+an isolated render); a state a user reaches by clicking, typing, choosing or dragging is rendered
+before you stop — "I did not click it" is not a reason. Then read the renders against *What no
+measurement covers* item by item.
 
 ### What no measurement covers
 
@@ -455,7 +458,8 @@ Read the renders once more for these before you stop:
 - Changing an upper choice that would discard the user's input asks first, or keeps the input.
 - Informational text is not in the error colour. A colour that carries meaning follows each value's
   own state (a usage bar turns warning or critical past its threshold), and a colour the page's legend
-  defines (red = shortage) is not reused for anything else.
+  defines (red = shortage) is not reused for anything else. Colours that encode a category get a
+  legend; with no meaning to carry, use one neutral colour — red and pink read as errors.
 - One outcome gets one message, not a notification plus an inline line repeating it.
 
 These are usability defects, not pixel matching against a mockup: the rule is still *structure, not pixels*.
