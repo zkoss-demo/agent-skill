@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from ab_judge_lib import (VIEWPORT, Grid, Untestable, button, button_enabled, can_open_dropdown, dismiss,  # noqa: E402
                           editable, feedback_after, field, number, page_text, pick, read, set_value, settle, type_into,
                           value_after, zk_errors)
+from ab_judge_lib import wait_still  # noqa: E402
 
 URL, OUT = sys.argv[1], sys.argv[2]
 os.makedirs(OUT, exist_ok=True)
@@ -45,6 +46,7 @@ def doc_status(page):
 
 def shot(page, name):
     shot_no[0] += 1
+    wait_still(page)
     page.screenshot(path=os.path.join(OUT, f"{shot_no[0]:02d}-{name}.png"))
 
 

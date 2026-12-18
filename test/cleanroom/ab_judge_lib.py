@@ -27,6 +27,17 @@ def number(s):
     return float(m.group(0).replace(",", ""))
 
 
+def wait_still(page, timeout=2000):
+    """Wait for running animations (jQuery's and CSS) to end, so a screenshot shows a popup at full opacity, not mid-fade."""
+    try:
+        page.wait_for_function("""() => (!window.jq || !jq.timers || !jq.timers.length) &&
+            document.getAnimations().every(a => a.playState !== 'running' ||
+                                               a.effect.getComputedTiming().iterations === Infinity)""",
+                               timeout=timeout)
+    except Exception:
+        pass
+
+
 def settle(page, ms=400):
     """Wait for ZK's AU round trip to finish."""
     try:

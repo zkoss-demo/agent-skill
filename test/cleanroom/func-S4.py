@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from ab_judge_lib import (VIEWPORT, Grid, Untestable, button, button_enabled, dismiss, editable, feedback_after, field,  # noqa: E402
                           number, page_text, read, set_value, settle, type_into, value_after,
                           zk_error_texts, zk_errors)
+from ab_judge_lib import wait_still  # noqa: E402
 from ab_judge_lib import pick as _pick  # noqa: E402
 
 URL, OUT = sys.argv[1], sys.argv[2]
@@ -33,6 +34,7 @@ INV_COLS = ("Document No.", "Date", "Due Date", "Days Overdue", "Grand Total", "
 
 def shot(page, name):
     shot_no[0] += 1
+    wait_still(page)
     page.screenshot(path=os.path.join(OUT, f"{shot_no[0]:02d}-{name}.png"))
 
 
