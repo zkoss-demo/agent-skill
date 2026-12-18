@@ -444,6 +444,8 @@ These are usability defects, not pixel matching against a mockup: the rule is st
 - **Sample data agrees with itself**: a total, KPI or chart equals the rows or series it summarises,
   in every period or view the page can switch to. A judge reads a contradiction as a wrong page.
   Counts and totals shown beside a filter follow the filter, or say plainly that they cover all rows.
+- **Every input has a visible label**; a placeholder is a hint, never the only label (it vanishes
+  on typing).
 - **Read-only values** use `readonly`, not `disabled` — a disabled input reads as faint grey.
 - **Column widths follow content**: no name column truncated while others have slack (`hflex` weights);
   numbers right-aligned (`align="right"` on the `<column>`/`<listheader>`).
@@ -454,8 +456,9 @@ These are usability defects, not pixel matching against a mockup: the rule is st
 - **First screen** (1366×768): the primary action and the key content are visible without scrolling.
 - **Notifications** do not cover the data or control the user needs next (`Clients.showNotification`
   takes a reference component and a position); a success outcome gives feedback, in a success style.
-- **Messages follow the state**: a guidance, status or error message is replaced or cleared as soon
-  as the state it describes changes — an error disappears once the input is corrected — and the
+- **Messages follow the state**: a guidance, status or error message — and a panel title or a live
+  value such as a timer — is replaced, cleared or marked as stopped as soon as the state it describes
+  changes — an error disappears once the input is corrected — and the
   outcome of an action appears next to the control that triggered it, not in a distant line.
 - **An irreversible action names its target**: the record it will apply to (account, document,
   recipient) is visible next to the button that posts, pays or approves.
