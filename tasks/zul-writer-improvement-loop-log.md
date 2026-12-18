@@ -348,3 +348,10 @@
 
 - 寫作者有走互動狀態：T10 用了 42 次 click、20 次 type；I10 用了 17 次 click、5 次 type、1 次 select
 - 跨案例重複出現的問題：通知或錯誤 popup 蓋住使用者剛按的按鈕，或下一步需要看的值。I10 是 toast 蓋住 Reset（兩位評審都判 P1），T10 是錯誤 popup 蓋住 Unit Cost（P2×2），T02、I11 先前也出現過。`covered-content` 刻意排除了 notification 和 errorbox，所以寫作者量不到。已請子代理做成量測規則 `popup-covers`
+
+### 第 20 輪改進 → skill 3.15.0
+
+- 新量測規則 `popup-covers`（commit 9037141）：通知或欄位錯誤 popup 蓋住控制項或格子文字時回報，是缺陷，不是提示
+- `low-contrast`、`small-target` 不再量 ZK 自己的通知與錯誤框外觀（關閉鈕 18×18、主題的紅字），先前每個有錯誤框的頁面都會誤報
+- SKILL.md 檢查清單：通知開在控制項旁邊（`start_center`）或用頁內文字，不蓋住下一個按鈕或列
+- 驗證：preview 測試 83 項，只有已知的 A23、A28、A29d 失敗；回歸 0；版本一致
