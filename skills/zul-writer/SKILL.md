@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.13.0"
+  version: "3.14.0"
 ---
 # ZUL Writer
 
@@ -427,7 +427,9 @@ rejected input, the largest record, a list at its longest, an empty result — p
 and every `HIDDEN:` region the request expects to be seen. **Render each one before you stop**; defects
 hide in the states the first paint never reached. On a live render, reach each state the way a user
 would: `--click '$id'` and `--type '$id=text'`, repeated in order (select a row, filter, submit an
-input the page must reject). Write a locator the way you read the `.zul` — `$id`,
+input the page must reject), with `--select '$assignee=Alice Wong'` for a dropdown and
+`--drag 'text=SD-1001=>text=In Progress'` for drag and drop — no state the user can reach is out of
+the preview's reach on a live render. Write a locator the way you read the `.zul` — `$id`,
 `$id > row:nth-child(2) button`, `radio[label="Escalated"]`, or `text=Escalated` (clicks only); a
 `no match` row ends with `try: …` locators to retry with, and the step that shows a widget must come
 before the step that clicks it. `ok (server)` means the handler ran, not that the page kept the value:

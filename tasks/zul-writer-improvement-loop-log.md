@@ -293,3 +293,8 @@
 - 兩案又出現第 5 輪就加進檢查清單的同一個 P2，原因都不是沒讀到規則：
   - T05 寫作者以為「preview 無法拖曳或切換篩選」，所以從沒 render 篩選後的狀態。切換篩選其實做得到，只是文件沒寫怎麼做；拖曳則確實做不到。已請子代理補 `--drag` 和下拉選單的選取方式，並在文件寫一份「如何到達某個狀態」的一行指令清單
   - I05 寫作者看到 Collapse all 會把選取的人藏起來，卻選擇保留選取，並把要不要清除的決定丟回給使用者。已補：檢查清單的每一項都是預設行為，需求沒提到時就照做，不要換一種做法再問使用者（`862f974`）
+
+### 第 16 輪改進 → skill 3.14.0＋launcher 2.1.0
+
+- 預覽新增 `--select '<locator>=<item>'`（combobox、bandbox、selectbox、`listbox mold="select"`），以及 `--drag '<src>=><tgt>'`（`6cbb104`）。在 T05 實測：選 Alice Wong、把 SD-1001 拖到 In Progress，兩步都是 `ok (server)`，截圖也看得到評審指出的「欄位計數忽略篩選」。文件新增「Reaching a state」的一行指令清單
+- SKILL.md：在 live render 上，使用者到得了的狀態 preview 都到得了；檢查清單的每一項都是預設行為（`862f974`）
