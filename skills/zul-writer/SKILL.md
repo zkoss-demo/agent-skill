@@ -490,7 +490,9 @@ to read from the renders.
 - **Prevent, then explain**: when the page already knows a limit, offer only the choices that fit it;
   a rejection says what it conflicts with and what would work. One word keeps one meaning on a page
   (not "Cancel" for both closing a dialog and deleting a record).
-- **Validation errors** appear at the field with a worded message (`constraint`, `Clients.wrongValue`),
+- **Validation errors** appear at the field with a worded message that names the rule the input
+  broke — one message per rule (`constraint="no negative: Count cannot be negative"`), not one text
+  for every failure (`constraint`, `Clients.wrongValue`),
   not as framework default text or a distant banner, and the message does not cover the values the
   user needs to correct the input (the reference figure in the same row).
 - **Clickable items** (rows, links, cards) look clickable: cursor, hover or link style. A small
