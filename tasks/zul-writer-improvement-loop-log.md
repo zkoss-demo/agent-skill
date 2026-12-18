@@ -205,3 +205,20 @@
 
 - SKILL.md What to fix：量測到的缺陷不能講理由放掉，要嘛修，要嘛在最終報告列為未解決；只有 `below-fold`、`flat-buttons` 這兩個提示可以附理由保留（`a9d566d`）
 - 檢查清單：會隨使用者輸入變大的數字，至少要多留一位數的空間（`f594099`）
+
+## 第 10 輪（2026-12-18）：T11、I11 × skill 3.11.2＋launcher 2.1.0
+
+| 案例 | 功能（錯誤, F+V） | 美觀 | 和上一次比 |
+|---|---|---|---|
+| T11 | 0, 16 → 0, 7 | 29.0 → 22.0 | 都沒提高（**退步**，評審判 2 個 P0） |
+| I11 | 0, 14 → 0, 14 | 31.5 → 30.5 | 都沒提高 |
+
+- T11 是頁面的真實缺陷，不是評分程式的問題。舊交付在新的評分程式下仍是 13/13，所以和 `type_into` 的修改無關。ViewModel 從 `@ContextParam` 的 `InputEvent.getValue()` 取金額，再判斷 `instanceof BigDecimal`；但 event 帶來的是 `"100"` 這個字串，所以每筆輸入都被設成 null，欄位也被清空。原有的陷阱說明只寫到 ZUL 端的 `event.value`，已補上 Java 端的寫法（`ee0bdcb`）
+- T11 寫作者從沒在金額欄打過字（`--type '$x=1'` 回 no match 後就放棄了），最終報告老實列為 unchecked。子代理用 preview 試打字，截圖裡欄位確實是空的，所以 preview 能呈現這個缺陷；但 `ok (server)` 只代表 handler 有執行，不代表值有留住
+- T11 每格後面的「…」：ZK `.z-row-content` 的 `text-overflow:ellipsis`，只要子元件超出 content box 0.4px，Chrome 就會畫出「…」。現有的 escapes-parent 規則有 2px 容差，所以沒抓到
+- I11 兩位評審都說：1366×768 下，主要動作「Send reply」在第一屏以下
+
+### 第 11 輪改進 → skill 3.12.0（進行中）
+
+- controller-guidelines：Java 端的 `InputEvent.getValue()` 也是原始文字（`ee0bdcb`）
+- 預覽（子代理進行中）：`--type` 打完回讀欄位值，值被吃掉時要標示出來；新規則抓格子裡的「…」；`below-fold` 擴大到第一屏看不到的主要動作按鈕
