@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.9.0"
+  version: "3.10.0"
 ---
 # ZUL Writer
 
@@ -417,7 +417,10 @@ rejected input, the largest record, a list at its longest, an empty result — p
 and every `HIDDEN:` region the request expects to be seen. **Render each one before you stop**; defects
 hide in the states the first paint never reached. On a live render, reach each state the way a user
 would: `--click '$id'` and `--type '$id=text'`, repeated in order (select a row, filter, submit an
-input the page must reject). Otherwise preselect in the controller's init for a diagnosis render, then
+input the page must reject). Write a locator the way you read the `.zul` — `$id`,
+`$id > row:nth-child(2) button`, `radio[label="Escalated"]`, or `text=Escalated` (clicks only); a
+`no match` row ends with `try: …` locators to retry with, and the step that shows a widget must come
+before the step that clicks it. Otherwise preselect in the controller's init for a diagnosis render, then
 put it back. Client-side openings (tab, popup, dropdown): `--click`.
 Details: *Rendering the other states* in
 [references/preview-guidelines.md](references/preview-guidelines.md). These are diagnosis renders, not
