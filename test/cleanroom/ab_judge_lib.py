@@ -128,6 +128,9 @@ def type_into(page, handle, text):
     handle.press("ControlOrMeta+a")
     handle.press("Backspace")
     handle.type(str(text), delay=30)
+    # Leaving the field within a few ms of clicking into it (clearing types nothing) can make
+    # ZK miss the edit and send no onChange; no person is that fast, so pause like one.
+    page.wait_for_timeout(150)
     try:
         with page.expect_response(lambda r: "/zkau" in r.url, timeout=3000):
             handle.press("Tab")
