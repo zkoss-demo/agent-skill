@@ -1413,8 +1413,9 @@
   // Same hit test as covered-content: a point on the VISIBLE part of the control is asked
   // `elementFromPoint`, and the control is covered when the answer is inside the popup's card. The
   // card is the popup's content box: the padding ZK leaves for the pointer arrow paints nothing.
-  // What is covered is a control (button, input, select, link, a checkbox or radio) or the text
-  // of a grid, listbox or tree cell, and only what is in the viewport can be hit-tested.
+  // What is covered is a control (button, input, select, link, a checkbox or radio) or any text
+  // (a grid cell, a total under a table, a figure in a label), and only what is in the viewport can
+  // be hit-tested. A judge read a toast lying on the totals row as hiding the figures just posted.
   const POPUP = '.z-notification, .z-errorbox';
   const CONTROL = INTERACTIVE + ', .z-checkbox, .z-radio';
   const DATA_ROW = '.z-row, .z-listitem, .z-treerow';
@@ -1424,8 +1425,7 @@
 
   const isCheckboxOrRadioInput = (el) => el.matches('input[type=checkbox], input[type=radio]') &&
     !!el.closest('.z-checkbox, .z-radio');
-  const isDataCellText = (el) => !!el.closest(DATA_ROW) && !!el.closest('td') && !!ownText(el);
-  // The control or cell text that is drawn: one rectangle for a control, one per line of text.
+  // The control or text that is drawn: one rectangle for a control, one per line of text.
   const popupTargetRects = (el) => el.matches(CONTROL) ? [el.getBoundingClientRect()] : drawnRects(el);
   const columnOf = (el) => {
     const cell = el.closest('td');
@@ -1450,8 +1450,9 @@
       return (el.matches(CONTROL) ? kind : 'cell "' + snip(ownText(el), MAX_NAME_CHARS) + '"') +
              ' in column "' + columnOf(el) + '" of ' + rowName(row);
     }
-    const label = el.tagName === 'BUTTON' ? el.textContent.trim() : '';
-    return locator(el) + (label ? ' "' + snip(label, MAX_NAME_CHARS) + '"' : '');
+    const label = el.tagName === 'BUTTON' ? el.textContent.trim() : (el.matches(CONTROL) ? '' : ownText(el));
+    const where = locator(el);
+    return where + (label && where.indexOf(label) < 0 ? ' "' + snip(label, MAX_NAME_CHARS) + '"' : '');
   };
   const popupName = (popup) => {
     const kind = popup.matches('.z-errorbox') ? 'errorbox' : 'notification';
@@ -1477,7 +1478,7 @@
   const isShown = (el) => !hiddenSomewhere(el) && opacityUp(el) >= POPUP_MIN_OPACITY;
   const popups = Array.prototype.filter.call(document.querySelectorAll(POPUP), isShown);
   const isPopupTarget = (el) => !NOT_TEXT_TAGS[el.tagName] && !el.closest(POPUP) && isShown(el) &&
-    (el.matches(CONTROL) ? !isCheckboxOrRadioInput(el) : isDataCellText(el));
+    (el.matches(CONTROL) ? !isCheckboxOrRadioInput(el) : !!ownText(el) && !el.closest(CONTROL));
   const targets = popups.length ? all.filter(isPopupTarget) : [];
   popups.forEach((popup) => {
     const card = contentBox(popup, style(popup));

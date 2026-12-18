@@ -53,6 +53,10 @@ Each of these passed Step 3, Layer 7 and `BINDINGS:`, and broke the running page
   `total`. Bind a row property (`@load(row.total)`) and notify it on the row
   (`BindUtils.postNotifyChange(row, "total")`), or notify the property the expression reads
   (`vm`, `"items"`).
+- **A getter computed from another property is notified with it.** `sclass="@load(vm.statusSclass)"`,
+  where `getStatusSclass()` reads `status`, kept the Open colour after the user picked Closed: the
+  setter notified only `"status"`. Notify both (`@NotifyChange({"status", "statusSclass"})`) or mark
+  the getter `@DependsOn("status")`. The same holds for a label, a count or a total computed in a getter.
 
 ## Data Model Usage (Listbox & Grid)
 
