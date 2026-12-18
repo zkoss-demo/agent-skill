@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Type read-back fixture (A52): what the page does with a typed value after the round trip.
+  #kept keeps it, #formatted keeps it and re-renders it formatted (1000 -> 1,000.00), #dropped is
+  a handler that sets the model property to null, as a ViewModel that rejects the value does, and
+  #limited has a client-side constraint that shows an error box.
+-->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout apply="zwriter.previewfixtures.TypeReadBackComposer">
+        <decimalbox id="kept" format="#,##0.00"/>
+        <decimalbox id="formatted" format="#,##0.00"/>
+        <decimalbox id="dropped" format="#,##0.00"/>
+        <decimalbox id="limited" constraint="no negative: amounts cannot be negative"/>
+        <textbox id="note"/>
+        <label id="total" value="total: 0"/>
+    </vlayout>
+</zk>

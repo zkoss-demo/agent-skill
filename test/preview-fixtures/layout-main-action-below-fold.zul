@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- below-fold, main action: the only filled coloured button of the page, "Send reply", lies below the
+     first screen (the spacer is taller than any test viewport). The disabled button and the button
+     inside a repeated row are not the page's main action. -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout>
+        <label value="Reply to the customer"/>
+        <textbox id="reply" rows="4" width="400px"/>
+        <div height="1400px"/>
+        <button id="send" label="Send reply"/>
+        <button id="later" label="Later" disabled="true"/>
+        <grid width="300px"><rows><row><button id="rowAction" label="Open"/></row></rows></grid>
+    </vlayout>
+</zk>

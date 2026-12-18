@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- the counter-fixture of layout-main-action-below-fold.zul: the filled button "Send reply" is on the first
+     screen, so the filled "Live chat" far below it (a help button on a long page) is not reported. -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <vlayout>
+        <label value="Reply to the customer"/>
+        <textbox id="reply" rows="4" width="400px"/>
+        <button id="send" label="Send reply"/>
+        <div height="1400px"/>
+        <button id="chat" label="Live chat"/>
+    </vlayout>
+</zk>

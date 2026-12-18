@@ -119,7 +119,9 @@ def parse_args(argv):
                         help="fill an input with the text and leave it (Tab), so onChange "
                              "fires, before the capture. Split at the first '=' outside "
                              "[...] and quotes, so the text may contain '='. Same selectors, "
-                             "order and CLICKS: rows as --click.")
+                             "order and CLICKS: rows as --click. The field is read back afterwards: "
+                             "`value changed` when it no longer reads what was typed (the page "
+                             "discarded it), `rejected` when ZK's error box refused it.")
     parser.add_argument("--listeners", action="store_true",
                         help="also list every event listener on the rendered page and what "
                              "handles it (@Listen, @command, forward, zscript, ...), with the "

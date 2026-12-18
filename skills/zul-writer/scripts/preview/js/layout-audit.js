@@ -537,6 +537,56 @@
            {side: side, overflow: over, parent: locator(op)});
   }
 
+  // --- rule 12: cell-ellipsis --------------------------------------------
+  // A box with `overflow:hidden; text-overflow:ellipsis` (ZK 11's .z-row-content, .z-listcell-content,
+  // .z-column-content...) paints "..." just after an inline-level child that runs past its CONTENT
+  // box, even by a fraction of a pixel, and draws it in the padding. A textbox, decimalbox or button
+  // with hflex="1" rounds to a width a hair wider than the cell's content box, so every such cell
+  // shows a stray "..." beside its control while no pixel of the control is cut. escapes-parent
+  // compares against the padding box with a 2px tolerance and clipped-text looks at text, so
+  // neither sees it. Measured, ZK 11.0.0-Beta: the glyph shows while the child ends inside the
+  // padding; a child that reaches the padding box edge hides it under the clip, which is
+  // escapes-parent's case. A block child is not on the line the ellipsis belongs to.
+  // Remedies, measured on a journal-entry grid: style="max-width:100%" on the child, or a child
+  // narrower than the cell, removed every glyph; style="text-overflow:clip" on the row or the grid
+  // did nothing (the property is not inherited), only a rule on the cell class itself works.
+  const ELLIPSIS_TOLERANCE_PX = 0.05;
+  const ELLIPSIS_GLYPH_ROOM_PX = 1;
+  const MIN_BOX_PX = 0.5;
+  const CELL_ELLIPSIS_REMEDY = 'add style="max-width:100%" to it or make it narrower; ' +
+    'style="text-overflow:clip" on the row or grid has no effect (the property is not inherited)';
+  const isEllipsisCell = (el) => {
+    const cs = style(el);
+    return !!cs && cs.textOverflow === 'ellipsis' && !!HARD[cs.overflowX] && !hiddenSomewhere(el);
+  };
+  const isInlineLevel = (el) => style(el).display.indexOf('inline') === 0;
+  const hasVisibleBox = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > MIN_BOX_PX && r.height > MIN_BOX_PX;
+  };
+  // How far the child's right edge is past the cell's content box, when the glyph Chrome draws
+  // after it is visible, else 0.
+  const ellipsisOvershoot = (cell, child) => {
+    if (claimed.has(child) || !isInlineLevel(child) || !hasVisibleBox(child)) return 0;
+    const right = child.getBoundingClientRect().right;
+    const glyphRoom = paddingBox(cell, style(cell)).right - right;
+    return glyphRoom > ELLIPSIS_GLYPH_ROOM_PX ? right - contentBox(cell, style(cell)).right : 0;
+  };
+  for (let i = 0; i < all.length; i++) {
+    const cell = all[i];
+    if (!isEllipsisCell(cell)) continue;
+    let widest = null, over = ELLIPSIS_TOLERANCE_PX;
+    Array.prototype.forEach.call(cell.children, (child) => {
+      const overshoot = ellipsisOvershoot(cell, child);
+      if (overshoot > over) { widest = child; over = overshoot; }
+    });
+    if (!widest) continue;
+    record('cell-ellipsis', widest,
+           'crosses its cell\'s content box by ' + over.toFixed(1) + 'px, so Chrome draws "\u2026" beside it; ' +
+             CELL_ELLIPSIS_REMEDY,
+           {overflow: over, cell: locator(cell)});
+  }
+
   // --- rule 5: icon-not-rendered -----------------------------------------
   // A font icon that renders as an empty box, decided by measurement rather than by markup.
   // The mechanism: an icon is a Private Use Area codepoint in ::before, and it only draws if
@@ -1215,6 +1265,51 @@
              {buttons: same.length, look: look}, locator(group));
     });
   });
+
+  // --- rule 8, second half: a main action below the fold --------------------------------------
+  // INFORMATIONAL, reported as below-fold. A button that looks like the page's main action -- a
+  // filled, coloured button, the same test flat-buttons uses -- whose box is not on the first
+  // screen: it lies below the viewport, or below the visible area of the scroll container it sits
+  // in. A reviewer of the picture sees a form with no way to submit it. Buttons inside a repeated
+  // item (a per-row action) are not the page's main action, and a floating window or popup has its
+  // own first screen. Reported at scroll position 0 only, so not under --full-page.
+  const MAIN_ACTION_SEEN_FRACTION = 0.5;
+  const MAX_MAIN_ACTIONS = 3;
+  const isMainActionCandidate = (el) => el.tagName === 'BUTTON' && !el.disabled && !hiddenSomewhere(el) &&
+    !!buttonLook(el) && !el.closest(INTENTIONAL_OVERLAY) && !el.closest(REPEATED_ITEM);
+  // Only when no such button is on the first screen: a page that shows its main action and keeps a
+  // secondary filled button further down (a help or chat button) is a normal long page. Measured on
+  // the showcase: without this condition "Live Chat Support" at the foot of app-tracker.zul was reported.
+  let hiddenMainActions = [];
+  let mainActionVisible = false;
+  if (!fullPage) {
+    for (let i = 0; i < all.length; i++) {
+      const el = all[i];
+      if (!isMainActionCandidate(el)) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 0.5 || rect.height < 0.5) continue;
+      if (seenHeight(el, rect) >= rect.height * MAIN_ACTION_SEEN_FRACTION) {
+        mainActionVisible = true;
+      } else {
+        hiddenMainActions.push({el: el, rect: rect, by: limitOfBottom(el)});
+      }
+    }
+  }
+  if (mainActionVisible) hiddenMainActions = [];
+  hiddenMainActions.slice(0, MAX_MAIN_ACTIONS).forEach((action) => {
+    const edge = action.by ? paddingBox(action.by, style(action.by)).bottom : window.innerHeight;
+    const below = action.rect.top - edge;
+    record('below-fold', action.el,
+           'main action not visible on the first screen (' +
+             (below > 0 ? 'starts ' + px(below) + ' px below ' : 'cut off at the bottom of ') +
+             (action.by ? 'scroll container ' + locator(action.by) : 'the viewport') + ')',
+           {belowPx: below}, 'button "' + snip(action.el.textContent.trim(), MAX_NAME_CHARS) + '"');
+  });
+  if (hiddenMainActions.length > MAX_MAIN_ACTIONS) {
+    record('below-fold', document.body,
+           (hiddenMainActions.length - MAX_MAIN_ACTIONS) + ' more main actions below the first screen',
+           {actions: hiddenMainActions.length}, 'page');
+  }
 
   return {total: total, findings: findings,
           viewport: {w: window.innerWidth, h: window.innerHeight}};

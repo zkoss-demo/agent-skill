@@ -1886,6 +1886,97 @@ def check_a51_same_looking_filled_buttons_in_one_group_are_an_informational_find
     return fails
 
 
+TYPE_READ_BACK = FIXTURES / "type-read-back.zul"
+
+
+def check_a52_a_typed_value_the_page_threw_away_is_not_ok():
+    """A52: after a `--type` step settles the field is read back. A page that empties it (a
+    ViewModel setting the property to null) reads `value changed`, one whose error box rejects it
+    reads `rejected: <message>`, and a value the page kept -- or only formatted (`1000` as
+    `1,000.00`) -- stays `ok`. JSON carries the field's text as `clicks[].readBack`.
+
+    The T11 journal-entry page typed 100 into a decimalbox, got `ok (server)`, and the field came
+    back empty with the totals at 0: nothing on the page said the value had been lost.
+    """
+    sys.path.insert(0, str(SCRIPT.parent))
+    from preview.steps import represents
+    equal = {("100", "100.00"): True, ("1000", "1,000.00"): True, (" 5 ", "5"): True, ("abc", "abc"): True,
+             ("100", ""): False, ("100", "10"): False, ("abc", "ABC"): False, ("1,5", "1.5"): False}
+    fails = [f"represents{pair}: expected {want}" for pair, want in equal.items() if represents(*pair) != want]
+    with tempfile.TemporaryDirectory() as tmp:
+        png, report_path = Path(tmp) / "o.png", Path(tmp) / "r.json"
+        code, out, _ = cli("--launcher-jar", JAR, "--out", str(png), "--report", f"json:{report_path}",
+                           "--run-controllers", "--type", "$kept=100", "--type", "$formatted=1000",
+                           "--type", "$dropped=100", "--type", "$limited=-5", str(TYPE_READ_BACK))
+        data = json.loads(report_path.read_text()) if report_path.is_file() else {}
+    if code != 0:
+        return fails + [f"type-read-back: expected exit 0, got {code}\n{out}"]
+    live = (data.get("controllers") or {}).get("liveAu")
+    rows = {c["selector"]: c for c in data.get("clicks") or []}
+    expected = {"$kept": ("ok", "100.00"),
+                "$formatted": ("ok (server)" if live else "server event", "1,000.00"),
+                "$dropped": ("value changed", "") if live else ("server event", "100.00"),
+                "$limited": ("rejected", "-5")}
+    for selector, want in expected.items():
+        got = (rows.get(selector, {}).get("result"), rows.get(selector, {}).get("readBack"))
+        if got != want:
+            fails.append(f"type {selector} (live AU: {live}): expected (result, readBack) {want}, got {got}")
+    if rows.get("$limited", {}).get("detail") != "amounts cannot be negative":
+        fails.append(f"$limited: the rejection should carry the error box message: {rows.get('$limited')}")
+    if live and "value changed | type $dropped = 100 | typed '100', the field reads '' after the round trip" \
+            not in re.sub(r" +\|", " |", out):
+        fails.append(f"CLICKS: has no row saying the field reads '' after the round trip:\n{out}")
+    return fails
+
+
+def check_a53_a_child_that_makes_a_cell_draw_an_ellipsis_is_reported():
+    """A53: an inline-level child that crosses the content box of an `overflow:hidden;
+    text-overflow:ellipsis` cell, so that Chrome paints "..." in the padding beside it, is a LAYOUT
+    finding naming the child and the overshoot.
+
+    Every input and Remove button of the T11 journal-entry grid wore a stray "..." (0.3-0.4px of
+    hflex rounding), judges flagged it, and the audit had 0 findings. The fixture crosses by 0.4px
+    (a textbox) and 6px (a button); the controls fit, are clamped by max-width:100%, sit in a block
+    wrapper, or reach the padding edge where the glyph is hidden. A defect: --fail-on-layout exits 4.
+    """
+    fails = []
+    code, out, _, _ = render_own("layout-cell-ellipsis.zul")
+    got = [re.sub(r"\s+\|", " |", e) for e in layout_entries(out) if e.startswith("cell-ellipsis")]
+    patterns = [r'cell-ellipsis \| textbox#tight \| crosses its cell\'s content box by 0\.4px, so Chrome draws "\u2026" beside it; .*max-width:100%.*',
+                r'cell-ellipsis \| button#wide \| crosses its cell\'s content box by 6\.0px, so Chrome draws .*']
+    if code != 0 or len(got) != 2 or not all(re.fullmatch(p, e) for p, e in zip(patterns, got)):
+        fails.append(f"layout-cell-ellipsis: expected exit 0 and two cell-ellipsis lines matching {patterns}, got {code}:\n{got}")
+    code, _, _, _ = render_own("layout-cell-ellipsis.zul", "--fail-on-layout")
+    if code != 4:
+        fails.append(f"layout-cell-ellipsis: a defect, --fail-on-layout expected exit 4, got {code}")
+    return fails
+
+
+def check_a54_a_main_action_below_the_first_screen_is_an_informational_finding():
+    """A54: a filled coloured button that is the page's main action but lies below the first screen
+    is a `below-fold` finding, a prompt that never fails --fail-on-layout.
+
+    Both judges of the I11 ticket page wrote that "Send reply" was below the fold at 1366x768; the
+    section rule only knew titled sections. The fixture has the page's only filled button under a
+    1400px spacer, plus a disabled one and a button in a grid row (neither is the main action). The
+    counter-fixture shows its main action on the first screen, so the filled "Live chat" far below
+    it, which is a long page and not a hidden action, stays silent.
+    """
+    fails = []
+    code, out, _, _ = render_own("layout-main-action-below-fold.zul")
+    got = [re.sub(r"\s+\|", " |", e) for e in layout_entries(out) if e.startswith("below-fold")]
+    pattern = r'below-fold \| button "Send reply" \| main action not visible on the first screen \(starts \d+ px below the viewport\)'
+    if code != 0 or len(got) != 1 or not re.fullmatch(pattern, got[0]):
+        fails.append(f"layout-main-action-below-fold: expected exit 0 and one line matching {pattern}, got {code}:\n{got}")
+    code, _, _, _ = render_own("layout-main-action-below-fold.zul", "--fail-on-layout")
+    if code != 0:
+        fails.append(f"layout-main-action-below-fold: an informational rule must not fail --fail-on-layout, got {code}")
+    code, out, _, _ = render_own("layout-main-action-visible.zul")
+    if code != 0 or any(e.startswith("below-fold") for e in layout_entries(out)):
+        fails.append(f"layout-main-action-visible: the main action is on the first screen, got {code}:\n{out}")
+    return fails
+
+
 def check_a40_hidden_lines_carry_selectors_the_flags_accept():
     """A40: every HIDDEN: line ends in a selector --probe finds, and a tab's panel names the
     click that opens it.
@@ -2246,6 +2337,9 @@ CHECKS = [
     ("A49 cut rows         ", check_a49_rows_cut_by_a_scroll_container_with_no_cue_are_reported),
     ("A50 small target     ", check_a50_a_click_area_under_24_px_is_reported),
     ("A51 flat buttons     ", check_a51_same_looking_filled_buttons_in_one_group_are_an_informational_finding),
+    ("A52 typed read-back  ", check_a52_a_typed_value_the_page_threw_away_is_not_ok),
+    ("A53 cell ellipsis    ", check_a53_a_child_that_makes_a_cell_draw_an_ellipsis_is_reported),
+    ("A54 main action fold ", check_a54_a_main_action_below_the_first_screen_is_an_informational_finding),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

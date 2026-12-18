@@ -12,6 +12,7 @@ from .emit import zul_id_hint
 from .findings import (DISABLED_COLLECT_CAP, DISABLED_JS, EMPTY_COLLECT_CAP, EMPTY_JS, HIDDEN_COLLECT_CAP,
                        HIDDEN_JS, LITERAL_ROWS_JS, STATE_COLLECT_CAP, STATE_JS, literal_row_findings)
 from .locate import locate, suggest
+from .steps import represents
 
 
 # --- Probing the rendered DOM --------------------------------------------
@@ -471,6 +472,10 @@ AU_POLL_MS = 50
 # stale, is the /zkau response first, then this.
 ZK_AU_IDLE = "() => !!window.zAu && !zAu.processing()"
 
+# A typed value is read back once the step has settled: a page whose handler sets the bound
+# property to null empties the field after `ok (server)`, and nothing else on the page says so.
+READ_BACK_JS = read_js("read-back.js")
+
 
 def _act(locator, step):
     """What the user does: a click, or typing the text and leaving the field so onChange fires."""
@@ -515,7 +520,7 @@ def _run_steps(page, steps, clicks, timeout_ms, live_au):
     traffic = _AuTraffic(page)
     for step in steps:
         result = {"action": step.action, "selector": step.selector, "text": step.text,
-                  "result": "ok", "detail": None, "candidates": []}
+                  "result": "ok", "detail": None, "readBack": None, "candidates": []}
         try:
             target = locate(page, step.selector, str(len(clicks)))
             if target is None:
@@ -532,6 +537,8 @@ def _run_steps(page, steps, clicks, timeout_ms, live_au):
                 page.wait_for_function(ZK_READY, timeout=timeout_ms)
             with contextlib.suppress(PWTimeout):
                 page.wait_for_load_state("networkidle", timeout=2000)
+            if step.action == "type":
+                _report_read_back(page, step, result, mark=str(len(clicks)))
         except PWTimeout:
             result.update(result="failed", detail=f"not {'editable' if step.action == 'type' else 'clickable'} "
                                                   f"within {CLICK_TIMEOUT_MS // 1000}s (hidden, "
@@ -542,6 +549,21 @@ def _run_steps(page, steps, clicks, timeout_ms, live_au):
             _add_suggestions(page, step, result)
         debug(step.action, f"{step.selector}: {result['result']}")
         clicks.append(result)
+
+
+def _report_read_back(page, step, result, mark):
+    """Read the typed field after the round trip. A message in ZK's error box is a rejection; a
+    value that is not what was typed (see steps.represents) was changed or thrown away by the page.
+    Either replaces an `ok` that would read as "the page took it"."""
+    read = page.evaluate(READ_BACK_JS, {"mark": mark})
+    if read is None:
+        return
+    result["readBack"] = read["value"]
+    if read["rejected"]:
+        result.update(result="rejected", detail=read["rejected"])
+    elif not represents(step.text, read["value"]):
+        result.update(result="value changed",
+                      detail=f"typed {step.text!r}, the field reads {read['value']!r} after the round trip")
 
 
 def _miss_detail(selector):

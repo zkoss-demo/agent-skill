@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- cell-ellipsis: a grid cell whose content class says overflow:hidden; text-overflow:ellipsis (ZK 11's
+     .z-row-content does; the style below gives every ZK version the same cell) and an inline-level child
+     that runs past the cell's content box into its padding, where Chrome draws "...".
+     Reported: `tight` (0.4px over, the rounding of an hflex textbox) and `wide` (a button 6px over).
+     Silent: `fits`, `clamped` (max-width:100%), `blocked` (a block child is not on the ellipsis's
+     line) and `atEdge` (it reaches the padding box edge, which hides the glyph under the clip). -->
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <style>
+        .z-row-content { padding: 4px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    </style>
+    <grid width="800px">
+        <columns>
+            <column label="tight" width="100px"/>
+            <column label="wide" width="100px"/>
+            <column label="fits" width="100px"/>
+            <column label="clamped" width="100px"/>
+            <column label="blocked" width="100px"/>
+            <column label="atEdge" width="100px"/>
+        </columns>
+        <rows>
+            <row>
+                <textbox id="tight" style="width:80.4px"/>
+                <button id="wide" label="Remove" style="width:86px"/>
+                <textbox id="fits" style="width:80px"/>
+                <textbox id="clamped" style="width:90px;max-width:100%"/>
+                <div><textbox id="blocked" style="width:90px"/></div>
+                <textbox id="atEdge" style="width:90px"/>
+            </row>
+        </rows>
+    </grid>
+</zk>
