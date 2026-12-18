@@ -274,7 +274,7 @@ def run(page):
         close_boxes(page)
         after = next(i for i in inv_rows(page) if i["doc"] == first)
         kept = after["applied"] + after["discount"] + after["writeoff"] > inv["open"] + EPS
-        allocate_off = not button_enabled(button(page, r"^\s*allocate\s*$"))
+        allocate_off = not button_enabled(button(page, r"\ballocate\b"))
         if amount(invs(page).cell_text(inv_row(page, first)[1], "Write-off")) != 0:
             set_cell(page, first, "Write-off", 0)
             close_boxes(page)
@@ -316,7 +316,7 @@ def run(page):
         close_boxes(page)
         opens = {i["doc"]: i["open"] for i in inv_rows(page)}
         before2 = page_text(page)
-        alloc = button(page, r"^\s*allocate\s*$")
+        alloc = button(page, r"\ballocate\b")
         msg2, enabled = "", button_enabled(alloc)
         if enabled:
             alloc.click()
@@ -373,7 +373,7 @@ def run(page):
     used = round(sum(i["applied"] for i in picked), 2)
     snap_pay = {p["doc"]: p["avail"] for p in pay_rows(page)}
     before = page_text(page)
-    button(page, r"^\s*allocate\s*$").click()
+    button(page, r"\ballocate\b").click()
     settle(page, 600)
     msg = feedback_after(page, before)
     if "?" in msg:

@@ -18,6 +18,15 @@ def norm(s):
     return re.sub(r"[\s*:：]+", " ", s or "").strip().lower()
 
 
+def words(s):
+    return re.sub(r"[^a-z0-9]+", " ", (s or "").lower()).strip()
+
+
+def has_words(text, name):
+    """True when the words of name appear, in order and whole, in text: "document no" is in "Payment Document No."."""
+    return f" {words(name)} " in f" {words(text)} "
+
+
 def number(s):
     # Pages write a negative with the typographic minus (U+2212); dashes stay separators.
     t = re.sub("[\u2212\ufe63\uff0d]", "-", (s or "").replace(" ", ""))
@@ -54,9 +63,13 @@ _FIND = r"""
   const want = norm(label);
   const all = [...document.querySelectorAll('span,label,div,td,th')].filter(vis);
   const leaf = (e, ok) => ok(norm(e.innerText)) && ![...e.children].some(c => ok(norm(c.innerText)));
-  // Exact label first; then a label with a short suffix, e.g. "Total Lines (EUR)".
+  // Exact label first; then a label with a short suffix, e.g. "Total Lines (EUR)";
+  // then one that holds the label's words among a few others, e.g. "Payment Document No".
+  const words = s => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const hasWords = t => (' ' + words(t) + ' ').includes(' ' + words(want) + ' ');
   let cands = all.filter(e => leaf(e, t => t === want));
   if (!cands.length) cands = all.filter(e => leaf(e, t => t.startsWith(want + ' ') && t.length <= want.length + 12));
+  if (!cands.length) cands = all.filter(e => leaf(e, t => hasWords(t) && words(t).split(' ').length <= words(want).split(' ').length + 3));
   for (const lab of cands) {
     let anc = lab;
     for (let i = 0; i < 6 && anc; i++, anc = anc.parentElement) {
@@ -242,8 +255,11 @@ class Grid:
     def __init__(self, page, header):
         self.page = page
         ok = page.evaluate(r"""h => {
-          const norm = s => (s || '').replace(/[\s*:：.]+/g, ' ').trim().toLowerCase();
-          const th = [...document.querySelectorAll('.z-column,.z-listheader,th')].find(e => norm(e.innerText) === norm(h));
+          const words = s => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+          const heads = [...document.querySelectorAll('.z-column,.z-listheader,th')]
+            .filter(e => (' ' + words(e.innerText) + ' ').includes(' ' + words(h) + ' '))
+            .sort((a, b) => words(a.innerText).length - words(b.innerText).length);  // the closest header wins
+          const th = heads[0];
           const g = th && th.closest('.z-grid,.z-listbox');
           if (!g) return false;
           document.querySelectorAll('[data-ab-grid]').forEach(e => e.removeAttribute('data-ab-grid'));
@@ -257,10 +273,12 @@ class Grid:
                         self.root.locator(".z-column, .z-listheader").all_inner_texts()]
 
     def col(self, header):
+        # A header that is the name wins, then one that starts with it, then one that holds its words.
         h = norm(header).rstrip(".")
-        for i, t in enumerate(self.headers):
-            if t == h or t.startswith(h):
-                return i
+        for matches in (lambda t: t == h, lambda t: t.startswith(h), lambda t: has_words(t, h)):
+            for i, t in enumerate(self.headers):
+                if matches(t):
+                    return i
         raise Untestable(f"no column {header!r} in {self.headers}")
 
     def rows(self):

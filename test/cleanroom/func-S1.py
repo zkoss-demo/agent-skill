@@ -112,7 +112,7 @@ def f2(page):
 @item("F9a")
 def f9a(page):
     before = page_text(page)
-    button(page, r"^\s*complete\s*$").click()
+    button(page, r"\bcomplete\b").click()
     msg = feedback_after(page, before)
     status = doc_status(page)
     shot(page, "complete-empty")
@@ -140,7 +140,7 @@ def f3(page):
 def f9b(page):
     pick(page, field(page, "Warehouse"), 0)
     before = page_text(page)
-    button(page, r"^\s*complete\s*$").click()
+    button(page, r"\bcomplete\b").click()
     msg = feedback_after(page, before)
     status = doc_status(page)
     dismiss(page)
@@ -249,7 +249,7 @@ def dismiss_confirm(page):
 
 @item("F10")
 def f10(page):
-    button(page, r"^\s*complete\s*$").click()
+    button(page, r"\bcomplete\b").click()
     settle(page, 800)
     dismiss_confirm(page)
     status = doc_status(page)
@@ -268,7 +268,7 @@ def f10(page):
             ins = grid.cell(r, col).locator("input")
             if ins.count() and editable(ins.first.element_handle()):
                 still.append(f"line {col}")
-    for pat, name in ((r"add|new line|\+", "Add Line"), (r"^\s*save\s*$", "Save"), (r"^\s*complete\s*$", "Complete")):
+    for pat, name in ((r"add|new line|\+", "Add Line"), (r"\bsave\b", "Save"), (r"\bcomplete\b", "Complete")):
         try:
             if button_enabled(button(page, pat)):
                 still.append(name)
@@ -292,7 +292,7 @@ def f11(page):
     pick(page, grid.cell_input(grid.rows()[0], "Product"), 0)
     set_value(page, lambda: grid.cell_input(grid.rows()[0], "Quantity"), 1)
     before = page_text(page)
-    button(page, r"^\s*complete\s*$").click()
+    button(page, r"\bcomplete\b").click()
     msg = feedback_after(page, before)
     status = doc_status(page)
     shot(page, "complete-no-warehouse")
