@@ -56,6 +56,26 @@ def settle(page, ms=400):
     page.wait_for_timeout(ms)
 
 
+def click_choice(target):
+    """Click a checkbox or radio where a user would: its text or its box, never the middle of its wrapper.
+
+    A wrapper stretched by hflex is mostly empty space, and a click there toggles nothing.
+    target is a Locator or an ElementHandle of the wrapper (.z-checkbox, .z-radio, label) or of the input.
+    """
+    handle = target.element_handle() if hasattr(target, "element_handle") else target
+    if handle.evaluate("e => e.tagName === 'INPUT'"):
+        handle.evaluate("e => e.click()")
+        return
+    for inner in handle.query_selector_all("label"):
+        if inner.is_visible() and inner.inner_text().strip():
+            inner.click()
+            return
+    inner = handle.query_selector("input")
+    if inner:
+        inner.evaluate("e => e.click()")  # ZK 11 draws its box or switch over the input, which takes no pointer click
+    else:
+        handle.click()
+
 _FIND = r"""
 ([label, kind]) => {
   const norm = s => (s || '').replace(/[\s*:：]+/g, ' ').trim().toLowerCase();
