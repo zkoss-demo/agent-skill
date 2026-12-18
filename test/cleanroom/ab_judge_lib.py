@@ -105,9 +105,31 @@ def editable(handle):
 
 
 def can_open_dropdown(handle):
-    """Whether a combobox/select still opens; disabled widgets do not."""
-    return handle.evaluate("e => e.tagName === 'SELECT' ? !e.disabled : "
-                           "!e.disabled && !e.closest('[class*=-disabled]')")
+    """Whether a combobox/select still opens. A disabled one does not; nor does a readonly ZK combobox
+    whose button is hidden, which is how a page can lock it without the greyed disabled look --
+    so a ZK dropdown is tried: click its button (or its input when the button is hidden) and look
+    for its popup."""
+    if handle.evaluate("e => e.tagName === 'SELECT'"):
+        return handle.evaluate("e => !e.disabled")
+    if handle.evaluate("e => e.disabled || !!e.closest('[class*=-disabled]')"):
+        return False
+    page = handle.owner_frame().page
+    btn = handle.evaluate_handle("e => { const w = e.closest('.z-combobox,.z-bandbox'); "
+                                 "return w && w.querySelector('.z-combobox-button,.z-bandbox-button'); }")
+    btn = btn.as_element()
+    if btn is None and not handle.evaluate("e => !!e.closest('.z-combobox,.z-bandbox')"):
+        return True
+    try:
+        (btn if btn is not None and btn.is_visible() else handle).click(timeout=2000)
+    except Exception:
+        return False
+    page.wait_for_timeout(400)
+    shown = page.evaluate("() => [...document.querySelectorAll('.z-combobox-popup,.z-bandbox-popup')]"
+                          ".some(p => p.offsetWidth && getComputedStyle(p).display !== 'none' "
+                          "&& getComputedStyle(p).visibility !== 'hidden')")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(200)
+    return shown
 
 
 def pick(page, handle, index):
