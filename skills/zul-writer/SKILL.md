@@ -366,7 +366,10 @@ Judge **structure**, not pixels and not data. Fix only these:
 - **Missing or extra sections**, **wrong region placement** (sidebar under the content, tab content
   outside its `<tabpanel>`), **wrong component choice** (a table rendered as a stack of labels).
 - **Broken layout** — clipping, overflow, a collapsed region, overlap, a flex that did not take.
-  Fix the `LAYOUT:` findings first, before anything judged by eye.
+  Fix the `LAYOUT:` findings first, before anything judged by eye. A defect rule is not yours to
+  waive with a reason ("the tree has its own scroll bar" — on a Mac, and in the image, no scrollbar
+  shows until the user scrolls); fix it, or list it as an open defect in your final report. Only
+  `below-fold` and `flat-buttons` are prompts you may keep with a stated reason.
 - **Raw unstyled HTML** where a ZK component was intended.
 - **A missing asset in `WARNINGS`** — check the path, then the `DOCROOT:` line; a `~./` URL means a
   jar is missing, so ask about the dependency.
