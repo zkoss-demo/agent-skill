@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.17.5"
+  version: "3.18.0"
 ---
 # ZUL Writer
 
@@ -163,8 +163,7 @@ for the defaults and the `detect-pattern.py` scan. **Name every default you used
      action of each view or dialog; give every other button a variant when you write it — on ZK 11
      `sclass="z-button-outlined"` or `z-button-text`, a destructive one `z-button-outlined-error`
      (*Button variants* in [references/styling.md](references/styling.md)). Not
-     `z-button-secondary`: it is a dark filled button, and judges read Back, Cancel and week
-     navigation in it as competing with the main action on all four pages that used it. A row of navigation
+     `z-button-secondary`, a dark fill that competes with the main action. A row of navigation
      buttons with no main action is outlined too.
    - **Never put `--` inside an XML comment** — it is a hard parse error. Write separators with `=`:
      `<!-- ===== Left column ===== -->`.
@@ -264,6 +263,14 @@ handler on something the page really has — the Save button, the row selection,
 **Behaviour now, data later.** On a model-driven page the data stays in the markup until Step 5 has
 settled the layout — no `setModel()`, no getter backing a bound `model` yet — except a chart's. See
 *Step 4 on a model-driven page* in [references/model-driven-pages.md](references/model-driven-pages.md).
+
+**Read *MVVM binding pitfalls* and *A tree model's root is not a row* in
+[references/controller-guidelines.md](references/controller-guidelines.md) before writing a
+ViewModel** — each broke a running page that every check passed: take a typed value from the
+component (`v=self.value` or a bound property), never from the event; every extra `@command` argument
+has a key other than `value`; notify the property the expression reads, and a computed getter with
+its source; a dropdown repeated per row gets its own model; a tree's visible top item is a child of
+the model's root.
 
 **Cross-check the wiring against the ZUL before you finish** — Layer 7:
 
@@ -369,12 +376,9 @@ Judge **structure**, not pixels and not data. Fix only these:
   outside its `<tabpanel>`), **wrong component choice** (a table rendered as a stack of labels).
 - **Broken layout** — clipping, overflow, a collapsed region, overlap, a flex that did not take.
   Fix the `LAYOUT:` findings first, before anything judged by eye. A defect rule is not yours to
-  waive with a reason ("the tree has its own scroll bar" — on a Mac, and in the image, no scrollbar
-  shows until the user scrolls); fix it, or list it as an open defect in your final report. Only
-  `below-fold`, `flat-buttons` and `empty-fill` are prompts you may keep with a stated reason (not a
-  `below-fold` main action "cut by the fold", which is a defect) — for
-  `empty-fill` only when the empty area is meant (a drop zone, a fixed canvas); otherwise drop the
-  box's `height`/`vflex` so it sizes to its content, or use `rows="N"` for a list.
+  waive with a reason; fix it, or list it as an open defect in your final report. Only `below-fold`
+  (not a main action "cut by the fold"), `flat-buttons` and `empty-fill` (only for a meant empty
+  area, such as a drop zone) are prompts you may keep with a stated reason.
 - **Raw unstyled HTML** where a ZK component was intended.
 - **A missing asset in `WARNINGS`** — check the path, then the `DOCROOT:` line; a `~./` URL means a
   jar is missing, so ask about the dependency.
@@ -394,144 +398,83 @@ Re-rendering gives the same PNG. **Probe instead**: `--probe '<css-selector>'` (
 ### What you cannot judge from this image
 
 First paint only. Under `skipped (isolated)` or `failed → isolated`, these are the renderer behaving
-correctly — do not "fix" them, report them, or re-render for them:
+correctly — do not "fix" them, report them, or re-render for them: **bound values as dimmed
+expression text** and **placeholder rows** (the controller never ran — why a model-driven page starts
+with literal data); **a missing section where `<include>` has a bound `src`** (`src="@load(vm.page)"`
+contributes nothing; a constant `src="@load('~./page.zul')"` is included, and hard-coding `src`
+breaks the real page); **anything a Composer or ViewModel would populate**.
 
-- **Bound values as dimmed expression text** (`vm.customer`) and **placeholder rows** in a
-  model-bound grid/listbox/tree — the controller never ran. (This is why a model-driven page starts
-  with literal data.)
-- **A missing section where `<include>` has a bound `src`** — not placeholdered: a constant
-  (`src="@load('~./page.zul')"`) is included for real, but `src="@load(vm.page)"` contributes
-  nothing, a silent gap. Hard-coding `src` breaks the real page.
-- **Anything a Composer or ViewModel would populate** — defaults, initial selections, computed or
-  i18n labels.
+Under `CONTROLLERS: executed` those become real output, so a blank field, an empty table or a missing
+section **is a defect** — in the controller if it never supplied the value, in the ZUL if the binding
+names the wrong property. When the launcher keeps that page live (launcher 2.1.0+; `CLICKS:` rows
+read `ok (server)`), steps run the real handlers. Otherwise **anything needing a server round-trip**
+— server event handlers (`server event … not shown`), paging, sorting, on-demand data, a window
+opened by an event — cannot be judged; client-side `w:` handlers, top-level `<zscript>` and
+client-side openings (`--click`) do run.
 
-Under `CONTROLLERS: executed` those four become real output, so a blank field, an empty table or a
-missing section **is a defect** — in the controller if it never supplied the value, in the ZUL if the
-binding names the wrong property. When the launcher also keeps that page live (launcher 2.1.0+;
-`CLICKS:` rows read `ok (server)`), `--click` and `--type` run the Composer's or ViewModel's real
-handlers, so the image shows the state after them. Otherwise you cannot judge:
-
-- **Anything needing a server round-trip** — server event handlers (a click row reads
-  `server event … not shown`), paging, sorting, on-demand data, a window opened by an event.
-  Client-side `w:` handlers and top-level `<zscript>` do run, and client-side openings are reachable
-  with `--click`.
-
-In every mode you cannot judge:
-
-- **Theme colours and spacing** when the theme jar is not a dependency; **exact spacing, fonts,
-  sub-pixel alignment, near-miss colours**; **mockup data values** — compare shape, not values.
-- **In a `--full-page` capture, the image height and where a `position: fixed` element sits** —
-  both refer to the `SIZE:` viewport.
+In every mode you cannot judge theme colours and spacing when the theme jar is not a dependency;
+exact spacing, fonts, sub-pixel alignment, near-miss colours; mockup data values (compare shape, not
+values); and, in a `--full-page` capture, the image height and where a `position: fixed` element
+sits (both refer to the `SIZE:` viewport).
 
 ### Other states
 
 **List the states the requirements describe** — after a selection, after a step change, after a
 rejected input, the largest record, a list at its longest, an empty result — plus every `NEXT:` line
 and every `HIDDEN:` region the request expects to be seen. **Render each one before you stop**; defects
-hide in the states the first paint never reached. On a live render, reach each state the way a user
-would: `--click '$id'` and `--type '$id=text'`, repeated in order (select a row, filter, submit an
-input the page must reject), with `--select '$assignee=Alice Wong'` for a dropdown and
-`--drag 'text=SD-1001=>text=In Progress'` for drag and drop — no state the user can reach is out of
-the preview's reach on a live render. Write a locator the way you read the `.zul` — `$id`,
-`$id > row:nth-child(2) button`, `radio[label="Escalated"]`, or `text=Escalated`; for `--type` and
-`--select` the label works too (`--select 'text=Status=Resolved'` chooses from the control under the
-label "Status"); a `no match` row ends with `try: …` locators to retry with, and the step that shows a widget must come
-before the step that clicks it. `ok (server)` means the handler ran, not that the page kept the value:
-a type row reading `value changed` (the field came back empty or different) or `rejected` is the
-state to fix or report. Otherwise preselect in the controller's init for a diagnosis render, then
-put it back. Client-side openings (tab, popup, dropdown): `--click`.
-Details: *Rendering the other states* in
+hide in the states the first paint never reached. On a live render, reach each the way a user would,
+steps in order: `--click '$id'`, `--type '$id=text'`, `--select '$assignee=Alice Wong'` (or by label:
+`--select 'text=Status=Resolved'`), `--drag 'text=SD-1001=>text=In Progress'`. A `no match` row ends
+with `try: …` locators; `ok (server)` means the handler ran, while a type row reading `value changed`
+or `rejected` is a state to fix or report. Locators, step order and preselecting a state in the
+controller's init: *Clicking and typing before the capture* and *Rendering the other states* in
 [references/preview-guidelines.md](references/preview-guidelines.md). These are diagnosis renders, not
 fix rounds. **Unchecked** is only for a state the preview cannot reach (a file upload, server push,
-an isolated render); a state a user reaches by clicking, typing, choosing or dragging is rendered
-before you stop — "I did not click it" is not a reason. Then read the renders against *What no
+an isolated render) — "I did not click it" is not a reason. Then read the renders against *What no
 measurement covers* item by item.
 
 ### What no measurement covers
 
-Read the renders once more for these before you stop:
+Read the renders once more against this list before you stop. Each item is the default behaviour,
+not an open design question: when the request is silent, build what it says instead of asking. The
+reasons, the ZK way to do each and what judges flagged are in
+[references/usability-checklist.md](references/usability-checklist.md) — read it once per page.
+The preview measures some of these (`cut-rows`, `cell-ellipsis`, `empty-fill`, `small-target`,
+`popup-covers`, `click-blocked`, `feedback-far`, `flat-buttons`, a main action under `below-fold`);
+the rest is yours to read.
 
-- A "nothing yet" value must not look like success — no green `0.00` before anything happened.
-  Likewise an empty list before the first search says what to do (`emptyMessage` set from the
-  state), not "No results" — that is the answer to a search that ran.
-- A chart names its unit and granularity (day, week, month; currency) on an axis or in its title,
-  and each point covers the period its label names.
-- A pick-one list shows that rows can be picked and which one is: `checkmark="true"` on the listbox
-  (a radio per row). The theme's selected-row tint alone reads like hover — in two judged runs both
-  reviewers missed the chosen row of a plain listbox.
-- Changing an upper choice that would discard the user's input asks first, or keeps the input.
-- Informational text is not in the error colour. A colour that carries meaning follows each value's
-  own state (a usage bar turns warning or critical past its threshold), and a colour the page's legend
-  defines (red = shortage) is not reused for anything else. Colours that encode a category get a
-  legend; with no meaning to carry, use one neutral colour — red and pink read as errors.
-- One outcome gets one message, not a notification plus an inline line repeating it.
-
-These are usability defects, not pixel matching against a mockup: the rule is still *structure, not pixels*.
-Each item is the default behaviour, not an open design question: when the request is silent, build
-what the item says (clear or reveal a hidden selection, make counts follow the filter) instead of
-picking another behaviour and asking the user to confirm it.
-
-The preview measures part of this list — `cut-rows`, `cell-ellipsis`, `empty-fill`, `small-target`, `popup-covers`, `feedback-far` and `flat-buttons` in `LAYOUT:`, and a main action below the first screen as `below-fold`
-(rule table in [references/preview-guidelines.md](references/preview-guidelines.md)); the rest is yours
-to read from the renders.
-
-- **Button hierarchy**: one primary action per view; secondary and destructive actions look different,
-  never every button in the primary style. A `flat-buttons` line means those buttons are all in the
-  primary style — with no main action among them, they all take a variant. On ZK 11 use the theme's button variants
-  (*Button variants* in [references/styling.md](references/styling.md)); before 11, an `sclass` of yours.
-  `Messagebox` draws every button alike, so a confirmation whose choices include a destructive one
-  is your own modal `<window>` with the variants, the safe choice as the primary.
-- **Sample data agrees with itself**: a total, KPI or chart equals the rows or series it summarises,
-  in every period or view the page can switch to. A judge reads a contradiction as a wrong page.
-  Counts and totals shown beside a filter follow the filter, or say plainly that they cover all rows.
-- **Every input has a visible label**; a placeholder is a hint, never the only label (it vanishes
-  on typing).
-- **Read-only values** use `readonly`, not `disabled` — a disabled input reads as faint grey. A record
-  that became final (posted, submitted, approved) locks every field the same way: a `readonly`
-  textbox still looks editable, so either show the values as text (labels in place of the inputs) or
-  give every locked field one look — not greyed dropdowns beside dark-bordered textboxes, which
-  judges flagged after submit on three pages.
-- **A child row's text starts right of its parent's text** in a tree or grouped table (country under
-  region), not merely right of the parent's arrow; the indent is what shows the level.
-- **Column widths follow content**: no name column truncated while others have slack (`hflex` weights);
-  numbers right-aligned (`align="right"` on the `<column>`/`<listheader>`). A figure that grows with
-  the user's input (a total, a count) has room for at least one more digit than the sample shows.
-- **Scroll areas**: a fixed height must not cut a row in half with no cue, a list must not be so
-  short it shows one or two rows, and a panel or tab panel must not keep a fixed height that leaves
-  a large empty area under short content (`vflex`, or no height). To fit the first screen, shrink
-  or move secondary sections — never cut a list down until its rows drop out of sight unnoticed.
-- **First screen** (1366×768): the primary action and the key content are visible without scrolling.
-- **Notifications** do not cover the data or control the user needs next (`Clients.showNotification`
-  takes a reference component and a position); a success outcome gives feedback, in a success style.
-- **Messages follow the state**: a guidance, status or error message — and a panel title or a live
-  value such as a timer — is replaced, cleared or marked as stopped as soon as the state it describes
-  changes — an error disappears once the input is corrected — and the
-  outcome of an action appears next to the control that triggered it, not in a distant line
-  (`feedback-far` reports one that is out of view or over 200 px from it).
-- **An irreversible action names its target**: the record it will apply to (account, document,
-  recipient) is visible next to the button that posts, pays or approves.
-- **Prevent, then explain**: when the page already knows a limit, offer only the choices that fit it;
-  a rejection says what it conflicts with and what would work. One word keeps one meaning on a page
-  (not "Cancel" for both closing a dialog and deleting a record).
-- **Validation errors** appear at the field with a worded message that names the rule the input
-  broke — one message per rule (`constraint="no negative: Count cannot be negative"`), not one text
-  for every failure (`constraint`, `Clients.wrongValue`),
-  not as framework default text or a distant banner, and the message does not cover the values the
-  user needs to correct the input (the reference figure in the same row). A notification opens
-  where nothing is either: beside its control (`Clients.showNotification(msg, type, ref,
-  "start_center", ms)`) or as an inline label, not on the next button or row. The field in error is
-  marked too (a `constraint` turns its border red; a message in a label needs an error `sclass` on
-  the input), and a required field is marked before the first submit.
-- **Figures in a column line up**: amounts and times use `font-variant-numeric: tabular-nums`,
-  amounts align right in the cell and in their input (`style="text-align:right"`) under a
-  right-aligned header, and a time from more than one place names its time zone.
-- **Clickable items** (rows, links, cards, empty slots) look clickable before the pointer reaches
-  them — a chevron on a row that opens details, a "+" or "Book" hint in a free slot, link styling;
-  a cursor or a hover tint alone is found only by trial, and judges of the static render flagged it
-  on three pages. A small
-  control (toggle, icon button) is at least 24×24 px and does not overlap another click target.
-- **The selection stays findable**: when a collapse, filter or page change hides the selected item,
-  show where it is (expand to it, mark its collapsed parent) or clear the selection and its details.
+- **Nothing yet looks like nothing**: no green `0.00` before anything happened; an empty list before
+  the first search says what to do, not "No results".
+- **Charts** name their unit and granularity; each point covers the period its label names.
+- **A pick-one list** shows that rows can be picked and which one is (`checkmark="true"`).
+- **Changing an upper choice** that would discard input asks first, or keeps the input.
+- **Colour carries one meaning**: informational text is not in the error colour; a legend's colour
+  is not reused; categories get a legend.
+- **One outcome, one message.**
+- **Button hierarchy**: one primary action per view; the rest `z-button-outlined` / `z-button-text`
+  (not `z-button-secondary`); a destructive choice in a confirmation needs your own modal `<window>`.
+- **Sample data agrees with itself**: totals, KPIs and charts equal what they summarise, in every view;
+  counts beside a filter follow it.
+- **Every input has a visible label**; a placeholder is not one.
+- **Read-only values** use `readonly`, not `disabled`; a final record locks every field the same way.
+- **A child row's text starts right of its parent's text.**
+- **Column widths follow content**; numbers right-aligned; a growing figure has room for one more digit.
+- **Scroll areas** never cut a row with no cue, never show only one or two rows, never leave a large
+  empty area under short content.
+- **First screen** (1366×768) shows the primary action and the key content.
+- **Notifications** open beside their control (`"start_center"`) or inline, never on the data or
+  control needed next; success gets feedback in a success style.
+- **Messages follow the state** and appear next to the control that caused them.
+- **An irreversible action names its target** beside its button.
+- **Prevent, then explain**: offer only choices that fit a known limit; a rejection says what would
+  work; one word keeps one meaning.
+- **Validation errors** sit at the field, name the broken rule, do not cover the values needed to fix
+  the input, and mark the field; required fields are marked before the first submit.
+- **Figures in a column line up**: `tabular-nums`, amounts right-aligned in cell and input, time zones
+  named.
+- **Clickable items look clickable at rest** (a chevron, a "+"); small controls are at least 24×24 px
+  and their centre is not under another element.
+- **The selection stays findable** when a collapse, filter or page change hides it.
 
 ### How many rounds
 
