@@ -53,6 +53,12 @@ Each of these passed Step 3, Layer 7 and `BINDINGS:`, and broke the running page
   `total`. Bind a row property (`@load(row.total)`) and notify it on the row
   (`BindUtils.postNotifyChange(row, "total")`), or notify the property the expression reads
   (`vm`, `"items"`).
+- **A dropdown repeated in every row gets a model of its own.** A `ListModelList` holds the
+  selection, so one instance bound to each row's combobox (`model="@load(vm.products)"` inside a
+  row template) is one selection for all rows: rendered with two rows, picking "Steel Nut" in row 2
+  turned row 1 to "Steel Nut" too, while row 1's price and UOM stayed. Return a plain `List`
+  (`getProducts()` returning `List<Product>`), which the binder wraps per combobox — rendered the
+  same way, each row kept its own product — or build a `ListModelList` per row.
 - **A getter computed from another property is notified with it.** `sclass="@load(vm.statusSclass)"`,
   where `getStatusSclass()` reads `status`, kept the Open colour after the user picked Closed: the
   setter notified only `"status"`. Notify both (`@NotifyChange({"status", "statusSclass"})`) or mark
