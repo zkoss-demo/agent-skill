@@ -223,3 +223,17 @@
 - controller-guidelines：Java 端的 `InputEvent.getValue()` 也是原始文字（`ee0bdcb`）
 - 預覽（`1574aa6`）：`--type` 打完會回讀欄位值，值被清空或改變時標 `value changed`，被 ZK 錯誤框拒絕時標 `rejected`。在 T11 上重現：原本顯示 `ok (server)`，現在顯示 `typed '100', the field reads ''`。新增 `cell-ellipsis` 規則（缺陷），T11 上報 3 行，修法是給子元件加 `max-width:100%`。`below-fold` 也會報第一屏看不到的唯一彩色主要動作，I11 上報 `button "Send reply" ... 5 px below`。showcase 18 次 render 都是 0 筆
 - SKILL.md：`ok (server)` 只代表 handler 有執行；`value changed`／`rejected` 就是要修或要回報的狀態
+
+## 第 11 輪（2026-12-18）：T01、I01 第 3 次執行 × skill 3.12.0＋launcher 2.1.0
+
+| 案例 | 功能（錯誤, F+V） | 美觀 | 和上一次比 | 狀態 |
+|---|---|---|---|---|
+| T01 | 0, 11 → 0, 11 | 30.0 → 29.5 | 都沒提高 | **停止**（連續 2 次沒提高） |
+| I01 | 0, 13 → 0, 13 | 30.1 → 32.0 | 美觀 +1.9，差一點到門檻 | **停止** |
+
+- T01 寫作者照 3.11.2 的規則，把 `cut-rows` 列在最終報告的 Still open，但把原因歸給「每頁 20 列」的需求。修法（在列的邊界收尾、加筆數）其實可以做
+- 兩位評審都指出：還沒搜尋時，空表格就顯示「No results」，和上方的「Enter criteria」提示矛盾（T01，P2×2）；圖表的 x 軸沒寫單位和粒度，每個點其實是 2–3 天，卻標成單一天（I01，P2×3）
+
+### 第 12 輪改進 → skill 3.12.1
+
+- 檢查清單：搜尋前的空清單要說明該做什麼，不能顯示「No results」；圖表要寫出單位和粒度，每個點涵蓋的期間要和它的標籤一致

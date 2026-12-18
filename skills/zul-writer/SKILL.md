@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.12.0"
+  version: "3.12.1"
 ---
 # ZUL Writer
 
@@ -441,6 +441,10 @@ fix rounds. A state you could not render is reported as **unchecked**, never as 
 Read the renders once more for these before you stop:
 
 - A "nothing yet" value must not look like success — no green `0.00` before anything happened.
+  Likewise an empty list before the first search says what to do (`emptyMessage` set from the
+  state), not "No results" — that is the answer to a search that ran.
+- A chart names its unit and granularity (day, week, month; currency) on an axis or in its title,
+  and each point covers the period its label names.
 - A pick-one list shows that rows can be picked and which one is (`checkmark="true"` or a clear
   selected style).
 - Changing an upper choice that would discard the user's input asks first, or keeps the input.
