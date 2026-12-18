@@ -159,6 +159,11 @@ for the defaults and the `detect-pattern.py` scan. **Name every default you used
    - Prefer `hflex`/`vflex` over fixed pixel widths. `hflex="min"` sizes a component to its content —
      e.g. a `<button>` beside an `hflex="1"` field ([assets/flexible-sizing.zul](assets/flexible-sizing.zul)).
    - Use meaningful IDs and follow the [assets/template.zul](assets/template.zul) structure.
+   - **A plain `<button>` is the theme's primary (filled) style.** Write that only on the one main
+     action of each view or dialog; give every other button a variant when you write it — on ZK 11
+     `sclass="z-button-secondary"`, `z-button-outlined` or `z-button-text`, a destructive one
+     `z-button-outlined-error` (*Button variants* in [references/styling.md](references/styling.md)).
+     A row of navigation buttons with no main action takes the secondary style, not the primary.
    - **Never put `--` inside an XML comment** — it is a hard parse error. Write separators with `=`:
      `<!-- ===== Left column ===== -->`.
 6. **MVVM binding expressions** — ZK reads `@load(...)` as `value=<EL>, key=<EL>, …` (no `${}`;
@@ -444,7 +449,8 @@ The preview measures part of this list — `cut-rows`, `small-target` and `flat-
 to read from the renders.
 
 - **Button hierarchy**: one primary action per view; secondary and destructive actions look different,
-  never every button in the primary style. On ZK 11 use the theme's button variants
+  never every button in the primary style. A `flat-buttons` line means those buttons are all in the
+  primary style — with no main action among them, they all take a variant. On ZK 11 use the theme's button variants
   (*Button variants* in [references/styling.md](references/styling.md)); before 11, an `sclass` of yours.
   `Messagebox` draws every button alike, so a confirmation whose choices include a destructive one
   is your own modal `<window>` with the variants, the safe choice as the primary.
@@ -469,6 +475,9 @@ to read from the renders.
   outcome of an action appears next to the control that triggered it, not in a distant line.
 - **An irreversible action names its target**: the record it will apply to (account, document,
   recipient) is visible next to the button that posts, pays or approves.
+- **Prevent, then explain**: when the page already knows a limit, offer only the choices that fit it;
+  a rejection says what it conflicts with and what would work. One word keeps one meaning on a page
+  (not "Cancel" for both closing a dialog and deleting a record).
 - **Validation errors** appear at the field with a worded message (`constraint`, `Clients.wrongValue`),
   not as framework default text or a distant banner.
 - **Clickable items** (rows, links, cards) look clickable: cursor, hover or link style. A small
