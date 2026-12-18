@@ -55,6 +55,8 @@ neutral), `z-button-outlined`, `z-button-text`, and colour variants `z-button-er
 `z-button-outlined-error`, `z-button-outlined-secondary` (also `-success`, `-warning`, `-info`).
 The plain button is the primary style. Give each view one plain button for its main action, make the
 others `z-button-outlined` or `z-button-text`, and a destructive one `z-button-outlined-error`.
+`z-button-secondary` is a dark slate fill as heavy as the primary: in the improvement loop, Back,
+Cancel, Add line and week navigation written with it were read as competing with the main action.
 ZK 10 and earlier have none of these classes; write your own `sclass` there.
 
 ## Theme and density (Step 1, question 7)

@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.15.2"
+  version: "3.15.3"
 ---
 # ZUL Writer
 
@@ -161,9 +161,11 @@ for the defaults and the `detect-pattern.py` scan. **Name every default you used
    - Use meaningful IDs and follow the [assets/template.zul](assets/template.zul) structure.
    - **A plain `<button>` is the theme's primary (filled) style.** Write that only on the one main
      action of each view or dialog; give every other button a variant when you write it — on ZK 11
-     `sclass="z-button-secondary"`, `z-button-outlined` or `z-button-text`, a destructive one
-     `z-button-outlined-error` (*Button variants* in [references/styling.md](references/styling.md)).
-     A row of navigation buttons with no main action takes the secondary style, not the primary.
+     `sclass="z-button-outlined"` or `z-button-text`, a destructive one `z-button-outlined-error`
+     (*Button variants* in [references/styling.md](references/styling.md)). Not
+     `z-button-secondary`: it is a dark filled button, and judges read Back, Cancel and week
+     navigation in it as competing with the main action on all four pages that used it. A row of navigation
+     buttons with no main action is outlined too.
    - **Never put `--` inside an XML comment** — it is a hard parse error. Write separators with `=`:
      `<!-- ===== Left column ===== -->`.
 6. **MVVM binding expressions** — ZK reads `@load(...)` as `value=<EL>, key=<EL>, …` (no `${}`;
