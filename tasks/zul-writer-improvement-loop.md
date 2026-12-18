@@ -180,6 +180,7 @@ Planner 讀兩份評審報告後，把每個問題歸到一類：
 - skill 的版號照 `CLAUDE.md`：`SKILL.md` 與 `marketplace.json` 一起改，跑 `test/run-version-consistency.py`。
 - launcher 的版號由 zkidea-c5 依同樣規則決定；本地 jar 不發布，每輪記下 jar 的 sha256。
 - 2026-12-18 起（使用者在 zkidea-c5 那邊預先核可）：不破壞相容的 launcher 擴充，由 zkidea-c5 直接實作，並先把需求改寫成通用的能力。只有破壞性變更才回來等核可：會改變 isolation-on（IDE）的輸出，或移除、改名 flag／header／報告欄位，或改變預設值。提需求時只寫觀察到的問題和佐證案例，不指定做法。
+- launcher 擴充的收錄標準（使用者訂）：要提供讀 .zul／.java 原始碼得不到的資訊，例如解析後的 binding、controller／listener 的連接、建立後的元件樹、實際套用的佈景與設定、執行期錯誤、事件實際改了什麼；或是協助執行與截圖。輸出要結構化，讓 skill 能直接使用。提需求時要寫清楚：AI 從原始碼無法做的是哪個決定，以及哪個執行期事實能解決它。
 - 每次升版打本地 tag，Generator 的 sandbox 從 tag 建立；不 push。
 
 **實際設定（2026-12-17）**：
