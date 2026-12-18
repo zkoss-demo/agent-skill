@@ -367,6 +367,10 @@
     '.z-tooltip, .z-modal-mask, .z-window-modal, .z-window-popup, .z-window-overlapped, ' +
     '.z-window-highlighted, .z-combobox-popup, .z-bandbox-popup, .z-datebox-popup, ' +
     '.z-timebox-popup, .z-colorbox-popup, .z-dropdown, .z-select-popup';
+  // ZK's own message popups (Clients.showNotification, a constraint's error box): their close
+  // button and text colours are the theme's, not the page's, so low-contrast and small-target
+  // skip them; whether one covers a control is popup-covers' question.
+  const STOCK_MESSAGE_CHROME = '.z-notification, .z-errbox, .z-errorbox';
 
   // --- rule 9: cut-rows (runs before rule 2) -----------------------------------------------------
   // A scroll container -- a grid, listbox or tree body, or any element with overflow auto, scroll
@@ -953,7 +957,7 @@
   const pairs = new Map();
   for (let i = 0; i < all.length; i++) {
     const el = all[i];
-    if (NOT_TEXT_TAGS[el.tagName] || hiddenSomewhere(el)) continue;
+    if (NOT_TEXT_TAGS[el.tagName] || hiddenSomewhere(el) || el.closest(STOCK_MESSAGE_CHROME)) continue;
     const box = textBox(el);
     if (!box || !inViewport(box) || isInactive(el)) continue;
     const cs = style(el);
@@ -1285,6 +1289,7 @@
   for (let i = 0; i < all.length; i++) {
     const el = all[i];
     if (NOT_TEXT_TAGS[el.tagName] || !isTarget(el) || hiddenSomewhere(el) || opacityUp(el) < 0.1) continue;
+    if (el.closest(STOCK_MESSAGE_CHROME)) continue;
     const r = el.getBoundingClientRect();
     if (r.width < 0.5 || r.height < 0.5 || !visiblePart(el, r)) continue;
     if (isLineOfText(el)) continue;

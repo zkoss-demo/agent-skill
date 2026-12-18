@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.14.2"
+  version: "3.15.0"
 ---
 # ZUL Writer
 
@@ -467,7 +467,7 @@ Each item is the default behaviour, not an open design question: when the reques
 what the item says (clear or reveal a hidden selection, make counts follow the filter) instead of
 picking another behaviour and asking the user to confirm it.
 
-The preview measures part of this list — `cut-rows`, `cell-ellipsis`, `empty-fill`, `small-target` and `flat-buttons` in `LAYOUT:`, and a main action below the first screen as `below-fold`
+The preview measures part of this list — `cut-rows`, `cell-ellipsis`, `empty-fill`, `small-target`, `popup-covers` and `flat-buttons` in `LAYOUT:`, and a main action below the first screen as `below-fold`
 (rule table in [references/preview-guidelines.md](references/preview-guidelines.md)); the rest is yours
 to read from the renders.
 
@@ -506,7 +506,9 @@ to read from the renders.
   broke — one message per rule (`constraint="no negative: Count cannot be negative"`), not one text
   for every failure (`constraint`, `Clients.wrongValue`),
   not as framework default text or a distant banner, and the message does not cover the values the
-  user needs to correct the input (the reference figure in the same row).
+  user needs to correct the input (the reference figure in the same row). A notification opens
+  where nothing is either: beside its control (`Clients.showNotification(msg, type, ref,
+  "start_center", ms)`) or as an inline label, not on the next button or row.
 - **Clickable items** (rows, links, cards) look clickable: cursor, hover or link style. A small
   control (toggle, icon button) is at least 24×24 px and does not overlap another click target.
 - **The selection stays findable**: when a collapse, filter or page change hides the selected item,
