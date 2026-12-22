@@ -23,7 +23,7 @@ findings feed Step 1 and Step 2.
 |---|---|---|
 | Vertical stack | `<vlayout>` | **Priority.** Use first for most layouts. For alignment, use CSS `text-align` in `style`. |
 | Horizontal row | `<hlayout>` | **Priority.** Use first for most layouts. For vertical alignment, use `z-valign-top`, `z-valign-middle`, or `z-valign-bottom`. |
-| Card grid / flex row (ZK 11+) | `<div>` with Marble utility classes | e.g. `z-d-grid z-grid-cols-3 z-gap-4`; names only from the extracted manifest (see SKILL.md Step 2) |
+| Card grid / flex row (ZK 11+) | `<div>` with Marble utility classes | e.g. `z-d-grid z-grid-cols-3 z-gap-4`; names only from the extracted manifest (see Step 2, [steps/2-generate-zul.md](../steps/2-generate-zul.md)) |
 | Header / sidebar / content regions | `<borderlayout>` with `<north>`, `<west>`, `<center>` | Use for full-page or complex structural layouts |
 | Navigation tabs (tabs that switch visible content) | `<tabbox>` with `<tabs>` + `<tabpanels>` | All content below the tab strip belongs INSIDE `<tabpanel>` — never place it as siblings outside `<tabbox>` |
 | Accordion | `<tabbox mold="accordion">` | |

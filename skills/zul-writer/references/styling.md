@@ -1,6 +1,6 @@
 # Styling a ZUL Page
 
-Read this before writing the page's CSS, or when a class "does not work". SKILL.md Step 2 keeps the
+Read this before writing the page's CSS, or when a class "does not work". Step 2 ([steps/2-generate-zul.md](../steps/2-generate-zul.md)) keeps the
 order of preference; this file explains it.
 
 ## Order of preference, top first

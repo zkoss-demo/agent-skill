@@ -1,7 +1,7 @@
 # Unattended Defaults
 
 Read this when Step 1's questions cannot be answered — a scripted run, a batch job, a user who has
-gone quiet. SKILL.md Step 1 lists the questions themselves.
+gone quiet. Step 1 ([steps/1-clarify.md](../steps/1-clarify.md)) lists the questions themselves.
 
 Every question in Step 1 has an answer to fall back on, so an unanswered question costs a stated choice
 rather than the whole run:

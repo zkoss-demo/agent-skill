@@ -486,7 +486,7 @@ whose name starts with two hyphens, in the fixture built to test icons. The root
 own doing: `controller-guidelines.md` item 4 recommends `// --- Wired components ---` separators, legal
 in Java, a hard error in ZUL, with no reference file noting the difference. Fixed at source in
 `3d485f2` by adding the contrast (not by deleting the Java advice) and by repeating the rule in
-`SKILL.md` Step 2, because an agent writing a static page never opens the controller guidelines.
+Step 2 (now `steps/2-generate-zul.md`), because an agent writing a static page never opens the controller guidelines.
 `validate-zul.py` also names the rule in its `ParseError` path — expat only says
 `not well-formed (invalid token)`.
 

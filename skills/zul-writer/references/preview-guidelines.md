@@ -1,8 +1,8 @@
 # Preview Guidelines
 
 Reference for `scripts/preview-zul.py` (Step 5). Read this when a preview fails, is skipped, or
-renders something you did not expect, or when an output block needs more than SKILL.md's summary.
-The judging rules — what to fix, what you cannot judge, how many rounds — stay in SKILL.md Step 5.
+renders something you did not expect, or when an output block needs more than Step 5's summary.
+The judging rules — what to fix, what you cannot judge, how many rounds — stay in Step 5, [steps/5-preview-review.md](../steps/5-preview-review.md).
 
 ## How the ZK classpath is resolved
 
@@ -201,7 +201,7 @@ Exit code 1 means ZK itself refused the page — a genuine defect. The output ca
 **An `<include>` with a bound `src` renders nothing, and that is not an error.** A constant literal
 in the binding is included for real; anything else leaves `src` unset, so the section is silently
 absent from the image rather than dimmed like other bindings. Nothing is logged and no error page is
-produced — see *What you cannot judge* in SKILL.md before treating a missing section as a defect.
+produced — see *What you cannot judge* in [steps/5-preview-review.md](../steps/5-preview-review.md) before treating a missing section as a defect.
 
 **A missing line number is not a clue worth chasing.** Component-hierarchy errors (a child not
 allowed inside a given parent) are raised without position information, so `LOCATION` may carry only
@@ -254,7 +254,7 @@ render helper is older than this feature, it accepts the flag, ignores it, and r
 script detects the silence and warns, naming the launcher version, because a placeholder page judged
 under the rules for real data is the worst possible outcome here.
 
-**The placeholder matrix**, which is what the judging rules in SKILL.md turn on:
+**The placeholder matrix**, which is what the judging rules in Step 5 turn on:
 
 | | Bound value | `model`-bound grid/listbox | `apply=` label |
 |---|---|---|---|
@@ -393,7 +393,7 @@ BINDINGS: 3 problems (checked the whole page, templates included; ...)
 | Problem | What ZK does with it | Fix |
 |---|---|---|
 | expression syntax | throws when the expression is first evaluated, often only when the event fires | correct the expression; a `\'` left by a scripted edit is the usual cause |
-| missing value | an `=` inside the parentheses, as in `!=`, `>=` or `+=` (measured): ZK reads it as a named argument, the annotation gets no value, the page still renders, and the binder fails later with `loadExpr is null` (`==` is different: the page fails to build with `Illegal annotation`) | wrap a `+=` concatenation in its own parentheses (`@load((n += ' items'))`), write comparisons with `ne`, `ge`, `le`, `eq`, or compute the value in the ViewModel; the rules are in SKILL.md Step 2, *MVVM binding expressions* |
+| missing value | an `=` inside the parentheses, as in `!=`, `>=` or `+=` (measured): ZK reads it as a named argument, the annotation gets no value, the page still renders, and the binder fails later with `loadExpr is null` (`==` is different: the page fails to build with `Illegal annotation`) | wrap a `+=` concatenation in its own parentheses (`@load((n += ' items'))`), write comparisons with `ne`, `ge`, `le`, `eq`, or compute the value in the ViewModel; the rules are in [steps/2-generate-zul.md](../steps/2-generate-zul.md), *MVVM binding expressions* |
 | misplaced annotation | `@command`/`@global-command` on a value attribute (`selectedItem`, `value`): ignored without a word | move it to an event attribute (`onSelect`, `onChange`) |
 
 What it does not check: that `vm.*` properties and commands exist (`--listeners` reports a command

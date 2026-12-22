@@ -363,7 +363,7 @@ def check_controller_contract(zul_path: Path, controller_path: Path) -> tuple[li
         positives for a while (D4).
       - a controller with no event handler at all (no @Command, @GlobalCommand,
         @Listen, onXxx method or addEventListener, and no @bind/@save in the ZUL) --
-        SKILL.md Step 4 asks for at least one.
+        Step 4 (steps/4-controller.md) asks for at least one.
     """
     errors: list[str] = []
     advisories: list[str] = []

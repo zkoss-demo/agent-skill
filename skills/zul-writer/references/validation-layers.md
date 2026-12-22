@@ -1,7 +1,7 @@
 # Validation Layers: Details
 
 Read this when Layer 6, 7 or 9 reports something, or when deciding how far to trust a silent
-one. SKILL.md Step 3 lists every layer in one line each.
+one. Step 3 ([steps/3-validate.md](../steps/3-validate.md)) lists every layer in one line each.
 
 ## Layer 6: runtime semantics
 

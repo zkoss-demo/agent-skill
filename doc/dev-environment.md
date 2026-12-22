@@ -102,7 +102,7 @@ difference is the portability patch.
 
 ## 4. Why testing the skill in this repository measures the wrong thing
 
-`SKILL.md` never tells the agent to read project `.zul` files — Step 2 points only at `assets/*.zul`.
+The skill never tells the agent to read project `.zul` files — Step 2 points only at `assets/*.zul`.
 **The interference comes from the surrounding environment instead**, ranked by how much it distorts a
 test.
 

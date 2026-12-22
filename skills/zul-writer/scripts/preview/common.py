@@ -58,7 +58,7 @@ BUILD_TIMEOUT = 240           # seconds for a mvn/gradle classpath resolution
 
 EXIT_OK, EXIT_RENDER_ERROR, EXIT_SKIPPED, EXIT_USAGE = 0, 1, 2, 3
 # Additive on purpose. Exit 1 means "a real defect in the .zul" everywhere in this
-# script and in SKILL.md, and a clipped label is not that; reusing 1 would make CI
+# script and in the skill's Step 5, and a clipped label is not that; reusing 1 would make CI
 # report a syntax-error-shaped failure for a cosmetic overflow. 4 is unreachable for
 # every existing caller, because it needs --fail-on-layout, which nobody passes today.
 EXIT_LAYOUT = 4               # only with --fail-on-layout; STATUS: ok still prints

@@ -121,7 +121,7 @@ Nothing here has an owner. Grouped by where the work would land.
       So the "snap to a third" was a 3× width jump on the first click, and the property defect did not
       render blank — it took the whole controller down. The lesson that outlives the fix is in
       `references/preview-guidelines.md`, *A page with an empty state has two first paints*
-      (summarised in `SKILL.md` Step 5).
+      (summarised in `steps/5-preview-review.md`).
 - [ ] **Decide `.zhtml`**: it returns 404 from the launcher today. Either keep that or render it — but
       the static handler must never start returning it as *source text*.
       → [decisions.md](decisions.md)

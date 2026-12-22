@@ -218,6 +218,21 @@ The evidence behind two *How many rounds* rules, removed from `SKILL.md` by this
   like a transgression was measuring the wrong thing. The budget exists to stop editing on successive
   guesses, not to stop measuring.
 
+### D29 — Each step's rules live in its own file; `SKILL.md` is the entry point · **decided: A**
+
+By 3.18.0 `SKILL.md` was 5,242 words and every invocation loaded all of it, even a request that needs
+one step ("validate this .zul", "write the ViewModel", "preview this page"). Step 5 alone was 2,422
+words. (GitHub issue #7.)
+
+- Chosen (A): the five step sections move, text unchanged, to `steps/1-clarify.md` …
+  `steps/5-preview-review.md`. `SKILL.md` keeps the frontmatter, the workflow overview with a link per
+  step, the routing table, and a rule that a step's file is read before the step runs. This amends
+  D28: the operating rules stay out of the reference files, but now sit in the step that applies them.
+- Estimated load (from word counts, not measured in runs): validate-only or controller-only ~1,250 words
+  instead of 5,242; preview-only ~3,350; a full run the same text plus five file reads.
+- Cross-step references that a single-step run depends on became links (the Marble manifest from
+  Step 1, the binding forms from Step 2, re-running Step 3 inside Step 5's rounds).
+
 ### D20 — The skill version stays at 2.0.0 until the branch converges · **live constraint**
 
 Several changes have landed (a `LAYOUT` rule, a new script, a whole Step 1 section) with the version

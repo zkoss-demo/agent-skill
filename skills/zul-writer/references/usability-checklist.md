@@ -1,8 +1,8 @@
 # Usability checklist: what no measurement covers
 
-Step 5 of SKILL.md reads every render against this list before it stops. Each item is a usability
+Step 5 ([steps/5-preview-review.md](../steps/5-preview-review.md)) reads every render against this list before it stops. Each item is a usability
 defect that judges of the rendered page flagged on real pages; the preview measures only some of
-them (named below), so the rest is read from the renders. SKILL.md keeps one line per item; this
+them (named below), so the rest is read from the renders. Step 5 keeps one line per item; this
 file holds the reasons, the ZK way to do each, and what was observed.
 
 Read the renders once more for these before you stop:

@@ -1,7 +1,7 @@
 # Model-Driven Pages: Write the Data In, Then Take It Out
 
 Read this when Step 1 question 4 was answered *model-driven*, when moving a page's data into its
-controller, or when the page has a `<charts>`. Step numbers refer to SKILL.md.
+controller, or when the page has a `<charts>`. Step numbers refer to the files in [steps/](../steps/).
 
 A page whose values come from a controller cannot show you itself until that controller runs. Until
 then `@load(vm.customer)` renders as dimmed expression text and a bound `model` renders as a couple
@@ -99,7 +99,7 @@ that now holds only a `<template>`. The bundled XSD is stricter than ZK; the fai
 
 Then re-render once with `--run-controllers` to confirm it did not. That render checks the
 extraction, not the layout, so it is not a fix round — and anything it does find is fixed on Pass
-2's own budget, not on what is left of Pass 1's. See *How many rounds* in SKILL.md Step 5.
+2's own budget, not on what is left of Pass 1's. See *How many rounds* in [steps/5-preview-review.md](../steps/5-preview-review.md).
 
 ## Step 4 on a model-driven page
 
