@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.19.0"
+  version: "3.19.1"
 ---
 # ZUL Writer
 
@@ -67,6 +67,11 @@ write surfaces things nobody asked you to change. Say what you found, make only 
 requested, and wait to be told to fix the rest. The exception is a defect that blocks the step itself
 — a page that will not parse cannot be rendered — so name it and offer the fix. This holds for every
 step below.
+
+**Edit files with your editor tool, not `sed -i`** — in every step that edits a file. BSD `sed -i` on
+macOS reads the next argument as a backup suffix, so `sed -i 's/…/'` fails and the file stays
+unchanged. After any scripted edit, confirm the change landed (`grep -n`, plus `grep -n "\\\\'"` for
+a stray `\'`) before you render.
 
 ---
 

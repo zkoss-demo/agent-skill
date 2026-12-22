@@ -56,9 +56,6 @@ One step of the zul-writer workflow; [SKILL.md](../SKILL.md) holds the overview 
    every annotation with ZK's own parser. Rules that check cannot see (command arguments, notifying a
    bound expression): *MVVM binding pitfalls* in
    [references/controller-guidelines.md](../references/controller-guidelines.md).
-7. **Edit files with your editor tool, not `sed -i`.** BSD `sed -i` on macOS reads the next argument
-   as a backup suffix, so `sed -i 's/…/'` fails and the file stays unchanged. After any scripted edit,
-   confirm the change landed (`grep -n`, plus `grep -n "\\\\'"` for a stray `\'`) before you render.
 
 ## Model-driven pages: write the data in, then take it out
 
