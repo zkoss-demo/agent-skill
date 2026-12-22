@@ -11,7 +11,7 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.19.1"
+  version: "3.20.0"
 ---
 # ZUL Writer
 
@@ -37,7 +37,7 @@ their markup on the way past, costs them a page they were happy with.
 
 | What the user asks | Steps to run |
 |---|---|
-| "Build me a page that…", "turn this mockup into ZUL" | 1 → 5, the whole workflow |
+| "Build me a page that…", "turn this mockup into ZUL" | 1 → 5, the whole workflow, with an acceptance spec written at the end of 1 and verified at the end of 5 |
 | "Preview / screenshot / show me what `foo.zul` looks like" | 5 |
 | "Why is this icon a blank box / this label clipped / this section missing?" | 5, then `--probe` the element |
 | "Is this ZUL valid?", "why won't this page parse?" | 3 |
@@ -45,6 +45,7 @@ their markup on the way past, costs them a page they were happy with.
 | "Write the ViewModel for this page" | 4 |
 | "Move this page's data into a ViewModel/Composer" | the extraction pass in Step 2 → 4 → 5 with `--run-controllers` |
 | "Add a column to this grid", "make the sidebar narrower" | 2 on the existing file → 3 → 5 if the change is visible |
+| "Make the total update when…", "add a Delete action" — a change to what the page does | 1 (the spec only) → 2 → 3 → 4 → 5, verified like a new page |
 | "Build a page for this ViewModel/Composer we already have" | 1 → 5, nothing to extract — see *Model-driven pages* in [Step 2](steps/2-generate-zul.md) |
 
 **A model-driven page runs Step 5 twice, and the second time is not a fix round**: 1 → 5 settles the

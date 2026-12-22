@@ -53,3 +53,12 @@ A scripted run, a batch job or a user who has gone quiet is not a reason to stop
 to invent answers: every question has a stated default, and question 3 first checks what the
 project's existing pages do. Read [references/unattended-defaults.md](../references/unattended-defaults.md)
 for the defaults and the `detect-pattern.py` scan. **Name every default you used, in the final report.**
+
+## Before any markup: the acceptance spec
+
+When the request builds a page or changes what a page does, finish Step 1 by fixing what "done"
+means: an acceptance spec, written **before Step 2** — by a subagent that sees only the request and
+these answers, if your platform has subagents — and run at the end of Step 5 by another agent.
+Questions it raises are asked now, with the ones above. Read
+[references/acceptance-spec.md](../references/acceptance-spec.md), sections 1–3, and write
+`<page-name>.acceptance.md` before you open Step 2.
