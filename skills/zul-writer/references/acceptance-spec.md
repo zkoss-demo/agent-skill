@@ -110,7 +110,9 @@ seen …`, then a count. `CLICKS:` lines that read `server event` (not `ok (serv
 launcher could not run the handler: report those checks as *cannot check*, never as pass.
 
 **Then fix.** Read each fail, find the cause in your code, fix it, re-run Step 3 and a Step 5 render.
-Then a **new** verifier runs the whole spec again (a fix can break a check that passed). At most two
+Then a **new** verifier runs the whole spec again (a fix can break a check that passed) — this is
+not optional, and your own render of the fixed state does not replace it: you are the agent the
+method keeps out of judging. A fail is *fixed* only when a verifier saw it pass. At most two
 verify rounds; whatever still fails goes into the final report as an open defect, with what you
 tried. If you believe a fail is wrong, re-read the request: when the request supports the page, say
 so in the report — do not edit the spec to make it pass.
