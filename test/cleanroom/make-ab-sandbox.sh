@@ -32,7 +32,11 @@ SKILL_VERSION="${SKILL_VERSION:-3.3.3}"
 
 [ -f "$SCENARIO" ] || { echo "no such scenario: $SCENARIO" >&2; exit 1; }
 case "$ARM" in A|B) ;; *) echo "arm must be A or B" >&2; exit 1 ;; esac
-[ -e "$ROOT" ] && { echo "refusing to overwrite existing sandbox: $ROOT" >&2; exit 1; }
+# mkdir without -p is the existence check: two runs given the same name in the same second (the
+# loop names runs <case>-<timestamp>) used to both pass a separate [ -e ] test and unpack two skill
+# releases into one sandbox.
+mkdir -p "$(dirname "$ROOT")"
+mkdir "$ROOT" 2>/dev/null || { echo "refusing to overwrite existing sandbox: $ROOT" >&2; exit 1; }
 
 PATTERN="$(sed -nE 's/^<!-- pattern: (MVC|MVVM) -->$/\1/p' "$SCENARIO")"
 [ -n "$PATTERN" ] || { echo "scenario lacks a '<!-- pattern: MVC|MVVM -->' line" >&2; exit 1; }
