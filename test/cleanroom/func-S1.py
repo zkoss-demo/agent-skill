@@ -138,8 +138,11 @@ def f3(page):
 
 @item("F9b")
 def f9b(page):
-    pick(page, field(page, "Warehouse"), 0)
+    # Read the text before the pick, not after it: a page whose refusal message follows the state
+    # already shows "add at least one order line" once the warehouse is picked, and the click that
+    # follows adds no new text although the message is on screen.
     before = page_text(page)
+    pick(page, field(page, "Warehouse"), 0)
     button(page, r"\bcomplete\b").click()
     msg = feedback_after(page, before)
     status = doc_status(page)
