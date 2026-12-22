@@ -17,6 +17,7 @@ headless browser. See tasks/zul-writer-skill-test-plan.md in the zkidea repo.
 Exit 0 = contract holds, 1 = a check failed.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -42,6 +43,8 @@ GOLDEN = FIXTURES / "healthy-page.zul"
 PINS = SCRIPT.parent / "preview" / "common.py"
 LAUNCHER_VERSION = re.search(r'^LAUNCHER_VERSION = "([^"]+)"',
                              PINS.read_text(encoding="utf-8"), re.M).group(1)
+LAUNCHER_SHA256 = re.search(r'^LAUNCHER_SHA256 = "([0-9a-f]+)"',
+                            PINS.read_text(encoding="utf-8"), re.M).group(1)
 
 # Documented order of the stdout blocks a successful render always prints, in this order.
 # SUMMARY sits right after STATUS so that `head`, `tail` and most greps still show it.
@@ -1739,7 +1742,10 @@ def check_a56_select_chooses_from_every_kind_of_dropdown():
         fails.append(f"CLICKS: has no row naming the chosen item:\n{out}")
     if "it offers: Alice Wong, Bob Lee" not in out:
         fails.append(f"a missing item does not name what the dropdown offers:\n{out}")
-    shown = [label in dom for label in (">Alice Wong<", ">Green<", ">Large<", ">South<")]
+    # The echo label only: every chosen label is also an item of its own dropdown, in the DOM
+    # whether or not the choice reached the ViewModel.
+    shown = [bool(re.search(r'<span[^>]*\bz-label\b[^>]*>' + re.escape(label) + '<', dom))
+             for label in ("Alice Wong", "Green", "Large", "South")]
     if shown != [bool(live)] * 4:
         fails.append(f"after the steps the DOM should show the echoed choices exactly when AU is "
                      f"live ({live}); saw {shown}")
@@ -2661,6 +2667,20 @@ def main():
               "Build one with:  ./gradlew :zk-preview-launcher:releaseLauncher   (in the zkidea repo)",
               file=sys.stderr)
         return 3
+    if hashlib.sha256(Path(JAR).read_bytes()).hexdigest() != LAUNCHER_SHA256:
+        # Measured: a local 2.1.0 build failed A28, A29, A29b, A29c and A34, which all pass on
+        # the published 2.0.0. The scripts identify a launcher by its digest alone, so any other
+        # bytes are an unidentified build and the features gated on its version stay off.
+        print(f"note: {JAR} is not the pinned launcher {LAUNCHER_VERSION} release (its digest "
+              f"differs), so the scripts treat it as an unidentified build: checks of the "
+              f"version-gated features (classpath file, --listeners, zk.xml status) will fail.\n"
+              f"      Point ZUL_WRITER_LAUNCHER_JAR at the published {LAUNCHER_VERSION} jar for a "
+              f"clean baseline.", file=sys.stderr)
+    elif not os.environ.get("ZUL_WRITER_BINDINGS_JAR"):
+        print("note: ZUL_WRITER_BINDINGS_JAR is not set, and the pinned release has no "
+              "?bindings=json: the BINDINGS checks (A37, A37b, A38) will fail.\n"
+              "      Point it at a launcher build that has the endpoint (2.1.0 or later).",
+              file=sys.stderr)
 
     failed = 0
     for name, check in CHECKS:
