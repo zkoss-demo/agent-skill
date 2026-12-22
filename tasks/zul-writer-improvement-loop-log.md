@@ -608,3 +608,24 @@
 - **NS2 SKILL.md 精簡**（`8531831`）：6,121 → 5,242 字。可用性清單整段移到新檔 `references/usability-checklist.md`（原文保留），SKILL.md 每項留一行；*Other states*、*What you cannot judge*、LAYOUT 豁免段落濃縮，細節已在 preview-guidelines。Step 4 加一段列出 MVVM 陷阱（T10 犯的正是 reference 已寫的那條）
 - 測試：preview 套件 87 項中 5 項失敗（A28、A29、A29b、A29c、A34），在乾淨的 HEAD worktree 上同樣失敗，與本次改動無關；A59、A64 通過；schema、mockup、版本一致性測試通過
 - 兩項都沒有再跑 cleanroom 案例驗證效果
+
+## 迴圈後：NS3–NS6（2026-12-22）
+
+- **NS4 案例驗證 3.18.0**（`ledger-ns4.json`，launcher 2.1.0，各跑一次）：
+
+  | 案例 | 功能 | 美觀 | 對照：3.17.4 最終重跑 |
+  |---|---|---|---|
+  | T10 | 13/13 | 32.0（P0 0、P1 0） | 4/13，22.0（P0 2） |
+  | I05 | 10/10 | 31.1（P1 1） | 8/10，30.0 |
+  | S1 | 14/14 | 30.0（P1 1） | 13/14，28.5（P0 1） |
+
+  - T10 的兩個缺陷（樹的根節點沒顯示、輸入值從事件取而被拒）都沒有再出現；I05 沒有按鈕被蓋住；S1 每列的產品選擇各自獨立
+  - 單次執行，屬支持性證據
+- **NS6 評審修正**：T10 第一次評分 F8、F9 判為無法測試。原因是評審把「有 `.z-column` 的 grid」當成資料表格並跳過其中的輸入框，而這頁的表單 grid 為了設欄寬寫了空標頭的 `<columns>`。改成「標頭有文字才算資料表格」，T08、T10、T11、T12 四個評審一起改（T08、T12 原本更嚴，任何 grid 都跳過）。重評後 T10 為 13/13。先前 ledger 中這四案沒有因此判為無法測試的紀錄
+- **NS5 preview 測試的 5 項失敗**：不是程式問題，是測試用錯 jar。腳本只用 digest 認 launcher，本機建的 2.1.0 不是正式發布的 bytes，被當成「無法辨認的 build」，依版本開放的功能（classpath 檔、`--listeners`、zk.xml 狀態）就被關掉。改用正式 2.0.0 後 5 項全過
+  - 正確組合：`ZUL_WRITER_LAUNCHER_JAR` 指正式 2.0.0，`ZUL_WRITER_BINDINGS_JAR` 指 2.1.0（A37、A37b、A38 需要 `?bindings=json`）
+  - `run-preview-tests.py` 開跑前會提示這兩種設定錯誤
+  - 以正確組合跑完整套件：88 項、0 失敗（JDK 17）
+  - 同時修了 A56 的判斷錯誤：它在 DOM 找「Green」「Large」等文字判斷選擇有沒有回傳到 ViewModel，但這些字本來就是下拉選項，在非 live 的 2.0.0 上永遠找得到。改成只比對回傳用的 `z-label`，2.0.0 與 2.1.0 都通過
+- **NS3 清理**：9 個 `rc-*` 複本與 scratchpad 探測檔（約 8M）移到 `~/.Trash/zul-writer-cleanroom-ns3-20261222/`；各案例 sandbox 保留（ledger 分數的依據）
+- **SKILL.md 拆分**：另開 GitHub issue #7（每個步驟一個檔），評估見該 issue
