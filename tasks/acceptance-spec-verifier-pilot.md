@@ -45,7 +45,7 @@
 
 ## 試驗案例
 - 曾有缺陷：T10（樹根、輸入被拒）、I05（按鈕被蓋）、I09（修正後訊息未消失）、S1（每列共用下拉、被拒的 0）、S4（換付款單不重算）。
-- 原本沒問題：4 個，試驗開始時從 ledger 挑最近一次功能全過、P1 = 0 的案例。
+- 原本沒問題：T06、I04、T04、I08（最近一次功能全過、P1 = 0、P2 ≤ 1）。
 - 基準：同案例在 3.19.0 的最新一次結果（3.19.0 的 T10、I05、S1 由 NS14 產生；I09、S4 和 4 個乾淨案例試驗時補跑 3.19.0 基準）。
 
 ## 指標
@@ -61,9 +61,9 @@
 單次執行有隨機性：未達標的案例再跑 1 次才下結論。
 
 ## 項目
-- [ ] 1. 開分支 `acceptance-pilot`（從 `improvement-loop`）；暫時釘選 2.1.0，preview 測試套件通過
-- [ ] 2. 寫 `references/acceptance-spec.md`（格式＋模板＋例子），Step 1 加產出規格與問答
-- [ ] 3. 寫 verifier 的規則（`steps/6-verify.md` 或 Step 5 最後一節）與 spec / verifier subagent 的指示文字
+- [x] 1. 開分支 `acceptance-pilot`（從 `improvement-loop`）；暫時釘選 2.1.0，preview 測試套件通過
+- [x] 2. 寫 `references/acceptance-spec.md`（格式＋模板＋例子），Step 1 加產出規格與問答
+- [x] 3. 寫 verifier 的規則（`steps/6-verify.md` 或 Step 5 最後一節）與 spec / verifier subagent 的指示文字
 - [ ] 4. 本機手動走一次 S4（最典型的「換選擇不重算」），確認規格寫得出該條、verifier 驗得到 fail
 - [ ] 5. 補跑基準：I09、S4、4 個乾淨案例 × 3.19.0
 - [ ] 6. 試驗：9 個案例 × 試驗版
@@ -73,3 +73,9 @@
 - 規格漏項：模板只能涵蓋已知模式。對策：每個漏掉的缺陷都回頭檢查能否成為通用模板，不針對單一案例補條文。
 - 成本：每頁多兩個 subagent。若成本超過基準 50% 而缺陷沒有減少，就不值得。
 - verifier 誤判（把正確行為判成 fail）會讓寫作者改壞好的頁面：verifier 的 fail 必須附上看到的值，寫作者對照後才修。
+
+## 進度
+- 012bbe8：試驗分支暫時釘選 2.1.0（本機版本已放進 `~/.cache/zul-writer/launcher/2.1.0/`）；preview 測試 88 項 0 失敗。
+- a3e66fb：3.20.0 試驗版。新檔 `references/acceptance-spec.md`；Step 1 結尾寫規格、Step 5 結尾獨立驗證；SKILL.md 路由表兩行。驗證併入 Step 5 最後一節，沒有另開步驟檔。
+- tag：`loop/v3.20.0-pilot`（試驗版）、`loop/v3.19.1`（基準）。ledger：`ledger-pilot.json`、`ledger-pilot-base.json`。
+- 項目 4 改用 cleanroom 跑 S4（試驗版與基準並行），從 transcript 確認規格與驗證是否照設計發生，比我手動走一次更接近真實。
