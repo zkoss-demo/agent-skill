@@ -66,7 +66,7 @@ review misses.
 |---|---|
 | a validation rule (required field, range, format, a refused action) | triggers it → the message appears at the field → corrects the input → **the message is gone** and the action now succeeds |
 | a computed value (total, count, subtotal, status, summary, chart) | changes **each** input it depends on, one per check (edit, add, remove, select) → the value follows every time |
-| an input the page refuses (`0`, negative, too long, out of range) | enters it → afterwards the box, the message and every value computed from it agree; no total uses a number the box no longer shows; and when the box holds a valid value again (put back by the page, or typed by the user), no message still says it is wrong unless it says what the page did ("reset to 2") |
+| an input the page refuses (`0`, negative, too long, out of range) | enters it → afterwards the box, the message and every value computed from it agree; no total uses a number the box no longer shows; and when the user then types a valid value, including the one the page last accepted, the message is gone |
 | a filter, search or tab that narrows a list | applies it → every count, total and chart beside the list matches what is listed |
 | a selection that drives other content (master-detail, a dropdown, a step, a chosen record) | switches to a **second** choice → everything that depends on the choice shows the second one; nothing kept from the first |
 | a final or locked state (completed, approved, submitted, read-only) | reaches it → every field and every edit/add/remove action is locked the same way |

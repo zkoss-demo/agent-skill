@@ -63,6 +63,15 @@ Each of these passed Step 3, Layer 7 and `BINDINGS:`, and broke the running page
   where `getStatusSclass()` reads `status`, kept the Open colour after the user picked Closed: the
   setter notified only `"status"`. Notify both (`@NotifyChange({"status", "statusSclass"})`) or mark
   the getter `@DependsOn("status")`. The same holds for a label, a count or a total computed in a getter.
+- **Leave a refused value in its box.** When a command refuses an input (`0`, a negative, a value out
+  of range), do not put the last accepted value back into the box, whether by notifying the property
+  its `@load` reads or by `setValue` in a composer. The box then already holds that value. A user who
+  types it again changes nothing in the browser, so no `onChange` reaches the server and the error
+  message stays (measured on ZK 10.3.0.1, no request in 6 of 6 runs, and on 11.0.0-Beta-Eval).
+  Instead, keep what the user typed and mark the field: leave the property out of the notification
+  and empty the model value, so no total counts it. A `constraint` that refuses the value
+  in the browser also keeps the typed text. If the page must restore a value, clear the message in the
+  same command.
 
 ## Data Model Usage (Listbox & Grid)
 
