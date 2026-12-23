@@ -505,6 +505,30 @@
             clipperClientWidth: clip.nearest.el.clientWidth});
   }
 
+  // --- rule 2b: a cut placeholder -----------------------------------------
+  // A placeholder is an attribute, not a text node, so rule 2 never sees it, yet an empty field
+  // whose hint is cut leaves the reader half an instruction. The input draws it inside its
+  // content box and clips it there. Measured with a canvas in the input's own font, so nothing
+  // is inserted into the page; a field holding a value does not draw its placeholder.
+  let pen = null;
+  for (let i = 0; i < all.length; i++) {
+    const el = all[i];
+    if (el.tagName !== 'INPUT' || !el.placeholder || el.value || claimed.has(el) ||
+        hiddenSomewhere(el)) continue;
+    const cs = style(el);
+    if (!cs) continue;
+    const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (room <= 0) continue;
+    pen = pen || document.createElement('canvas').getContext('2d');
+    pen.font = [cs.fontStyle, cs.fontWeight, cs.fontSize, cs.fontFamily].join(' ');
+    const need = pen.measureText(el.placeholder).width;
+    if (need <= room + 1) continue;
+    record('clipped-text', el,
+           'placeholder needs ' + px(need) + 'px, box is ' + px(room) + 'px',
+           {axis: 'x', side: 'right', cut: need - room, textWidth: need, boxWidth: room,
+            placeholder: el.placeholder});
+  }
+
   // --- rule 3: escapes-parent --------------------------------------------
   // offsetParent skips statically-positioned ancestors, so this rule systematically
   // under-reports rather than over-reports. Under-reporting is the safe direction for

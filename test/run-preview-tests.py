@@ -665,6 +665,24 @@ def check_a35_an_ellipsis_box_is_measured_at_its_content_edge():
     return fails
 
 
+def check_a65_a_cut_placeholder_is_clipped_text():
+    """A65: an empty input whose placeholder does not fit is reported as clipped-text.
+
+    A placeholder is an attribute, not a text node, so the rule that measures text never saw it:
+    an evaluation page cut "Search by name, code or city" to half a sentence and LAYOUT stayed
+    empty. The wide input and the one holding a value (placeholder not drawn) stay silent.
+    """
+    code, out, _, _ = render(FIXTURES / "layout-placeholder.zul")
+    fails = []
+    if code != 0:
+        fails.append(f"layout-placeholder: expected exit 0, got {code}\n{out}")
+    cut = [e for e in layout_entries(out) if e.startswith("clipped-text") and "placeholder" in e]
+    if len(cut) != 1:
+        fails.append(f"layout-placeholder: expected one cut placeholder (the 120px empty input), got:\n"
+                     f"{layout_entries(out)}")
+    return fails
+
+
 def check_a16_escapes_parent_needs_something_to_lose():
     """A16: escapes-parent reports content the reader loses, not a bare box edge.
 
@@ -1312,12 +1330,7 @@ def check_a36b_next_names_a_few_distinct_actionable_targets():
 
 
 # --- The binding check (BINDINGS:) -------------------------------------------
-# ?bindings=json first shipped in an unreleased launcher build (zkoss/zkidea PR #160). Until a
-# release carries it, ZUL_WRITER_BINDINGS_JAR names that build; once the suite's own jar has the
-# endpoint, the variable is not needed.
-
-def bindings_jar():
-    return os.environ.get("ZUL_WRITER_BINDINGS_JAR") or JAR
+# ?bindings=json ships with launcher 2.1.0, the pinned release.
 
 
 def bindings_lines(stdout):
@@ -1343,12 +1356,12 @@ def check_a37_bindings_reports_each_problem():
     with tempfile.TemporaryDirectory() as tmp:
         report = Path(tmp) / "r.json"
         code, out, _, _ = render(FIXTURES / "bindings-broken.zul", "--report", f"json:{report}",
-                                 jar=bindings_jar())
+                                 jar=JAR)
         data = json.loads(report.read_text()) if report.is_file() else {}
     head = value(out, "BINDINGS") or ""
     if code != 0 or not head.startswith("3 problems"):
         return [f"bindings-broken: expected exit 0 and 'BINDINGS: 3 problems ...' (is "
-                f"ZUL_WRITER_BINDINGS_JAR a launcher with ?bindings=json?), got {code}:\n{out}"]
+                f"the launcher 2.1.0 or later?), got {code}:\n{out}"]
     lines = bindings_lines(out)
     wanted = [("line 13 ", "<button> onClick=@command", "[in template]"),
               ("line 16 ", "<label> value=@load", "named argument"),
@@ -1377,12 +1390,12 @@ def check_a37b_bindings_quiet_when_nothing_is_wrong():
     """A37b: a correct MVVM page reports 0 problems; an MVC page has nothing to check, and
     says so rather than printing a count that reads as a clean bill."""
     fails = []
-    code, out, _, _ = render(FIXTURES / "listeners-mvvm.zul", jar=bindings_jar())
+    code, out, _, _ = render(FIXTURES / "listeners-mvvm.zul", jar=JAR)
     if not (value(out, "BINDINGS") or "").startswith("0 problems") or bindings_lines(out):
         fails.append(f"listeners-mvvm: expected 'BINDINGS: 0 problems', got:\n{out}")
     if "binding problem" in out:
         fails.append(f"listeners-mvvm: a clean page got a binding warning:\n{out}")
-    code, out, _, _ = render(FIXTURES / "listeners-mvc.zul", jar=bindings_jar())
+    code, out, _, _ = render(FIXTURES / "listeners-mvc.zul", jar=JAR)
     if "nothing to check" not in (value(out, "BINDINGS") or ""):
         fails.append(f"listeners-mvc: expected 'BINDINGS: ... nothing to check', got:\n{out}")
     return fails
@@ -1408,7 +1421,7 @@ def check_a38_taught_binding_forms_parse_and_compute():
     fails = []
     with tempfile.TemporaryDirectory() as tmp:
         png = Path(tmp) / "out.png"
-        code, out, _ = cli("--launcher-jar", bindings_jar(), "--out", str(png), "--run-controllers",
+        code, out, _ = cli("--launcher-jar", JAR, "--out", str(png), "--run-controllers",
                            "--dump-dom", str(FIXTURES / "bindings-syntax-ok.zul"))
         dom_path = Path(value(out, "DOM") or tmp)  # no DOM: line leaves a directory, not a file
         dom = dom_path.read_text() if dom_path.is_file() else ""
@@ -1426,7 +1439,7 @@ def check_a38_taught_binding_forms_parse_and_compute():
 
 def check_a37d_no_bindings_on_an_error_page():
     """A37d: an error page already names what is wrong; no BINDINGS: block is added to it."""
-    code, out, _, _ = render(FIXTURES / "render-error.zul", jar=bindings_jar())
+    code, out, _, _ = render(FIXTURES / "render-error.zul", jar=JAR)
     if "BINDINGS" in blocks(out):
         return [f"render-error: printed a BINDINGS block on the error page:\n{out}"]
     return []
@@ -2652,6 +2665,7 @@ CHECKS = [
     ("A62 miss by label    ", check_a62_a_missed_type_or_select_suggests_the_controls_of_that_kind_by_label),
     ("A63 cut by fold      ", check_a63_a_main_action_cut_by_the_fold_is_a_defect_and_one_wholly_on_screen_is_not),
     ("A64 click blocked    ", check_a64_a_control_whose_centre_another_element_lies_on_is_reported_and_one_clear_of_it_is_not),
+    ("A65 cut placeholder  ", check_a65_a_cut_placeholder_is_clipped_text),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already
@@ -2676,11 +2690,6 @@ def main():
               f"version-gated features (classpath file, --listeners, zk.xml status) will fail.\n"
               f"      Point ZUL_WRITER_LAUNCHER_JAR at the published {LAUNCHER_VERSION} jar for a "
               f"clean baseline.", file=sys.stderr)
-    elif not os.environ.get("ZUL_WRITER_BINDINGS_JAR"):
-        print("note: ZUL_WRITER_BINDINGS_JAR is not set, and the pinned release has no "
-              "?bindings=json: the BINDINGS checks (A37, A37b, A38) will fail.\n"
-              "      Point it at a launcher build that has the endpoint (2.1.0 or later).",
-              file=sys.stderr)
 
     failed = 0
     for name, check in CHECKS:

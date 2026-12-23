@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <!--
+        Regression sample: an empty input whose placeholder is wider than the input cuts the hint
+        ("Search by name, code or ci"), and the reader is left with half an instruction. A
+        placeholder is an attribute, not a text node, so the clipped-text rule never measured it.
+
+        Case A must be reported. Case B has room. Case C is as narrow as A but holds a value, so
+        the placeholder is not drawn and must stay silent.
+
+        No apply, no composer: it renders identically with and without the run-controllers flag.
+    -->
+    <vlayout>
+        <textbox width="120px" placeholder="Search by name, code or city of the partner"/>
+        <textbox width="400px" placeholder="Search by name"/>
+        <textbox width="120px" value="Acme" placeholder="Search by name, code or city of the partner"/>
+    </vlayout>
+</zk>
