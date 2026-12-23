@@ -2,6 +2,11 @@
 
 One step of the zul-writer workflow; [SKILL.md](../SKILL.md) holds the overview and which steps a request needs.
 
+**When the request builds a page or changes what a page does, first check that
+`<page-name>.acceptance.md` exists.** If it does not, go back and finish Step 1
+([1-clarify.md](1-clarify.md)): the spec is written before any markup, or it describes your markup
+instead of the request.
+
 ## Generation Guidelines
 
 1. **Map UI elements** with [references/ui-to-component-mapping.md](../references/ui-to-component-mapping.md).

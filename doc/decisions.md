@@ -233,6 +233,23 @@ words. (GitHub issue #7.)
 - Cross-step references that a single-step run depends on became links (the Marble manifest from
   Step 1, the binding forms from Step 2, re-running Step 3 inside Step 5's rounds).
 
+### D30 — Independent verification is its own step, and a build is not done without its result · **decided: A (pilot)**
+
+3.20.x put an acceptance spec at the end of Step 1 and its independent verification as the last section
+of Step 5. In the first pilot round (9 cleanroom builds) the verifier found real defects the scoring
+missed in 3 of the 4 runs that used it, but only 2 of 9 writers ran the method fully: 3 skipped it,
+2 wrote the spec and never verified it, 1 left the verifier in the background and delivered without
+its result, and none ran the second round after fixing.
+
+- Chosen (A): `steps/6-verify.md`, a numbered step with its own file. `SKILL.md` makes its result file
+  and the quoted counts the definition of done for a build or a behaviour change; Step 1 is not
+  finished until the spec file exists and Step 2 starts by checking for it; the verifier runs in the
+  foreground; round 2 reruns the failed checks plus every check naming the same controls or values.
+- Rejected (B): keep it as the end of Step 5. Step 5 is the writer judging its own page, and writers
+  substituted their own render for the verifier's — the confusion the method exists to prevent. Step 5
+  also runs alone for a plain preview, where no verification belongs.
+- Not yet merged: the pilot pins an unreleased launcher (2.1.0); see the pilot plan in `tasks/`.
+
 ### D20 — The skill version stays at 2.0.0 until the branch converges · **live constraint**
 
 Several changes have landed (a `LAYOUT` rule, a new script, a whole Step 1 section) with the version

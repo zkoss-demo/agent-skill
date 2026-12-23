@@ -210,13 +210,10 @@ final report claims only what that last image shows; anything else is *unchecked
 - **Report** the fix rounds spent, every defect still open with what you tried, and the final image
   path.
 
-## Independent verification
+## After the last round
 
-When Step 1 wrote an acceptance spec, the page is not done when your last render looks right: a new
-agent that did not write the code runs every check of the spec against the live page, and you fix
-what it finds. Read section 4 of [references/acceptance-spec.md](../references/acceptance-spec.md)
-and run it after your last fix round, before the final report. Its fails are defects of the page,
-not of the spec.
+When Step 1 wrote an acceptance spec, this step is not the end: go on to Step 6
+([6-verify.md](6-verify.md)) before the final report.
 
 Classpath resolution, docroot rules and every `PREVIEW_SKIPPED` reason:
 [references/preview-guidelines.md](../references/preview-guidelines.md).

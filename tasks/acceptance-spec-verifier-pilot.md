@@ -127,3 +127,9 @@
 - **評分腳本修正**：8 個案例的 `func.py` 找表格時只看 grid/listbox，頁面用 `<tree>` 時判成無法測（I08 基準 0/8）。已加入 tree（`.z-tree`、`.z-treecol`），重評 I08 基準為 8/8。ledger 中沒有其他執行受影響。
 
 **結論**：方法本身有效（跑了就找到評分沒抓到的缺陷），瓶頸是寫作者把它當成可選步驟。下一步見 D36。
+
+## 第二輪：必要關卡（D36 A、D37 A，3.21.0）
+
+- 驗證獨立成 Step 6（`steps/6-verify.md`），SKILL.md 定義「有 Step 6 結果檔且報告引用其數字才算完成」；Step 1 沒有規格檔不算完成，Step 2 開頭檢查規格檔；verifier 一律前景執行；第二輪只重驗失敗項＋提到同一控制項或數值的檢查。決策紀錄見 `doc/decisions.md` D30。
+- 重跑第一輪沒照做的 6 個案例：T06、I04、I08、I05、I09、S1（ledger `ledger-pilot2.json`）。
+- 看的指標：照做程度（規格 subagent、verifier subagent、前景、第二輪）、verifier 找到的缺陷、功能／美觀／P1、寫作者花費；另從 transcript 記下 Step 5 自我審查修了哪些缺陷，供判斷 Step 5 與 Step 6 的重疊（D38）。
