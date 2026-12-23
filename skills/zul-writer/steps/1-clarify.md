@@ -58,7 +58,7 @@ for the defaults and the `detect-pattern.py` scan. **Name every default you used
 
 When the request builds a page or changes what a page does, Step 1 ends by fixing what "done" means:
 an acceptance spec, written **before Step 2** — by a subagent that sees only the request and these
-answers, if your platform has subagents — and run in Step 6 by another agent. Questions it raises
+answers, whenever your platform can start one, not by you — and run in Step 6 by another agent. Questions it raises
 are asked now, with the ones above. Read
 [references/acceptance-spec.md](../references/acceptance-spec.md), sections 1–3, and write
 `<page-name>.acceptance.md`. **Step 1 is not finished until that file exists**; Step 2 starts by

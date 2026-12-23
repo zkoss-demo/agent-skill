@@ -37,6 +37,11 @@ the DOM and decide:
 - **cannot check** — the preview cannot reach the state (a file upload, server push) or a step's
   control does not exist. Say which; a missing control the request asked for is a **fail**.
 
+**A layout defect in a check's render is a fail**, even when every `Expect` holds: any `LAYOUT:`
+finding other than `below-fold`, `flat-buttons` and `empty-fill`, and any text you can see is cut
+off. Quote the finding. States after a step are where these hide, and Step 5 renders only the
+first paint when this step follows.
+
 The verifier does not read the code and does not edit anything. When a label differs from the spec
 ("Qty" for "Quantity") it uses the evident control and notes it; that is not a fail. `CLICKS:` lines
 that read `server event` (not `ok (server)`) mean the launcher could not run the handler: those
@@ -50,7 +55,9 @@ seen …`, then the counts (pass / fail / cannot check) and the round number.
 Read each fail, find the cause in your code, fix it, re-run Step 3 ([3-validate.md](3-validate.md))
 and a Step 5 render. Its fails are defects of the page, not of the spec: if you believe one is wrong,
 re-read the request; when the request supports the page, say so in the report — never edit the spec
-to make it pass.
+to make it pass. **A fail because your page is stricter than the request** (it refuses a blank line
+the spec let through) is not fixed by dropping the rule: keep the rule when a user would expect it,
+and name it in the report as a choice the request did not make.
 
 Then start **another new** verifier for round 2, in the foreground again. It is not optional, and
 your own render of the fixed state does not replace it. **A fail is fixed only when a verifier saw it
@@ -62,7 +69,9 @@ pass.** Round 2 runs, from the same spec:
 
 Give it the round 1 result file so it can pick those checks; it appends a round 2 section to the
 result file. Two rounds at most: whatever still fails goes into the final report as an open defect,
-with what you tried. When round 1 has no fail, there is no round 2.
+with what you tried. When round 1 has no fail, there is no round 2. **Make every change before the
+last round**; an edit after it is one no verifier saw, so list each such edit in the report as
+*unverified*.
 
 ## Without subagents
 

@@ -129,6 +129,10 @@ sits (both refer to the `SIZE:` viewport).
 
 ## Other states
 
+**When Step 6 follows** (Step 1 wrote an acceptance spec), skip this section: Step 6 renders every
+state the spec names, through an agent that did not write the page, and fails a layout defect in
+any of them. Here, judge the first paint, then go on. Otherwise:
+
 **List the states the requirements describe** — after a selection, after a step change, after a
 rejected input, the largest record, a list at its longest, an empty result — plus every `NEXT:` line
 and every `HIDDEN:` region the request expects to be seen. **Render each one before you stop**; defects
