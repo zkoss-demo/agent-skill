@@ -37,10 +37,13 @@ the DOM and decide:
 - **cannot check** — the preview cannot reach the state (a file upload, server push) or a step's
   control does not exist. Say which; a missing control the request asked for is a **fail**.
 
-**A layout defect in a check's render is a fail**, even when every `Expect` holds: any `LAYOUT:`
-finding other than `below-fold`, `flat-buttons` and `empty-fill`, and any text you can see is cut
-off. Quote the finding. States after a step are where these hide, and Step 5 renders only the
-first paint when this step follows.
+**Layout defects are recorded once each, apart from the checks.** In every render, note any
+`LAYOUT:` finding other than `below-fold`, `flat-buttons` and `empty-fill`, and any text you can see
+is cut off. States after a step are where these hide, and Step 5 renders only the first paint when
+this step follows. A defect is one element with one finding (`grid.z-grid-body` rows-out-of-view):
+list it once, as `L1`, `L2` …, with the finding quoted and the checks whose renders showed it. It
+does not change those checks' verdicts — a check passes or fails on its own `Expect` — so one short
+grid does not turn forty checks into forty fails. Each open `L` counts as a fail in the totals.
 
 The verifier does not read the code and does not edit anything. When a label differs from the spec
 ("Qty" for "Quantity") it uses the evident control and notes it; that is not a fail. `CLICKS:` lines
@@ -48,7 +51,9 @@ that read `server event` (not `ok (server)`) mean the launcher could not run the
 checks are *cannot check*, never pass.
 
 **Result file:** `<page-name>.acceptance-result.md` beside the spec: one line per check, `C2 | fail |
-seen …`, then the counts (pass / fail / cannot check) and the round number.
+seen …`; a *Layout defects* section, one line per defect, `L1 | grid.z-grid-body rows-out-of-view
+"0 of 1 rows in view" | seen in C5, C8, C9`; then the counts (checks pass / fail / cannot check,
+layout defects open) and the round number.
 
 ## Fix, then a second round
 
@@ -65,7 +70,9 @@ pass.** Round 2 runs, from the same spec:
 
 - every check that failed in round 1;
 - every check whose *Steps* or *Expect* names a control or a value that one of those failed checks
-  names — a fix to the Quantity handler can break another check that types into Quantity.
+  names — a fix to the Quantity handler can break another check that types into Quantity;
+- for each layout defect, one check from its *seen in* list — the render that showed it — not all of
+  them; a new defect any round 2 render shows is added as a new `L`.
 
 Give it the round 1 result file so it can pick those checks; it appends a round 2 section to the
 result file. Two rounds at most: whatever still fails goes into the final report as an open defect,
@@ -81,5 +88,5 @@ independent.
 
 ## Report
 
-Quote the result counts of the last round (pass / fail / cannot check), list every assumption from
-the spec, and every fail still open.
+Quote the result counts of the last round (pass / fail / cannot check, layout defects open), list
+every assumption from the spec, and every fail and layout defect still open.
