@@ -233,7 +233,26 @@ words. (GitHub issue #7.)
 - Cross-step references that a single-step run depends on became links (the Marble manifest from
   Step 1, the binding forms from Step 2, re-running Step 3 inside Step 5's rounds).
 
-### D30 — Independent verification is its own step, and a build is not done without its result · **decided: A (pilot)**
+### D33 — An acceptance spec before the markup, an independent verifier after · **decided: A**
+
+Every real defect the improvement loop found (T10, I05, S1, I09, S4) was caught by a functional check
+written in advance or by an independent judge, never by the writer. A writer checking its own page
+reuses the assumptions it wrote the page with, so it does not see a value that disagrees with another
+value or with the page's state.
+
+- Chosen (A): Step 1 ends with `<page>.acceptance.md`, written by a subagent that sees the request,
+  the mockup and the Step 1 answers but no code. Each check is a start state, actions by visible label,
+  and what must be seen. `references/acceptance-spec.md` holds a table of checks that are always added
+  for what the page contains (validation, computed values, refused input, filters, a locked state,
+  destructive actions, a selection switch). A separate verifier runs each check with `preview-zul.py
+  --run-controllers` and writes `<page>.acceptance-result.md`.
+- Measured over five cleanroom rounds (2026-12-22 and 2026-12-23, 3.20.0 to 3.24.0, 15 cases, four of
+  them never seen while the rules were written): the verifier found real defects the scoring missed in
+  S4, T04, T10, I05, I09 and T07; the 3.19.1 baseline's P1s in T07 and T08 did not appear. Cost: the
+  writer spends about 2 to 3.6 times the baseline. See the pilot plan in `tasks/acceptance-spec-verifier-pilot.md`.
+- Requires launcher 2.1.0 (released; pinned in 121c838), which runs the page's handlers on the server.
+
+### D30 — Independent verification is its own step, and a build is not done without its result · **decided: A**
 
 3.20.x put an acceptance spec at the end of Step 1 and its independent verification as the last section
 of Step 5. In the first pilot round (9 cleanroom builds) the verifier found real defects the scoring
@@ -248,9 +267,61 @@ its result, and none ran the second round after fixing.
 - Rejected (B): keep it as the end of Step 5. Step 5 is the writer judging its own page, and writers
   substituted their own render for the verifier's — the confusion the method exists to prevent. Step 5
   also runs alone for a plain preview, where no verification belongs.
-- Not yet merged: the pilot pins an unreleased launcher (2.1.0); see the pilot plan in `tasks/`.
+- Measured in the second pilot round (3.21.0, 6 reruns of the cases that skipped it): all 6 wrote
+  the spec and the result file, all ran the verifier in the foreground, and the 3 with a fail ran
+  round 2. The pilot plan numbers this decision D36 and D37.
 
-### D20 — The skill version stays at 2.0.0 until the branch converges · **live constraint**
+### D38 — With Step 6, Step 5 reviews only the first screen · **decided: A**
+
+In round 2 every defect in a state after an action was found by Step 6; writers made 0 or 1 Step 5
+renders with actions. Step 5 now skips *Other states* when Step 6 will run, and Step 6 fails a check
+whose render shows a layout defect (a `LAYOUT:` finding other than `below-fold`, `flat-buttons` and
+`empty-fill`, or visibly cut text).
+
+### D39 — Close the gaps the second round showed · **decided: A**
+
+- The refused-input row of the template adds: no message may still call a field wrong once it holds
+  a valid value. The round-2 S1 verifier passed a page that kept "must be greater than zero" beside a
+  valid 1, because "consistent" was not defined.
+- A check that expects success fills in every field; a page stricter than the request may not drop
+  its rule to pass (S1 dropped "each line needs a Product" to pass a literal success path).
+- The spec is written by a subagent whenever one is available (3 of 6 writers wrote their own).
+- A change after the last verification round is reported as *unverified*.
+
+### D40 — A layout defect is counted once · **decided: A**
+
+In round 3 one short table showed in almost every render, so 40 of 49 S1 checks failed and round 2
+reran nearly all of them (USD 2.52, 21 minutes). The result file now lists each layout defect once
+(`L1`, `L2` …, naming the checks whose renders show it) without changing any check's verdict; each open
+`L` counts as one fail, and round 2 reruns one check per defect.
+
+### D42 — A refused value stays in its box · **decided: A**
+
+Three runs (S1 round 2, the T07 baseline, T11 round 4) refused an input, put the last accepted value
+back in the box and showed an error. When the user typed that value again the error stayed. Measured on
+ZK 10.3.0.1 and 11.0.0-Beta-Eval: the write-back comes from the ViewModel notifying the property its
+`@load` reads (ZK itself keeps what the user typed, as a `constraint` does); the box then already holds
+the value, so retyping it sends no `onChange` (0 requests in 6 of 6 runs) and the clearing code never runs.
+
+- Chosen (A): `controller-guidelines.md` says to keep the typed value, mark the field and empty the
+  model value; a page that must restore a value clears the message in the same command. The template's
+  refused-input row asks that the message be gone after typing a valid value, *including the one the
+  page last accepted*, and its exception for a message that says what the page did ("reset to 2") is
+  removed: T11's writer used it to pass in both rounds.
+- Round 5 (3.24.0): T11's P1 did not appear; it now empties and marks the field.
+
+### D43 — At most 40 checks · **decided: A**
+
+Writer cost followed the number of checks (20 checks USD 0.70, 45 to 56 checks 1.2 to 1.9, 77 checks
+2.81), because Step 6 renders once per check. The spec now has at most 40, filled in order: one per
+applicable template row using the case most likely to break, then the behaviours the request states,
+then first paint, then the other cases. Two behaviours never share a check; a case left out is listed
+as `not checked: …` under *Assumptions*.
+
+- Round 5 (3.24.0): T11 45 → 40 checks, S1 77 → 37; writer cost down 31 to 43%, time down 29 to 37%,
+  functional scores unchanged (13/13, 14/14).
+
+### D20 — The skill version stays at 2.0.0 until the branch converges · **closed: converged at 3.24.0, merged to main 2026-12-23**
 
 Several changes have landed (a `LAYOUT` rule, a new script, a whole Step 1 section) with the version
 still 2.0.0. That is deliberate: remaining work touches the same files, so the version bumps once, at
