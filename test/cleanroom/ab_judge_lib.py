@@ -269,6 +269,22 @@ def dismiss(page):
             return
 
 
+def confirm(page, words="yes|ok|confirm"):
+    """Click the button that confirms an action just started, if a confirmation is showing.
+
+    A message box or modal window is searched first, for a button matching `words`. A page may
+    instead draw its confirmation in the row or in a bar ("Yes, remove"), so without a dialog the
+    first visible button whose text starts with yes, ok or confirm is clicked."""
+    yes = page.locator(".z-messagebox-window:visible .z-button, .z-window-modal:visible .z-button") \
+        .filter(has_text=re.compile(words, re.I))
+    if not yes.count():
+        yes = page.locator(".z-button:visible, button:visible") \
+            .filter(has_text=re.compile(r"^\s*(yes|ok|confirm)\b", re.I))
+    if yes.count():
+        yes.first.click()
+        settle(page)
+
+
 class Grid:
     """A grid or listbox found by one of its header texts."""
 

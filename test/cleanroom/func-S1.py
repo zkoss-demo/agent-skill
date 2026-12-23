@@ -15,6 +15,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
+from ab_judge_lib import confirm  # noqa: E402
 from ab_judge_lib import (VIEWPORT, Grid, Untestable, button, button_enabled, can_open_dropdown, dismiss,  # noqa: E402
                           editable, feedback_after, field, number, page_text, pick, read, set_value, settle, type_into,
                           value_after, zk_errors)
@@ -244,14 +245,7 @@ def f7(page):
 
 
 def dismiss_confirm(page):
-    re = __import__("re")
-    yes = page.locator(".z-messagebox-window:visible .z-button").filter(has_text=re.compile("yes|ok|remove|delete", 2))
-    if not yes.count():
-        # a confirmation drawn in the page (in the row or a bar), not a Messagebox
-        yes = page.locator(".z-button:visible, button:visible").filter(has_text=re.compile(r"^\s*(yes|ok|confirm)\b", 2))
-    if yes.count():
-        yes.first.click()
-        settle(page)
+    confirm(page, "yes|ok|remove|delete")
 
 
 @item("F10")

@@ -18,6 +18,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
+from ab_judge_lib import confirm  # noqa: E402
 from ab_judge_lib import (VIEWPORT, Grid, Untestable, button, button_enabled, dismiss, editable, feedback_after, field,  # noqa: E402
                           number, page_text, read, set_value, settle, type_into, value_after,
                           zk_error_texts, zk_errors)
@@ -154,10 +155,7 @@ def set_cell(page, doc, col, value):
 
 
 def confirm_yes(page):
-    yes = page.locator(".z-messagebox-window:visible .z-button").filter(has_text=re.compile("yes|ok|allocate", re.I))
-    if yes.count():
-        yes.first.click()
-        settle(page)
+    confirm(page, "yes|ok|allocate")
 
 
 def close_boxes(page):
