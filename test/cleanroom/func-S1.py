@@ -244,7 +244,11 @@ def f7(page):
 
 
 def dismiss_confirm(page):
-    yes = page.locator(".z-messagebox-window:visible .z-button").filter(has_text=__import__("re").compile("yes|ok|remove|delete", 2))
+    re = __import__("re")
+    yes = page.locator(".z-messagebox-window:visible .z-button").filter(has_text=re.compile("yes|ok|remove|delete", 2))
+    if not yes.count():
+        # a confirmation drawn in the page (in the row or a bar), not a Messagebox
+        yes = page.locator(".z-button:visible, button:visible").filter(has_text=re.compile(r"^\s*(yes|ok|confirm)\b", 2))
     if yes.count():
         yes.first.click()
         settle(page)
