@@ -22,7 +22,7 @@ from pathlib import Path
 #
 # To move to a new launcher release, edit these three constants together.
 LAUNCHER_VERSION = "2.1.0"
-LAUNCHER_SHA256 = "de435706cac729d6b6bcc57fc41d8d409ab6b589c1305acfd1fad2da26678b08"
+LAUNCHER_SHA256 = "1774d34befb1768cd17c8fd3c5fe800a2f00612823f8f12593ab5459c75a7c4f"
 LAUNCHER_URL = (
     "https://github.com/zkoss/zkidea/releases/download/"
     f"v{LAUNCHER_VERSION}/zk-preview-launcher-{LAUNCHER_VERSION}.jar"
