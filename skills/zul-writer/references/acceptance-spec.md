@@ -77,6 +77,20 @@ review misses.
 Then add the checks the request itself states ("the Save button is disabled until…"), and one
 first-paint check of what must be visible without any step.
 
+**At most 40 checks.** Step 6 renders the page once per check, so the cost of verification grows
+with the count. Fill the 40 in this order:
+
+1. One check for each row of the table above that applies, using the case most likely to break (for
+   a computed value, the input that most other values depend on; for a refused input, the value the
+   page writes back or empties).
+2. One check for each behaviour the request states.
+3. The first-paint check.
+4. With room left, the other cases of those rows: the next input of a computed value, a second
+   refused value, a second selection.
+
+Never stay under the limit by putting two behaviours in one check. Leave the case out instead, and
+list it under *Assumptions* as `not checked: …`.
+
 ## 3. Ask only what changes an expected result
 
 When writing a check needs a fact the request does not give — "on a payment change, is the applied
