@@ -2,12 +2,26 @@ name: Preview tests on Windows
 
 # The preview script has only ever been run on macOS. This job runs the whole preview suite
 # (test/run-preview-tests.py: real renders with a JDK, ZK jars, the pinned launcher and Chrome)
-# on a Windows runner. Manual for now (D46): the first runs are expected to surface Windows
-# problems, and a job that fails on every push until they are fixed would only be noise. Once it
-# is green, add `push` with the same path filter as validate-zul.yml.
+# on a Windows runner. It ran manually first (D46); the first run surfaced three checks with Mac
+# assumptions, and once those were fixed it went green, so it now runs on every change to what
+# the suite exercises. The showcase is in the filter because the fixtures and their Java live there.
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "test/**"
+      - "skills/zul-writer/scripts/**"
+      - "skills/zul-writer/SKILL.md"
+      - "zulwriter-showcase/**"
+      - ".github/workflows/preview-windows.yml"
+  pull_request:
+    paths:
+      - "test/**"
+      - "skills/zul-writer/scripts/**"
+      - "skills/zul-writer/SKILL.md"
+      - "zulwriter-showcase/**"
+      - ".github/workflows/preview-windows.yml"
 
 jobs:
   preview:
