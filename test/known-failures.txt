@@ -12,15 +12,17 @@
 #   * If a quarantined file starts passing while still listed, CI FAILS with
 #     "stale quarantine" so the list never drifts out of date.
 #
-# Format: one repo-relative path per line. Blank lines and #-comments ignored.
+# Format: one repo-relative path per line, optionally followed by the ZK versions
+# it is quarantined for (`path @10`); with none it applies to every version
+# test/run-regression.py runs. Blank lines and #-comments ignored.
 
 # --- B1: XSD false-positives on shadow elements (<if>, <forEach>) inside
 #         element-only content models ---
 test/valid/zk-5696.zul
 skills/zul-writer/assets/kanban-board.zul
 
-# --- B1: XSD rejects <nodom> as a root/child element ---
-test/valid/zk-5721.zul
+# --- B1: zul-10.xsd rejects <nodom> as a root/child element (zul-11.xsd accepts it) ---
+test/valid/zk-5721.zul @10
 
 # Not quarantined: the XSD also demands static children on <tree>, <listbox> and <grid>
 # (a template-only model-driven component, or a <listbox> of literal <listitem>s with no
