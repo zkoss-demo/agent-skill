@@ -64,7 +64,7 @@ directory and so cannot read `SKILL.md`) in step. Run it locally with
 - Only commit files related to the current work.
 - Use markdown format as default for documentation.
 - Always read `CLAUDE.md` for an overview when starting a new conversation.
-- Don't push branches; the user will do it.
+- Push any branch or tag except `main` without asking; only a push to `main` waits for the user. Why: the user asked not to be asked about pushes that do not touch `main`.
 
 # Reference
 * https://agentskills.io/home
