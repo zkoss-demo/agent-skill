@@ -10,7 +10,7 @@ It reads the target ZK version from the nearest `pom.xml`/`build.gradle` and pri
 `ZK version: 10.3.0 (from …/pom.xml)`. Pass `--zk-version` only when that line is wrong (a version
 inherited from a parent pom or a BOM) or says it fell back to the default `10`.
 
-| Layer | Checks | Result |
+| Layer | Checks | Severity when it reports |
 |---|---|---|
 | 1 | XML well-formedness; multi-root fragments are auto-wrapped in `<zk>` | fail |
 | 2 | XSD schema for the target version. A `Missing child element(s)` on `<tree>`/`<listbox>`/`<grid>` carries a `Hint:` with the workaround for a known false positive | fail |
