@@ -181,8 +181,9 @@ def run(cmd, timeout, cwd=None, env=None):
     return result
 
 
+# `variant` is the --replace record (preview/replace.py), None for an ordinary render.
 Target = collections.namedtuple(
-    "Target", "zul out_path resolved docroot layout request_path")
+    "Target", "zul out_path resolved docroot layout request_path variant", defaults=(None,))
 
 
 def read_js(name):

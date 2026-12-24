@@ -25,6 +25,7 @@ from .launcher_jar import LauncherJar, launcher_line, resolve_launcher
 from .listeners import emit_listeners, fetch_listeners, summarize_listeners
 from .bindings import check_bindings, emit_bindings
 from .steps import click_step, drag_step, select_step, type_step
+from .replace import Variant, compile_java, copy_docroot, replace_spec, replaced_value, split
 from .mockup import mockup_width, png_size
 from .report import _report_spec, report_for_run, report_for_skip, report_target, screenshot_path, write_report
 
@@ -141,6 +142,15 @@ def parse_args(argv):
                              "ZK's draggable/droppable and onDrop react to. Splits at the first "
                              "'=>' outside [...] and quotes. Same selectors, order and CLICKS: "
                              "rows as --click.")
+    parser.add_argument("--replace", action="append", default=[], type=replace_spec,
+                        metavar="<project file>=<edited copy>",
+                        help="render as if the project file were the edited copy, without "
+                             "writing to the project: a file inside the docroot (the page, an "
+                             "included page, css, an image) is swapped in a temporary copy of the "
+                             "docroot; a .java source is compiled with the JDK's javac and put "
+                             "first on the classpath. Repeatable. Adds a REPLACED: line, and "
+                             "line numbers in the report are the copy's. Use it to try a fix "
+                             "before making it, or to give a ViewModel data the sample cannot reach.")
     parser.add_argument("--listeners", action="store_true",
                         help="also list every event listener on the rendered page and what "
                              "handles it (@Listen, @command, forward, zscript, ...), with the "
@@ -174,20 +184,23 @@ def parse_args(argv):
 
 
 
+def exit_usage(message):
+    """Same exit and shape as an argparse failure (see _Parser.error)."""
+    emit("STATUS", "usage-error")
+    # REPORT_ZUL, not the path as typed: the field is the absolute path, while the message
+    # echoes the caller's own argument back at them.
+    write_report(report_for_skip(EXIT_USAGE, "usage-error", report.REPORT_ZUL, message))
+    print(message, file=sys.stderr)
+    raise SystemExit(EXIT_USAGE)
+
+
 def locate_zul(raw_path):
     """The argument itself, before any step runs. A non-.zul file is a clean skip
     rather than a usage error: the command is well-formed, but the render server
     answers a bare 404 for anything that is not *.zul, so there is nothing to see."""
     zul = Path(raw_path).expanduser()
     if not zul.is_file():
-        # Same exit and shape as an argparse failure (see _Parser.error).
-        emit("STATUS", "usage-error")
-        # REPORT_ZUL, not `zul`: the field is the absolute path, while the message keeps the
-        # path as typed -- it is echoing the caller's own argument back at them.
-        write_report(report_for_skip(EXIT_USAGE, "usage-error", report.REPORT_ZUL,
-                                     f"No such file: {zul}"))
-        print(f"No such file: {zul}", file=sys.stderr)
-        raise SystemExit(EXIT_USAGE)
+        exit_usage(f"No such file: {zul}")
     zul = zul.resolve()
     if zul.suffix.lower() != ".zul":
         raise Skipped(f"{zul.name} is not a .zul file",
@@ -294,6 +307,8 @@ def report_render_error(target: Target, args, details, warnings, controllers_val
         first = details["trace"].splitlines()
         emit("TRACE", first[0] + (f"  (+{len(first) - 1} more lines)" if len(first) > 1 else ""))
         debug_lines("error page trace", first)
+    if target.variant:
+        emit("REPLACED", replaced_value(target.variant))
     emit("CONTROLLERS", controllers_value)
     if args.steps:
         emit("CLICKS", "skipped — the error page is not your UI")
@@ -340,13 +355,17 @@ def report_success(target: Target, args, launcher: LauncherJar, warnings, contro
     if dom.get("path"):
         emit("DOM", dom["path"])
     emit("SIZE", size_value(args, target.out_path))
-    emit("DOCROOT", f"{target.docroot}  (rule: {target.layout})")
-    emit("ZKXML", zk_xml_status(target.docroot, launcher, warnings)["note"])
+    emit("DOCROOT", f"{target.variant.docroot if target.variant else target.docroot}  "
+                    f"(rule: {target.layout})")
+    emit("ZKXML", zk_xml_status(target.docroot, launcher, warnings,
+                                      target.variant and target.variant.docroot)["note"])
     emit("CLASSPATH", f"{resolved['kind']}, {len(resolved['jars'])} jars + "
                       f"{len(resolved['output_roots'])} output roots + "
                       f"{len(resolved['resource_roots'])} resource roots")
     emit("ZK", ", ".join(zk_jars) or "unknown")
     emit("LAUNCHER", launcher_line(launcher))
+    if target.variant:
+        emit("REPLACED", replaced_value(target.variant))
     emit("CONTROLLERS", controllers_value)
     emit_clicks(clicks, summary_text(summary) if summary else None)
     emit_bindings(bindings)    # before LAYOUT: these are ZK's own verdicts, fixed first
@@ -408,12 +427,36 @@ def main(argv=None):
         # the classpath is legitimate.
         warnings.append("--run-controllers was requested but no compiled classes are on the "
                         "classpath — run your build first (mvn compile / gradle classes)")
-    if args.run_controllers:
-        warnings.extend(stale_controller_warnings(zul))
     docroot, layout, request_path = resolve_request(zul, args, resolved)    # 2
-    target = Target(zul, screenshot_path(args, zul), resolved, docroot, layout, request_path)
+    web, java_copies = [], []
+    if args.replace:
+        try:
+            web, java_copies = split(args.replace, docroot)
+        except ValueError as failure:
+            exit_usage(str(failure))
+    if args.run_controllers:
+        # A class compiled from a --replace copy is current by construction.
+        replaced = {pair.original.stem for pair in java_copies}
+        warnings.extend(w for w in stale_controller_warnings(zul)
+                        if w.split(":")[0].rsplit(".", 1)[-1] not in replaced)
+    served, rendered, copied = docroot, zul, None
+    if web:
+        served, copied = copy_docroot(docroot, web)
+        rendered = served / zul.relative_to(docroot)
 
     java = find_java(args.java)                                            # 3
+    entries = [(p.original.relative_to(docroot).as_posix(), p.copy, None) for p in web]
+    if java_copies:
+        try:
+            classes, names = compile_java(java_copies, java, launcher_classpath(resolved))
+        except ValueError as failure:
+            exit_usage(str(failure))
+        resolved = {**resolved, "replaced_roots": [classes]}
+        entries += [(name, p.copy, "compiled") for name, p in zip(names, java_copies)]
+    variant = Variant(docroot, entries, copied) if args.replace else None
+    target = Target(rendered, screenshot_path(args, zul), resolved, served, layout, request_path,
+                    variant)
+
     launcher = resolve_launcher(args.launcher_jar, args.launcher_version,   # 4
                                warnings)
     status, details = render(target, java, launcher, args, warnings,       # 5-7
@@ -430,7 +473,7 @@ def main(argv=None):
             raise Skipped(f"the render server answered HTTP {status} for {request_path}",
                           "check that the .zul path is correct relative to the docroot")
         summary = build_summary(layout_findings, bindings, state, warnings, controllers_value,
-                                target.zul, text_report.PATH)
+                                target.zul, text_report.PATH, variant=bool(target.variant))
         code = report_success(target, args, launcher, warnings, controllers_value,
                              layout_findings, state, probes, dom, listeners, clicks, bindings,
                              summary, live_au=bool(controllers.get("live_au")))

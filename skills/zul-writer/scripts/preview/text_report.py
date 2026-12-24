@@ -24,7 +24,8 @@ def path_beside(png: Path) -> Path:
     return png.with_name(png.stem + TEXT_REPORT_SUFFIX)
 
 
-def build_summary(layout, bindings, state, warnings, controllers_value, zul: Path, report_path):
+def build_summary(layout, bindings, state, warnings, controllers_value, zul: Path, report_path,
+                  variant=False):
     """Counts of every block that has content; blocks without content are left out."""
     findings = layout.get("findings") or []
     counts = {
@@ -39,6 +40,8 @@ def build_summary(layout, bindings, state, warnings, controllers_value, zul: Pat
     if "layout" in summary:
         summary["layoutRules"] = dict(Counter(f["rule"] for f in findings))
     summary["next"] = has_next_state(state, controllers_value, zul)
+    if variant:
+        summary["variant"] = True
     summary["fullReport"] = str(report_path)
     return summary
 
@@ -55,7 +58,9 @@ def summary_text(summary):
         parts.append(part)
     if summary["next"]:
         parts.append("NEXT yes")
-    return " · ".join(parts) if parts else "nothing to fix measured"
+    text = " · ".join(parts) if parts else "nothing to fix measured"
+    # First, so a filter that keeps only the head of the line still says whose render it is.
+    return f"variant render (see REPLACED) · {text}" if summary.get("variant") else text
 
 
 def emit_summary(summary):

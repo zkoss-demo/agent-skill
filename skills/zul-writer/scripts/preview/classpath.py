@@ -73,8 +73,10 @@ def _partition_classpath(raw_paths, resource_roots):
 
 
 def launcher_classpath(resolved):
-    """The launcher's --classpath, in contract order: jars, compiled output, resources."""
-    return resolved["jars"] + resolved["output_roots"] + resolved["resource_roots"]
+    """The launcher's --classpath, in contract order: jars, compiled output, resources. Classes
+    compiled from --replace copies go before all three, so they shadow the project's own."""
+    return (resolved.get("replaced_roots", []) + resolved["jars"] + resolved["output_roots"]
+            + resolved["resource_roots"])
 
 
 def _find_maven(project_dir: Path):

@@ -35,7 +35,8 @@ the DOM and decide:
 - **fail** — quote what was seen against what was expected (`Grand Total 39.68, Total Lines 0.65 +
   Tax 0.03 = 0.68`). A fail without the values seen is not a result.
 - **cannot check** — the preview cannot reach the state (a file upload, server push) or a step's
-  control does not exist. Say which; a missing control the request asked for is a **fail**.
+  control does not exist. Say which; a missing control the request asked for is a **fail**. A state
+  the sample data cannot reach is not this: see *Data the sample cannot reach* below.
 
 **Layout defects are recorded once each, apart from the checks.** In every render, note any
 `LAYOUT:` finding other than `below-fold`, `flat-buttons` and `empty-fill`, and any text you can see
@@ -49,6 +50,14 @@ The verifier does not read the code and does not edit anything. When a label dif
 ("Qty" for "Quantity") it uses the evident control and notes it; that is not a fail. `CLICKS:` lines
 that read `server event` (not `ok (server)`) mean the launcher could not run the handler: those
 checks are *cannot check*, never pass.
+
+**Data the sample cannot reach.** When a check needs data the page's sample does not hold (an empty
+list, a name too long to fit, more rows than one screen), the verifier may copy the ViewModel or
+Composer, change **only the sample data** in the copy, and render with `--replace
+<project source>=<copy>` (*Rendering with an edited copy* in preview-guidelines). That is the one
+file it reads and the one thing it changes: never the page, never a method's logic, never the
+project's own files. Its result line ends with `(data copy: <what was changed>)`, so the writer can
+tell which states the shipped sample never shows.
 
 **Result file:** `<page-name>.acceptance-result.md` beside the spec: one line per check, `C2 | fail |
 seen …`; a *Layout defects* section, one line per defect, `L1 | grid.z-grid-body rows-out-of-view

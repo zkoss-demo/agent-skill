@@ -140,8 +140,8 @@ hide in the states the first paint never reached. On a live render, reach each t
 steps in order: `--click '$id'`, `--type '$id=text'`, `--select '$assignee=Alice Wong'` (or by label:
 `--select 'text=Status=Resolved'`), `--drag 'text=SD-1001=>text=In Progress'`. A `no match` row ends
 with `try: …` locators; `ok (server)` means the handler ran, while a type row reading `value changed`
-or `rejected` is a state to fix or report. Locators, step order and preselecting a state in the
-controller's init: *Clicking and typing before the capture* and *Rendering the other states* in
+or `rejected` is a state to fix or report. Locators, step order and preselecting a state in a
+`--replace` copy of the controller: *Clicking and typing before the capture* and *Rendering the other states* in
 [references/preview-guidelines.md](../references/preview-guidelines.md). These are diagnosis renders, not
 fix rounds. **Unchecked** is only for a state the preview cannot reach (a file upload, server push,
 an isolated render) — "I did not click it" is not a reason. Then read the renders against *What no
@@ -204,6 +204,10 @@ final report claims only what that last image shows; anything else is *unchecked
   finding — say so.
 - **Diagnosis is not a round.** Renders, `--probe` and `--dump-dom` that work out *why* change
   nothing and are uncapped; stop when the next render would tell you nothing the last one did not.
+- **Try a fix on a copy first.** `--replace <file>=<edited copy>` renders the page with the copy in
+  the file's place and leaves the project untouched (*Rendering with an edited copy* in
+  [references/preview-guidelines.md](../references/preview-guidelines.md)). That is diagnosis; editing
+  the real file once the copy proved the fix is the round.
 - **Fix only whole defects from the list.** When it is empty, or holds only *What you cannot judge*
   items, the page is good enough: every Step 1 requirement visibly present, in the right region and
   kind of component, nothing clipped or overlapping. Say so in one line and stop.

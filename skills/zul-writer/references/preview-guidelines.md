@@ -324,8 +324,9 @@ this render did not reach. When that state opens client-side, `--click` reaches 
 and typing before the capture*); a selected row, as here, is server state: on a live render
 (`CLICKS:` says `ok (server)`) click the row, otherwise it needs the second render below.
 
-Arranging the second render costs one line in the controller: start with a row selected, render,
-then put it back. Select the row with the most data behind it (`items.stream().max(...)`), not
+Arranging the second render costs one line in a copy of the controller: start with a row selected,
+and render with `--replace` (see *Rendering with an edited copy* below), so the project's own file is
+never edited and never needs putting back. Select the row with the most data behind it (`items.stream().max(...)`), not
 `items.get(0)`: sample data usually starts with its smallest record, and a fixed-height list only
 shows that it cuts rows off when there are enough of them. In one measured run, a page preselected
 its first customer (2 payments), rendered clean, and shipped a payment list that hid the third row
@@ -355,7 +356,8 @@ For each `HIDDEN:` entry the request expects to be seen, render the state that s
   run and the image shows the result (`CLICKS:` says `ok (server)`). Compare the pane's *geometry*
   with the first paint, as *A page with an empty state has two first paints* above describes.
 - **Produced by the server, anything else** (isolated, controllers failed, older launcher): a second
-  render — preselect in `@Init`, render, put it back — and compare the geometry across the two.
+  render with a controller copy that preselects in `@Init` (`--replace`), and compare the geometry
+  across the two.
 
 After the first paint, render two more states the same way (on a live render, by clicking and
 typing instead of preselecting). They are diagnosis renders, not fix rounds:
@@ -364,6 +366,39 @@ typing instead of preselecting). They are diagnosis renders, not fix rounds:
    the smallest); `rows-out-of-view` then reports a list that cuts rows off.
 2. **One rejected input** — preset a value the page must refuse (live: `--type` it), so `clipped-text` measures whether
    its error message fits.
+
+## Rendering with an edited copy (`--replace`)
+
+`--replace <project file>=<edited copy>` renders the page as if the project file were the copy, and
+writes nothing into the project. Repeatable. Reach for it whenever the question is "what would the
+page look like if…": a fix you are about to make, or a state the sample data cannot reach (an empty
+list, a long name, many rows, a row preselected).
+
+```
+uv run preview-zul.py page.zul --replace src/main/webapp/page.zul=/tmp/page-fix.zul
+uv run preview-zul.py page.zul --run-controllers \
+    --replace src/main/java/com/acme/OrderViewModel.java=/tmp/OrderViewModel.java
+```
+
+- **A file inside the docroot** (the page itself, an included page, a stylesheet, an image): the
+  whole docroot is copied to a temporary directory with the copy in its original's place, so includes,
+  relative paths and `WEB-INF/zk.xml` behave as they do for the real page. A page copied anywhere
+  else cannot be served on its own: its includes fail with `Page not found`.
+- **A `.java` source**: compiled with the `javac` beside the rendering JDK, against the project's
+  classpath, and put first on the classpath, so it replaces the project's class even when that class
+  sits in a jar. Name the copy anything; it is compiled under the original's file name. A copy that
+  does not compile is a usage error (exit 3) that prints javac's message against the copy's path.
+  The copy needs `--run-controllers` to run, like any controller.
+- Anything else (a `.properties` file, a Kotlin source) is refused with exit 3.
+
+The run says it is a variant: `SUMMARY:` starts with `variant render (see REPLACED)`, and a
+`REPLACED:` line before `CONTROLLERS:` names each swap. `DOCROOT:` and `ZKXML:` still name the
+project's own docroot. Line numbers in `LAYOUT:`, `BINDINGS:` and an error page are the copy's. The
+temporary files are deleted when the run ends. In the JSON report, `replaced` lists
+`{"file", "copy", "compiled"}` per swap and is `null` otherwise.
+
+The docroot is copied whole, which takes milliseconds for an ordinary one (400 KB, 62 files: 0.03 s);
+past 200 MB the `REPLACED:` line says what the copy cost.
 
 ## Disabled and empty (the `DISABLED:` and `EMPTY:` blocks)
 

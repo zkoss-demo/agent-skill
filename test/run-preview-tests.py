@@ -683,6 +683,84 @@ def check_a65_a_cut_placeholder_is_clipped_text():
     return fails
 
 
+def _docroot_listing():
+    return sorted((p.relative_to(WEBAPP).as_posix(), p.stat().st_mtime_ns)
+                  for p in WEBAPP.rglob("*") if p.is_file())
+
+
+def check_a66_replace_swaps_a_docroot_file_without_touching_the_project():
+    """A66: --replace of an included page renders the edited copy in its place.
+
+    The host page includes include-fragment.zul, whose label is cut on purpose (clipped-text).
+    A copy that widens the label must make that finding go away, which proves the include read
+    the copy and not the original; the copy is served from a temporary docroot, so the project's
+    docroot gains and changes nothing, and the run says it was a variant.
+    """
+    fragment = FIXTURES / "include-fragment.zul"
+    before = _docroot_listing()
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / "wide-fragment.zul"
+        copy.write_text(fragment.read_text(encoding="utf-8").replace('width="40px"', 'width="900px"'),
+                        encoding="utf-8")
+        code, out, _, _ = render(FIXTURES / "include-literal-src.zul",
+                                 "--replace", f"{fragment}={copy}")
+    fails = [] if code == 0 else [f"replace web: expected exit 0, got {code}\n{out}"]
+    if any("includeProbe" in e for e in layout_entries(out)):
+        fails.append(f"replace web: the original fragment was included, not the copy:\n{out}")
+    replaced = value(out, "REPLACED") or ""
+    if not replaced.startswith("preview-fixtures/include-fragment.zul ← ") or "variant render" not in replaced:
+        fails.append(f"replace web: REPLACED line is {replaced!r}")
+    if not (value(out, "SUMMARY") or "").startswith("variant render"):
+        fails.append(f"replace web: SUMMARY does not say variant render: {value(out, 'SUMMARY')!r}")
+    if not (value(out, "DOCROOT") or "").startswith(str(WEBAPP)):
+        fails.append(f"replace web: DOCROOT should name the project's docroot: {value(out, 'DOCROOT')!r}")
+    if _docroot_listing() != before:
+        fails.append("replace web: the project's docroot changed")
+    return fails
+
+
+def check_a67_replace_compiles_a_java_copy_ahead_of_the_project_class():
+    """A67: --replace of a controller's source compiles the copy and runs it instead.
+
+    Also the two refusals: a copy that does not compile, and a file that is neither in the
+    docroot nor a .java source, are usage errors (exit 3) that name the cause.
+    """
+    source = WEBAPP.parent / "java" / "zwriter" / "previewfixtures" / "HeaderComposer.java"
+    fails = []
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / "Edited.java"
+        copy.write_text(source.read_text(encoding="utf-8").replace(
+            '"composer saw UA=[" + ua + "]"', '"variant composer ran"'), encoding="utf-8")
+        report_path, png = Path(tmp) / "r.json", Path(tmp) / "o.png"
+        code, out, _ = cli("--launcher-jar", JAR, "--out", str(png), "--run-controllers",
+                           "--replace", f"{source}={copy}", "--dump-dom",
+                           "--report", f"json:{report_path}", str(FIXTURES / "header-composer.zul"))
+        data = json.loads(report_path.read_text()) if report_path.is_file() else {}
+        dom = png.with_suffix(".dom.html")
+        if code != 0 or value(out, "CONTROLLERS") != "executed":
+            fails.append(f"replace java: expected exit 0 and executed, got {code}\n{out}")
+        if not dom.is_file() or "variant composer ran" not in dom.read_text(encoding="utf-8"):
+            fails.append(f"replace java: the label does not show the copy's text:\n{out}")
+        if data.get("replaced") != [{"file": "zwriter/previewfixtures/HeaderComposer.java",
+                                     "copy": str(copy.resolve()), "compiled": True}]:
+            fails.append(f"replace java: JSON replaced is {data.get('replaced')!r}")
+
+        broken = Path(tmp) / "Broken.java"
+        broken.write_text("package zwriter.previewfixtures;\npublic class HeaderComposer { int x = ; }\n",
+                          encoding="utf-8")
+        code, out, err, _ = render(FIXTURES / "header-composer.zul", "--replace", f"{source}={broken}")
+        if code != 3 or "javac could not compile" not in err or str(broken.resolve()) not in err:
+            fails.append(f"replace java: a broken copy should exit 3 naming the copy, got {code}\n{err}")
+
+        pom = WEBAPP.parent.parent.parent / "pom.xml"
+        other = Path(tmp) / "pom.xml"
+        other.write_text(pom.read_text(encoding="utf-8"), encoding="utf-8")
+        code, out, err, _ = render(FIXTURES / "header-composer.zul", "--replace", f"{pom}={other}")
+        if code != 3 or "only a file inside the docroot" not in err:
+            fails.append(f"replace: a file outside the docroot should exit 3, got {code}\n{err}")
+    return fails
+
+
 def check_a16_escapes_parent_needs_something_to_lose():
     """A16: escapes-parent reports content the reader loses, not a bare box edge.
 
@@ -2666,6 +2744,8 @@ CHECKS = [
     ("A63 cut by fold      ", check_a63_a_main_action_cut_by_the_fold_is_a_defect_and_one_wholly_on_screen_is_not),
     ("A64 click blocked    ", check_a64_a_control_whose_centre_another_element_lies_on_is_reported_and_one_clear_of_it_is_not),
     ("A65 cut placeholder  ", check_a65_a_cut_placeholder_is_clipped_text),
+    ("A66 replace web file ", check_a66_replace_swaps_a_docroot_file_without_touching_the_project),
+    ("A67 replace java     ", check_a67_replace_compiles_a_java_copy_ahead_of_the_project_class),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

@@ -321,6 +321,28 @@ as `not checked: …` under *Assumptions*.
 - Round 5 (3.24.0): T11 45 → 40 checks, S1 77 → 37; writer cost down 31 to 43%, time down 29 to 37%,
   functional scores unchanged (13/13, 14/14).
 
+### D45 — Render a variant with `--replace`, never by editing the project · **decided: A**
+
+Three debugging evaluations (C4, C5, C6) needed "what would the page look like if this file were
+different", and pilot I04 left 4 checks unverifiable because the sample data could not reach the
+state and the verifier may not edit code. The answer was to edit the project file, render and put it
+back (C5: 20 tool calls, 4 minutes). `--replace <project file>=<edited copy>` renders the variant
+and writes nothing into the project: a docroot file is swapped in a temporary copy of the whole
+docroot, a `.java` source is compiled with the JDK's `javac` and put first on the classpath. No
+launcher change was needed.
+
+Measured on launcher 2.1.0 (design and measurements in `tasks/render-variant-design.md`):
+
+- A page copied outside the docroot fails (`Page not found` for its include, `zk.xml` lost); a
+  copied docroot renders identically to a linked one, and copying 400 KB / 62 files takes 0.03 s.
+  Copying was chosen over symbolic links because a file link on Windows needs Developer Mode or
+  administrator rights.
+- A compiled copy first on the classpath shadows the project's class from `target/classes` and from
+  a jar alike (initial value 40 → 77 in both).
+
+Step 5 tries a fix on a copy before editing the real file; Step 6's verifier may give a ViewModel
+copy different sample data, and nothing else, for a state the sample cannot reach.
+
 ### D20 — The skill version stays at 2.0.0 until the branch converges · **closed: converged at 3.24.0, merged to main 2026-12-23**
 
 Several changes have landed (a `LAYOUT` rule, a new script, a whole Step 1 section) with the version

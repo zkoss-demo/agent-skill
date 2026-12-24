@@ -40,7 +40,7 @@ def launcher_at_least(version: str, since) -> bool:
     return tuple(int(part) for part in version.split(".")) >= since
 
 
-def zk_xml_status(docroot: Path, jar, warnings=()):
+def zk_xml_status(docroot: Path, jar, warnings=(), shown_root: Path = None):
     """The project's WEB-INF/zk.xml as this render saw it: {"path", "applied", "note"}.
 
     Measured on launcher 2.0.0: org.zkoss.theme.marble.density=compact in it took a button from
@@ -48,11 +48,12 @@ def zk_xml_status(docroot: Path, jar, warnings=()):
     change how a page looks (theme, density, labels, paging, responsive, molds, theme-uri);
     anything that names a class -- a listener, an init or a richlet -- is dropped, because it would
     run project code. `applied` is None when the launcher build is unidentified, and False when
-    the launcher said (its notice, now in `warnings`) that it could not read the file at all."""
-    path = docroot / "WEB-INF" / "zk.xml"
-    if not path.is_file():
+    the launcher said (its notice, now in `warnings`) that it could not read the file at all.
+    `shown_root` is the docroot to name instead, when a --replace run serves a temporary copy."""
+    if not (docroot / "WEB-INF" / "zk.xml").is_file():
         return {"path": None, "applied": False,
                 "note": "none  (no WEB-INF/zk.xml under the docroot: ZK's defaults)"}
+    path = (shown_root or docroot) / "WEB-INF" / "zk.xml"
     since = ".".join(map(str, ZK_XML_SINCE))
     if any(w.startswith(UNREADABLE_ZK_XML) for w in warnings):
         return {"path": str(path), "applied": False,

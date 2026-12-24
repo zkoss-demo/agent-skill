@@ -59,6 +59,12 @@ OPTIONS worth knowing, and when to reach for one
                    to a missing target, a @command with no ViewModel method. Reach for
                    it after writing a controller, to prove every button is wired.
                    Adds a LISTENERS: block; the exit code never changes.
+  --replace <project file>=<edited copy>
+                   render as if the project file were the copy, writing nothing into the
+                   project: a docroot file is swapped in a temporary copy of the docroot,
+                   a .java source is compiled and put first on the classpath. Repeatable.
+                   Adds a REPLACED: line; SUMMARY: starts "variant render". Reach for it to
+                   try a fix before making it, or to give a ViewModel data its sample lacks.
   --report json[:<path>]
                    also write this whole run as one JSON object, for a caller that parses
                    rather than reads (default path: the PNG's, with a .json suffix). The

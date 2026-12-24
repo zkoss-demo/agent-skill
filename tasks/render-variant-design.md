@@ -1,6 +1,6 @@
 # 設計：渲染「改過一兩個檔案」的頁面版本（G10）
 
-狀態：設計稿，待核准（D44 = A：先寫設計文件）。Branch：`zk-11`。
+狀態：已核准並實作（D44 = A 先寫設計文件；D45 = A 照設計實作），3.26.0。Branch：`zk-11`。
 
 ## 問題
 
@@ -31,7 +31,7 @@ preview-zul.py page.zul --replace <專案中的檔案>=<改過的副本> [--repl
 - 可重複。路徑左邊是專案裡原本的檔案，右邊是改過的副本（放在專案外，例如 scratchpad）。
 - **docroot 裡的檔案**（`.zul`、css、圖片、被 include 的頁面）：把整個 docroot 複製到暫存目錄（實測 4 的做法），再把副本放到原檔的位置。被 render 的頁面本身也可以被取代。不用符號連結：複製在 Windows 上不需要任何權限，三個平台走同一條路。
 - docroot 超過 200 MB 時（通常是裡面放了 `node_modules` 或大型媒體檔）先在報告裡說明複製花了多久，不拒絕執行。classpath 一律從原專案解析，不從複製出來的 `WEB-INF/lib` 解析。
-- **`.java`**：用 render 所用的 JDK 旁的 `javac`，對已解析的專案 classpath 編譯到暫存目錄，放在 classpath 最前面（實測 1）。編譯失敗時，以使用錯誤結束（exit 2）並印出 javac 的訊息，不 render。
+- **`.java`**：用 render 所用的 JDK 旁的 `javac`，對已解析的專案 classpath 編譯到暫存目錄，放在 classpath 最前面（實測 1）。編譯失敗時，以使用錯誤結束（exit 3）並印出 javac 的訊息（路徑換回副本的路徑），不 render。
 - 報告多一行，放在 `CONTROLLERS:` 前：
   `REPLACED: src/main/webapp/x.zul ← /tmp/x.zul; zwriter/ProductListViewModel.java ← /tmp/P.java (compiled)`
   有這一行時，`SUMMARY:` 也標註「variant render」，避免把副本的結果當成頁面本身的結果。
@@ -62,8 +62,8 @@ preview-zul.py page.zul --replace <專案中的檔案>=<改過的副本> [--repl
 
 ## 實作步驟與驗證
 
-- [ ] 1. `--replace` 參數解析與檢查：左邊必須是 docroot 內或原始碼目錄內的既有檔案，右邊必須存在 → 驗證：錯誤的參數 exit 2，訊息說明原因
-- [ ] 2. 暫存 docroot（複製）＋ `REPLACED:` 行 → 驗證：新增 Layer A 測試，include 頁面的副本 render 成功、片段載入、`ZKXML:` 讀到、原始 docroot 沒有任何新檔案
-- [ ] 3. `.java` 編譯並放到 classpath 前面 → 驗證：新增 Layer A 測試，VM 初始值副本讓畫面顯示新值；編譯錯誤 exit 2；補測 jar 內類別的情況
+- [x] 1. `--replace` 參數解析與檢查：左邊必須是 docroot 內的檔案或 `.java`，兩邊都必須存在 → 驗證：錯誤的參數 exit 3，訊息說明原因（A67 測 docroot 外的檔案；缺 `=`、副本不存在由 argparse 擋下）
+- [x] 2. 暫存 docroot（複製）＋ `REPLACED:` 行 → 驗證：新增 Layer A 測試，include 頁面的副本 render 成功、片段載入、`ZKXML:` 讀到、原始 docroot 沒有任何新檔案
+- [x] 3. `.java` 編譯並放到 classpath 前面 → 驗證：新增 Layer A 測試，VM 初始值副本讓畫面顯示新值；編譯錯誤 exit 3；補測 jar 內類別的情況（A67；jar 情況手測：類別只在 jar 裡時 40 → 77）
 - [ ] 4. 文件：`preview-guidelines.md`、Step 5、Step 6 → 驗證：重跑 I04 的試驗案例，看那 4 條檢查是否變成可檢查，同時驗證者沒有修改頁面
 - [ ] 5. 全套 preview 測試、regression、版本一致性；版本升 3.26.0

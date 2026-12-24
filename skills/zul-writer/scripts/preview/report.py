@@ -40,7 +40,7 @@ def report_skeleton():
     than the work, and `warnings` is always an array."""
     return {"status": None, "exitCode": None, "zul": None, "screenshot": None, "size": None,
             "docroot": None, "zkXml": None, "classpath": None, "zk": None, "launcher": None,
-            "controllers": None, "clicks": None, "layout": None, "state": None, "hidden": None, "disabled": None, "empty": None, "probe": None, "listeners": None, "bindings": None, "domDump": None, "summary": None,
+            "controllers": None, "clicks": None, "layout": None, "state": None, "hidden": None, "disabled": None, "empty": None, "probe": None, "listeners": None, "bindings": None, "domDump": None, "summary": None, "replaced": None,
             "warnings": [], "error": None}
 
 
@@ -82,8 +82,12 @@ def report_for_run(exit_code, args, target: "Target", launcher, warnings, contro
         # warning to a human reader, not part of the filename.
         screenshot=str(target.out_path),
         size={"width": args.width, "height": args.height, "fullPage": bool(args.full_page)},
-        docroot={"path": str(target.docroot), "rule": target.layout},
-        zkXml={k: v for k, v in zk_xml_status(target.docroot, launcher, warnings).items() if k != "note"},
+        docroot={"path": str(target.variant.docroot if target.variant else target.docroot),
+                 "rule": target.layout},
+        replaced=[{"file": shown, "copy": str(copy), "compiled": how == "compiled"}
+                  for shown, copy, how in target.variant.entries] if target.variant else None,
+        zkXml={k: v for k, v in zk_xml_status(target.docroot, launcher, warnings,
+                                         target.variant and target.variant.docroot).items() if k != "note"},
         classpath={"source": kind[:-len(suffix)] if cached else kind, "cached": cached,
                    "jars": len(resolved["jars"]),
                    "outputRoots": len(resolved["output_roots"]),
