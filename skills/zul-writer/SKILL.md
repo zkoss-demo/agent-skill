@@ -11,13 +11,13 @@ compatibility: >
   Requires access to local skills/zul-writer/assets/ and skills/zul-writer/references/ directories.
 metadata:
   author: hawk
-  version: "3.27.0"
+  version: "3.28.0"
 ---
 # ZUL Writer
 
 ## Workflow Overview
 
-1. **Clarify Requirements** — page purpose, pattern, layout; ends with the acceptance spec — [steps/1-clarify.md](steps/1-clarify.md)
+1. **Clarify Requirements** — page purpose, pattern, layout, asking only what `scripts/clarify.py` leaves open; ends with the acceptance spec — [steps/1-clarify.md](steps/1-clarify.md)
 2. **Generate ZUL** — [steps/2-generate-zul.md](steps/2-generate-zul.md)
 3. **Validate ZUL** — [steps/3-validate.md](steps/3-validate.md)
 4. **Generate Controller Class** — ViewModel or Composer — [steps/4-controller.md](steps/4-controller.md)

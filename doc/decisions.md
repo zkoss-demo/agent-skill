@@ -138,6 +138,25 @@ Still prose, because they need judgment: how to ask Step 1, when `--run-controll
 naming, accessibility text, Pass 2's "change nothing else", mockup comparison. The render counter
 below stays unbuilt for the reason it gives.
 
+### D50 — A script decides which Step 1 questions remain; the agent asks them · **decided: A**
+
+Step 1's seven questions were a fixed list the agent walked through by hand, so whether a detected
+fact got re-asked depended on the run. Chosen: `scripts/clarify.py` reads the project facts (through
+`inspect-project.py`), takes what the agent read out of the request as flags, and prints only the
+questions still open, as JSON shaped for a question tool (2–4 options, header ≤ 12 characters).
+Detection always comes before asking: anything the project or the request settles is not asked.
+`--unattended` applies the `references/unattended-defaults.md` defaults instead of asking.
+
+- **Rejected (B): an interactive script with `input()`.** An agent runs scripts with no terminal on
+  stdin, so the user has nowhere to type; only Claude Code's `!` prefix would reach it, and Gemini CLI
+  and Copilot users would be stuck. **(C), both modes,** doubles the code for a path only a maintainer
+  testing by hand would use.
+- **Question 3 changed behaviour:** a unanimous project now settles the pattern even when someone could
+  be asked (before, only unattended runs followed it — D16). The answer carries its source, and a user
+  who wants the exception says so in the request, which becomes `--pattern`.
+- Purpose, data and layout stay the agent's judgement: they live in the request's prose, which the
+  script does not parse.
+
 ### Deliberately not built: a render counter in the script
 
 The script could hash the input file, count renders in its cache and print

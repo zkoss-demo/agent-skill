@@ -55,6 +55,9 @@ jobs:
       - name: Test project inspection
         run: python3 test/run-inspect-tests.py
 
+      - name: Test Step 1 question planning
+        run: python3 test/run-clarify-tests.py
+
       - name: Test mockup width and extraction checks
         run: |
           python3 test/run-mockup-tests.py

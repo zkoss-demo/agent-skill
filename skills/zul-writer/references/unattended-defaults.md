@@ -1,7 +1,8 @@
 # Unattended Defaults
 
 Read this when Step 1's questions cannot be answered — a scripted run, a batch job, a user who has
-gone quiet. Step 1 ([steps/1-clarify.md](../steps/1-clarify.md)) lists the questions themselves.
+gone quiet. `scripts/clarify.py --unattended` applies these defaults and lists each one it used
+(see [steps/1-clarify.md](../steps/1-clarify.md)); this file says why each default is what it is.
 
 Every question in Step 1 has an answer to fall back on, so an unanswered question costs a stated choice
 rather than the whole run:
@@ -23,7 +24,8 @@ predictable and can be checked afterwards; a default nobody is told about is nei
 
 A project where every existing page is MVVM is evidence, not a guess — adding one MVC page to it
 makes the codebase worse in a way the default cannot see. So for question 3, and only question 3,
-look before falling back:
+look before falling back. `clarify.py` does this check itself, attended or not — a unanimous project
+settles question 3 without asking. The facts come from:
 
 ```bash
 uv run <skill-base-dir>/scripts/inspect-project.py <project-root>

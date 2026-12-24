@@ -13,7 +13,7 @@ instead of the request.
    Prefer ZK components over native HTML; use `<borderlayout>`, `<vlayout>`, `<hlayout>` for layout.
 2. **Style through classes, not `style` attributes.** Order of preference, top first: the
    component's own `hflex`/`vflex`/`width`/`spacing` → on ZK 11+ a Marble utility class (names only
-   from the Step 1 manifest, question 1 of [1-clarify.md](1-clarify.md)) → a prefixed page class in **one** `<style>` element (not `<?style ?>`),
+   from the Step 1 manifest, the ZK 11 note in [1-clarify.md](1-clarify.md)) → a prefixed page class in **one** `<style>` element (not `<?style ?>`),
    attached with `sclass` → an inline `style` only for a value that exists at runtime
    (`style="@load(...)"`). A `style` attribute outranks every stylesheet rule, so the page can no
    longer be themed and no `:hover`/`@media` rule reaches it. When a class seems not to work, the
