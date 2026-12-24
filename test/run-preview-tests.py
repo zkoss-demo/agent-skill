@@ -583,7 +583,9 @@ def check_a14_default_out_is_the_cwd():
         code, out, _ = cli("--launcher-jar", JAR, str(GOLDEN), cwd=tmp)
         if code != 0:
             fails.append(f"default out: expected exit 0, got {code}\n{out}")
-        if value(out, "SCREENSHOT") != str(expected):
+        # samefile(): Windows may spell the same temp dir as RUNNER~1 or runneradmin.
+        shot = value(out, "SCREENSHOT") or ""
+        if not (Path(shot).is_file() and expected.is_file() and os.path.samefile(shot, expected)):
             fails.append(f"default out: SCREENSHOT is {value(out, 'SCREENSHOT')!r}, "
                          f"expected {str(expected)!r}")
         if not expected.is_file():
@@ -1482,9 +1484,14 @@ def check_a37b_bindings_quiet_when_nothing_is_wrong():
 def check_a37c_bindings_skipped_on_an_older_launcher():
     """A37c: a launcher without the endpoint answers the query with the page itself. The block
     says it was skipped and why, and the render is otherwise unaffected."""
-    old = Path.home() / ".cache/zul-writer/launcher/2.0.0/zk-preview-launcher.jar"
+    cache = Path(os.environ.get("ZUL_WRITER_CACHE_DIR") or Path.home() / ".cache/zul-writer")
+    old = cache.expanduser() / "launcher/2.0.0/zk-preview-launcher.jar"
     if not old.is_file():
-        return [f"no launcher 2.0.0 at {old}; run any preview once with the pinned launcher"]
+        # The skill downloads it, verified against the release's .sha256, into that cache.
+        code, out, err, _ = render(GOLDEN, "--launcher-version", "2.0.0", explicit_jar=False,
+                                   env={"ZUL_WRITER_LAUNCHER_JAR": ""})
+        if not old.is_file():
+            return [f"could not fetch launcher 2.0.0 into {old} (exit {code}):\n{out}{err}"]
     code, out, _, _ = render(FIXTURES / "bindings-broken.zul", jar=str(old))
     head = value(out, "BINDINGS") or ""
     if code != 0 or not head.startswith("skipped") or "cannot check bindings" not in head:
@@ -1703,8 +1710,16 @@ def check_a43_titled_sections_below_the_first_screen_are_reported():
     expected = ['below-fold | heading "Workflow history" | 58 of 220 px visible (scroll container div#region)',
                 'below-fold | panel "Reviewers" | 57 of 390 px visible (below the viewport)',
                 'below-fold | groupbox "Audit trail" | 0 of 257 px visible, title not visible (below the viewport)']
-    if code != 0 or got != expected:
-        fails.append(f"layout-below-fold: expected exit 0 and exactly {expected}, got {code}:\n{got}")
+    # Text metrics differ by a pixel or two between platforms (measured on Windows: 218 for 220,
+    # 58 for 57), so the numbers match within 3 px and everything else exactly.
+    def shape(entries):
+        return [re.sub(r"\d+", "#", e) for e in entries]
+
+    def near(a, b):
+        return all(abs(int(x) - int(y)) <= 3
+                   for x, y in zip(re.findall(r"\d+", a), re.findall(r"\d+", b)))
+    if code != 0 or shape(got) != shape(expected) or not all(map(near, got, expected)):
+        fails.append(f"layout-below-fold: expected exit 0 and {expected} (within 3 px), got {code}:\n{got}")
     code, out, _, _ = render_own("layout-below-fold.zul", *size, "--fail-on-layout")
     if code != 0:
         fails.append(f"layout-below-fold: an informational rule must not fail --fail-on-layout, got {code}")
