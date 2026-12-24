@@ -50,6 +50,11 @@ image goes (`order.zul` → `./order.acceptance.md`). Not under `src/`: it is no
 - **Expect what can be seen**, and say it as a relation when the request gives no data: "Grand Total
   = Total Lines + Tax", "the count beside the filter equals the rows listed", "the message is gone".
   The writer invents the sample data later; a relation holds for any data.
+- **A state the sample data may never show is still a check.** No rows, a name too long to fit, more
+  rows than one screen: write the check when the page can reach that state for a real user, and put
+  the data it needs in `Start` ("no customers", "a 60-character name"). Step 6 reaches it by
+  rendering with a copy whose sample data differs, so "the sample is fixed" is never a reason to
+  leave it out.
 - **One behaviour per check.** A check that fails must say what is wrong without a second reading.
 - **A check that expects success fills in everything a real user would**, except the one thing it
   tests: every line gets its product and quantity, every form its usual fields. "Add a line, leave

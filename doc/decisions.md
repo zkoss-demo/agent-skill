@@ -343,6 +343,15 @@ Measured on launcher 2.1.0 (design and measurements in `tasks/render-variant-des
 Step 5 tries a fix on a copy before editing the real file; Step 6's verifier may give a ViewModel
 copy different sample data, and nothing else, for a state the sample cannot reach.
 
+### D47 — The spec lists states the sample data never shows · **decided: A**
+
+The first I04 run on 3.26.0 never used `--replace`: the spec writer wrote "the sample data is fixed,
+so no checks exist for the empty state", because `references/acceptance-spec.md` did not say Step 6
+can reach such a state. A spec that leaves those states out makes the Step 6 half of D45 unused.
+The spec now lists a state a real user can reach (no rows, a name too long to fit, more rows than one
+screen) even when the sample never shows it, with the data it needs in `Start`; the 40-check limit
+(D43) still applies.
+
 ### D20 — The skill version stays at 2.0.0 until the branch converges · **closed: converged at 3.24.0, merged to main 2026-12-23**
 
 Several changes have landed (a `LAYOUT` rule, a new script, a whole Step 1 section) with the version
