@@ -65,5 +65,6 @@ preview-zul.py page.zul --replace <專案中的檔案>=<改過的副本> [--repl
 - [x] 1. `--replace` 參數解析與檢查：左邊必須是 docroot 內的檔案或 `.java`，兩邊都必須存在 → 驗證：錯誤的參數 exit 3，訊息說明原因（A67 測 docroot 外的檔案；缺 `=`、副本不存在由 argparse 擋下）
 - [x] 2. 暫存 docroot（複製）＋ `REPLACED:` 行 → 驗證：新增 Layer A 測試，include 頁面的副本 render 成功、片段載入、`ZKXML:` 讀到、原始 docroot 沒有任何新檔案
 - [x] 3. `.java` 編譯並放到 classpath 前面 → 驗證：新增 Layer A 測試，VM 初始值副本讓畫面顯示新值；編譯錯誤 exit 3；補測 jar 內類別的情況（A67；jar 情況手測：類別只在 jar 裡時 40 → 77）
-- [ ] 4. 文件：`preview-guidelines.md`、Step 5、Step 6 → 驗證：重跑 I04 的試驗案例，看那 4 條檢查是否變成可檢查，同時驗證者沒有修改頁面
-- [ ] 5. 全套 preview 測試、regression、版本一致性；版本升 3.26.0
+- [x] 4. 文件：`preview-guidelines.md`、Step 5、Step 6 → 驗證：重跑 I04 的試驗案例，看那 4 條檢查是否變成可檢查，同時驗證者沒有修改頁面
+  - 結果（2026-12-24，`ledger-replace.json`，I04-20261224-125007）：功能 10/10、美觀 34.0（上次 30.7）、P1 0；寫作者 USD 0.90 / 3.8 分鐘。驗證 18 pass / 0 fail / 2 無法檢查。**沒有驗證到 `--replace`**：這次寫規格的 subagent 在 *Assumptions* 寫「範例資料固定，所以沒有空資料的檢查」，根本沒列出需要資料副本的狀態；剩下 2 條無法檢查（C9、C10）是「捲動」，preview 沒有捲動步驟，和資料無關。原因是 `references/acceptance-spec.md` 還沒說「範例到不了的資料狀態可以用資料副本檢查」，見 D47。
+- [x] 5. 全套 preview 測試、regression、版本一致性；版本升 3.26.0（preview 91 條 0 失敗；regression、版本一致性與其他 6 套全過；commit 83112af）
