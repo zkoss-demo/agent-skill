@@ -112,8 +112,8 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None
         print(f"⚠ {len(inline_styles)} inline style attribute{plural} (advisory)")
         for note in inline_styles:
             print(f"  {note}")
-        print("  Move these declarations into the page's <style> block as a class and "
-              "attach it with sclass.")
+        print("  Each line is a defect to fix, not noise: move these declarations into the "
+              "page's <style> block as a class and attach it with sclass.")
 
     # Layer 6: Runtime Semantics
     all_valid &= _run_layer("Layer 6: Runtime Semantics", validate_runtime_semantics, active_path)
