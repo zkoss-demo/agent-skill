@@ -67,4 +67,5 @@ preview-zul.py page.zul --replace <專案中的檔案>=<改過的副本> [--repl
 - [x] 3. `.java` 編譯並放到 classpath 前面 → 驗證：新增 Layer A 測試，VM 初始值副本讓畫面顯示新值；編譯錯誤 exit 3；補測 jar 內類別的情況（A67；jar 情況手測：類別只在 jar 裡時 40 → 77）
 - [x] 4. 文件：`preview-guidelines.md`、Step 5、Step 6 → 驗證：重跑 I04 的試驗案例，看那 4 條檢查是否變成可檢查，同時驗證者沒有修改頁面
   - 結果（2026-12-24，`ledger-replace.json`，I04-20261224-125007）：功能 10/10、美觀 34.0（上次 30.7）、P1 0；寫作者 USD 0.90 / 3.8 分鐘。驗證 18 pass / 0 fail / 2 無法檢查。**沒有驗證到 `--replace`**：這次寫規格的 subagent 在 *Assumptions* 寫「範例資料固定，所以沒有空資料的檢查」，根本沒列出需要資料副本的狀態；剩下 2 條無法檢查（C9、C10）是「捲動」，preview 沒有捲動步驟，和資料無關。原因是 `references/acceptance-spec.md` 還沒說「範例到不了的資料狀態可以用資料副本檢查」，見 D47。
+  - D47 A 之後重跑（3.26.1，I04-20261224-151116）：規格從 20 條增加到 32 條，其中 17 條在 `Start` 寫明需要的資料（空清單、60 列、55 字元的名稱等）。驗證者對這 17 條都用 `--replace` 換掉 `CustomerData.java` 的副本來渲染，結果 **32 pass / 0 fail / 0 無法檢查**。上次卡住的「捲動」改用 60 列的資料副本，搭配點擊最後幾列來檢查。版面缺陷 3 個：L1 email 被截斷、L2 第 7 列被切掉一半且沒有捲軸、L3 feedback-far 只是提示。功能 10/10、美觀 33.6、P1 0；寫作者 USD 1.09 / 6.8 分鐘，總共 USD 1.68。
 - [x] 5. 全套 preview 測試、regression、版本一致性；版本升 3.26.0（preview 91 條 0 失敗；regression、版本一致性與其他 6 套全過；commit 83112af）
