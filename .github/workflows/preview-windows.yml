@@ -1,0 +1,52 @@
+name: Preview tests on Windows
+
+# The preview script has only ever been run on macOS. This job runs the whole preview suite
+# (test/run-preview-tests.py: real renders with a JDK, ZK jars, the pinned launcher and Chrome)
+# on a Windows runner. Manual for now (D46): the first runs are expected to surface Windows
+# problems, and a job that fails on every push until they are fixed would only be noise. Once it
+# is green, add `push` with the same path filter as validate-zul.yml.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  preview:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      DO_NOT_TRACK: "1"                                   # never emit usage telemetry from CI runs
+      ZUL_WRITER_CACHE_DIR: ${{ github.workspace }}\.zwcache
+      PYTHONUTF8: "1"                                     # the reports print ← and —
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v5
+
+      # The fixtures' composers and view models must be compiled for --run-controllers.
+      - name: Compile the showcase
+        run: mvn -q -f zulwriter-showcase/pom.xml compile
+
+      # One ordinary render first: it downloads the pinned launcher and verifies its SHA-256, which
+      # is also what a user's first run does. The suite then reuses that jar.
+      - name: First render (downloads the launcher)
+        run: |
+          uv run -q --with playwright==1.59.0 python skills/zul-writer/scripts/preview-zul.py \
+            --out "$RUNNER_TEMP/first.png" zulwriter-showcase/src/main/webapp/preview-fixtures/healthy-page.zul
+          version=$(sed -n 's/^LAUNCHER_VERSION = "\(.*\)"/\1/p' skills/zul-writer/scripts/preview/common.py)
+          echo "ZUL_WRITER_LAUNCHER_JAR=$ZUL_WRITER_CACHE_DIR/launcher/$version/zk-preview-launcher.jar" >> "$GITHUB_ENV"
+
+      - name: Preview suite
+        run: uv run -q --with playwright==1.59.0 python test/run-preview-tests.py
