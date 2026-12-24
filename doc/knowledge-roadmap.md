@@ -216,10 +216,16 @@ Today it is patched reactively, one bug at a time: git history shows one-off com
 more *classes* of false positive.
 
 **Since 2026-12-02 there are two schemas**, picked by `--zk-version`: `assets/zul-10.xsd` (the patched
-10.3 schema above, also used for ZK 9) and `assets/zul-11.xsd`, copied unmodified from
-`zul-11.0.0-Beta.jar` (`metainfo/xml/zul.xsd`, version `11.0.0.202611241000`, identical to the one on
-zkoss.org apart from line endings). All three local patches above already exist upstream in the 11
-schema, so it carries no local edits. The 10.x patching history stays with `zul-10.xsd`.
+10.3 schema above, also used for ZK 9) and `assets/zul-11.xsd`, copied unmodified (line endings
+converted to LF) from the ZK `master` branch,
+`zul/src/main/resources/metainfo/xml/zul.xsd` (fetched 2026-12-24; its version stamp is still
+`11.0.0.202611241000`). It replaced the copy taken from `zul-11.0.0-Beta.jar` on 2026-12-02: upstream
+fixed hundreds of missing attributes since the Beta — 672 attribute placements added on 184 elements,
+including the `class` alias for `sclass` on every component — and dropped 95, all of `fckeditor`,
+the `flex` attribute on the borderlayout regions and a handful of others. The whole corpus gives the
+same pass/fail result under `--zk-version 11` with either copy. All three local patches above already
+exist upstream in the 11 schema, so it carries no local edits. The 10.x patching history stays with
+`zul-10.xsd`.
 
 `test/known-failures.txt` quarantines **three files** for exactly this reason — two `test/valid/*` files
 and one of the skill's own bundled assets (`kanban-board.zul`). CI is
@@ -235,7 +241,7 @@ traversed — and it was fixed. That is the pattern worth repeating: **the sweep
 symptom into a located cause.** Two families in the residue look equally systematic and are the obvious
 next candidates: **event attributes** declared on only some of the components that fire them
 (`tree onAfterRender`, `tab onSelect`, `group onOpen`, `div onUpload`), and **the `class` alias for
-`sclass`**.
+`sclass`** (accepted everywhere by `zul-11.xsd` since 2026-12-24; `zul-10.xsd` still rejects it).
 
 **Two more instances of the model-driven class, measured 2026-09-01** while building seven showcase
 pages. Both are legal ZK that renders correctly, and both are covered by option 2 below — they are
