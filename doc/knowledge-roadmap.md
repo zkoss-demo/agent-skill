@@ -227,6 +227,17 @@ same pass/fail result under `--zk-version 11` with either copy. All three local 
 exist upstream in the 11 schema, so it carries no local edits. The 10.x patching history stays with
 `zul-10.xsd`.
 
+**Decided 2026-12-24 (D48): take the removals as they are.** Each removed non-event attribute was
+rendered on 11.0.0-Beta-Eval (`preview-zul.py`; EE components through a `zkmax` 11.0.0-Beta-Eval
+project), and every one fails with `PropertyNotFoundException` (`Method setXxx not found`):
+`window defaultActionOnShow`, `row`/`group`/`groupfoot spans`, `hbox`/`box widths`, `vbox heights`,
+`north`/`center flex`, `audio align`/`autostart`/`border`, `caption src`, `detail image`,
+`listgroup checkable`, `rowlayout orient`, `script type`, `nodom sclass`, `rating`/`cropper tooltip`.
+The one removed event attribute, `comboitem onChange`, renders — but so does a made-up
+`onNoSuchEvent`, because ZK registers any `on*` attribute as a listener without checking that the
+component fires it. A render therefore cannot refute an event-attribute removal, and none was
+restored: the schema stays an unmodified copy.
+
 `test/known-failures.txt` quarantines **three files** for exactly this reason — two `test/valid/*` files
 and one of the skill's own bundled assets (`kanban-board.zul`). CI is
 green because it fails on *drift* (a new regression, or a quarantined file that now passes and must leave

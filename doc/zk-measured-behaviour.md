@@ -189,6 +189,12 @@ all of them is**, per axis.
 Non-defect worth recording: a `<button>` whose label is wider than its width does not clip in Chrome —
 the text overflows the border box and stays readable, so silence there is correct.
 
+**An unknown property fails the page; an unknown event does not.** Measured on 11.0.0-Beta-Eval
+(2026-12-24): `<window bogusAttr="x">` stops composition with `PropertyNotFoundException: Method
+setBogusAttr not found`, while `<label onNoSuchEvent="">` renders normally — any `on*` attribute is
+registered as a listener whether or not the component ever fires that event. So a render proves a
+property name wrong, but only the schema (Layer 3) catches an event name the component never sends.
+
 ---
 
 ## Toolchain and harness behaviour
