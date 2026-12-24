@@ -255,8 +255,8 @@ next candidates: **event attributes** declared on only some of the components th
 still undeclared on `grid`, `listbox`, `tree`, `combobox`, `radiogroup`, `tabbox` and `organigram`
 (declared only on `biglistbox`, `cascader`, `searchbox`), although a render on 11.0.0-Beta-Eval shows
 all seven run the listener once they have a `model`; `selectbox` and `chosenbox` with a model, the same
-components without one, and `div`, `button`, `window` do not fire it, so it is not a common event; no ticket
-exists for it, and a Jira draft waits in `tasks/zul-xsd-onafterrender-jira-draft.md` (D49). Upstream
+components without one, and `div`, `button`, `window` do not fire it, so it is not a common event; filed upstream as
+ZK-6438 (D49). Upstream
 `xmllint` still passes such a page through the inherited `xs:anyAttribute`; it is our Layer 3, which
 checks declared names, that rejects it. `tab onSelect` is still rejected but already known upstream:
 ZK's `schema-baseline.txt` lists `zulxsd.missing-attribute tab.onSelect`, so nothing to file (ZK-5366
