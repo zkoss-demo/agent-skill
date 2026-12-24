@@ -343,6 +343,20 @@ Measured on launcher 2.1.0 (design and measurements in `tasks/render-variant-des
 Step 5 tries a fix on a copy before editing the real file; Step 6's verifier may give a ViewModel
 copy different sample data, and nothing else, for a state the sample cannot reach.
 
+### D46 — Run the preview suite on Windows in CI · **decided: A**
+
+`test/run-preview-tests.py` (91 checks) drives `preview-zul.py` end to end against the fixtures in
+`zulwriter-showcase/src/main/webapp/preview-fixtures/`: each check starts the pinned launcher (JDK,
+Jetty, the project's ZK jars) and a headless Chrome, renders a page and asserts on the exit code and
+the report lines (`LAYOUT:`, `BINDINGS:`, `CLICKS:`, `REPLACED:` …). It had only ever run on macOS,
+while the scripts handle Windows paths, `javac.exe`, the launcher download and temporary copies of
+the docroot. `.github/workflows/preview-windows.yml` runs the suite on `windows-latest`: manually
+at first, then on push and pull request once it was green. The first run passed 88 of 91; the three
+failures were the tests' own Mac assumptions (a path compared as text, launcher 2.0.0 expected in
+`~/.cache`, pixel counts matched exactly), fixed in the tests. A run takes about 16 minutes
+(measured: 7 s median per check against 3 s for one render on a Mac), because every render starts a
+fresh JVM and browser.
+
 ### D47 — The spec lists states the sample data never shows · **decided: A**
 
 The first I04 run on 3.26.0 never used `--replace`: the spec writer wrote "the sample data is fixed,

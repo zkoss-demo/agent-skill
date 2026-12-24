@@ -9,8 +9,9 @@ made repeatable.
 Scope is the **CLI contract** -- exit codes, the stdout blocks, the flags. The rendering engine
 underneath has its own JUnit suite in the zkidea repo; this does not duplicate it.
 
-Local only, never on the push path: needs a JDK, the project's ZK jars, a launcher jar and a
-headless browser. See tasks/zul-writer-skill-test-plan.md in the zkidea repo.
+Needs a JDK, the project's ZK jars (`mvn -f zulwriter-showcase/pom.xml compile`), a launcher jar
+and a headless browser. CI runs it on Windows only (.github/workflows/preview-windows.yml, D46);
+on macOS it is run locally. See tasks/zul-writer-skill-test-plan.md in the zkidea repo.
 
     ZUL_WRITER_LAUNCHER_JAR=/path/to/zk-preview-launcher-1.0.2.jar python3 test/run-preview-tests.py
 

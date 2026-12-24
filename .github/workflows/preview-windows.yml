@@ -1,5 +1,6 @@
 name: Preview tests on Windows
 
+# What the suite checks and why it runs here: D46 in doc/decisions.md.
 # The preview script has only ever been run on macOS. This job runs the whole preview suite
 # (test/run-preview-tests.py: real renders with a JDK, ZK jars, the pinned launcher and Chrome)
 # on a Windows runner. It ran manually first (D46); the first run surfaced three checks with Mac
