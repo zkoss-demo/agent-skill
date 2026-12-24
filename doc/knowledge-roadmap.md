@@ -251,7 +251,13 @@ false-positive" to a cause in the *walker* rather than the schema — `xs:simple
 traversed — and it was fixed. That is the pattern worth repeating: **the sweep turned a quarantined
 symptom into a located cause.** Two families in the residue look equally systematic and are the obvious
 next candidates: **event attributes** declared on only some of the components that fire them
-(`tree onAfterRender`, `tab onSelect`, `group onOpen`, `div onUpload`), and **the `class` alias for
+(`tree onAfterRender`, `tab onSelect`, `group onOpen`, `div onUpload`). Status on `zul-11.xsd` (2026-12-24): `group onOpen` is accepted; `tree
+onAfterRender` is still rejected although a render on 11.0.0-Beta-Eval shows the listener runs (a
+`<tree model=…>` whose `onAfterRender` sets a label shows the new text) — a confirmed false positive
+to report upstream; `tab onSelect` is still rejected and unconfirmed, because a `--click` on the
+second tab fired neither the tab's nor the tabbox's listener before the capture, so that probe proves
+nothing; `div onUpload` is rejected and has no corpus page behind it (`zk-5793.zul` uses `<button
+upload>` and `<dropupload>`), so it may never have been a false positive, and **the `class` alias for
 `sclass`** (accepted everywhere by `zul-11.xsd` since 2026-12-24; `zul-10.xsd` still rejects it).
 
 **Two more instances of the model-driven class, measured 2026-09-01** while building seven showcase
