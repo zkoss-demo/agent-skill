@@ -17,6 +17,7 @@ jobs:
       DO_NOT_TRACK: "1"                                   # never emit usage telemetry from CI runs
       ZUL_WRITER_CACHE_DIR: ${{ github.workspace }}\.zwcache
       PYTHONUTF8: "1"                                     # the reports print ← and —
+      PYTHONUNBUFFERED: "1"                               # one log timestamp per check, to see which are slow
     defaults:
       run:
         shell: bash
