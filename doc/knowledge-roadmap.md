@@ -252,8 +252,10 @@ traversed — and it was fixed. That is the pattern worth repeating: **the sweep
 symptom into a located cause.** Two families in the residue look equally systematic and are the obvious
 next candidates: **event attributes** declared on only some of the components that fire them
 (`tree onAfterRender`, `tab onSelect`, `group onOpen`, `div onUpload`). Status on `zul-11.xsd` (2026-12-24): `group onOpen` is accepted. `onAfterRender` is
-still undeclared on `grid`, `listbox` and `tree` (declared only on `biglistbox`, `cascader`,
-`searchbox`), although a render on 11.0.0-Beta-Eval shows all three run the listener; no ticket
+still undeclared on `grid`, `listbox`, `tree`, `combobox`, `radiogroup`, `tabbox` and `organigram`
+(declared only on `biglistbox`, `cascader`, `searchbox`), although a render on 11.0.0-Beta-Eval shows
+all seven run the listener once they have a `model`; `selectbox` and `chosenbox` with a model, the same
+components without one, and `div`, `button`, `window` do not fire it, so it is not a common event; no ticket
 exists for it, and a Jira draft waits in `tasks/zul-xsd-onafterrender-jira-draft.md` (D49). Upstream
 `xmllint` still passes such a page through the inherited `xs:anyAttribute`; it is our Layer 3, which
 checks declared names, that rejects it. `tab onSelect` is still rejected but already known upstream:
