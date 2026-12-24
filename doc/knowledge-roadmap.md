@@ -251,13 +251,15 @@ false-positive" to a cause in the *walker* rather than the schema — `xs:simple
 traversed — and it was fixed. That is the pattern worth repeating: **the sweep turned a quarantined
 symptom into a located cause.** Two families in the residue look equally systematic and are the obvious
 next candidates: **event attributes** declared on only some of the components that fire them
-(`tree onAfterRender`, `tab onSelect`, `group onOpen`, `div onUpload`). Status on `zul-11.xsd` (2026-12-24): `group onOpen` is accepted; `tree
-onAfterRender` is still rejected although a render on 11.0.0-Beta-Eval shows the listener runs (a
-`<tree model=…>` whose `onAfterRender` sets a label shows the new text) — a confirmed false positive
-to report upstream; `tab onSelect` is still rejected and unconfirmed, because a `--click` on the
-second tab fired neither the tab's nor the tabbox's listener before the capture, so that probe proves
-nothing; `div onUpload` is rejected and has no corpus page behind it (`zk-5793.zul` uses `<button
-upload>` and `<dropupload>`), so it may never have been a false positive, and **the `class` alias for
+(`tree onAfterRender`, `tab onSelect`, `group onOpen`, `div onUpload`). Status on `zul-11.xsd` (2026-12-24): `group onOpen` is accepted. `onAfterRender` is
+still undeclared on `grid`, `listbox` and `tree` (declared only on `biglistbox`, `cascader`,
+`searchbox`), although a render on 11.0.0-Beta-Eval shows all three run the listener; no ticket
+exists for it, and a Jira draft waits in `tasks/zul-xsd-onafterrender-jira-draft.md` (D49). Upstream
+`xmllint` still passes such a page through the inherited `xs:anyAttribute`; it is our Layer 3, which
+checks declared names, that rejects it. `tab onSelect` is still rejected but already known upstream:
+ZK's `schema-baseline.txt` lists `zulxsd.missing-attribute tab.onSelect`, so nothing to file (ZK-5366
+is closed without the attribute). `div onUpload` is rejected and has no corpus page behind it
+(`zk-5793.zul` uses `<button upload>` and `<dropupload>`), so it may never have been a false positive, and **the `class` alias for
 `sclass`** (accepted everywhere by `zul-11.xsd` since 2026-12-24; `zul-10.xsd` still rejects it).
 
 **Two more instances of the model-driven class, measured 2026-09-01** while building seven showcase
