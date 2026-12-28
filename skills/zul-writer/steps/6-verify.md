@@ -38,9 +38,8 @@ the DOM and decide:
   control does not exist. Say which; a missing control the request asked for is a **fail**. A state
   the sample data cannot reach is not this: see *Data the sample cannot reach* below.
 
-**Layout defects are recorded once each, apart from the checks.** In every render, note any
-`LAYOUT:` finding other than `below-fold`, `flat-buttons` and `empty-fill`, and any text you can see
-is cut off. States after a step are where these hide, and Step 5 renders only the first paint when
+**Layout defects are recorded once each, apart from the checks.** In every render, record
+every `LAYOUT:` finding not tagged `[prompt]`, and any text you can see is cut off. States after a step are where these hide, and Step 5 renders only the first paint when
 this step follows. A defect is one element with one finding (`grid.z-grid-body` rows-out-of-view):
 list it once, as `L1`, `L2` …, with the finding quoted and the checks whose renders showed it. It
 does not change those checks' verdicts — a check passes or fails on its own `Expect` — so one short
@@ -59,10 +58,19 @@ file it reads and the one thing it changes: never the page, never a method's log
 project's own files. Its result line ends with `(data copy: <what was changed>)`, so the writer can
 tell which states the shipped sample never shows.
 
-**Result file:** `<page-name>.acceptance-result.md` beside the spec: one line per check, `C2 | fail |
-seen …`; a *Layout defects* section, one line per defect, `L1 | grid.z-grid-body rows-out-of-view
-"0 of 1 rows in view" | seen in C5, C8, C9`; then the counts (checks pass / fail / cannot check,
-layout defects open) and the round number.
+**Result file:** `<page-name>.acceptance-result.md` beside the spec, under a `## Round 1` heading: one
+line per check, `C2 | fail | seen …`; a *Layout defects* section, one line per defect, `L1 |
+grid.z-grid-body rows-out-of-view "0 of 1 rows in view" | seen in C5, C8, C9`. Round 2 is a
+`## Round 2` section with the re-run checks only. Then check the file, which counts and numbers the
+rounds itself:
+
+```bash
+uv run <skill-base-dir>/scripts/check-acceptance.py <page>.acceptance.md <page>.acceptance-result.md
+```
+
+Exit code 1 lists what is malformed (a check without a line, a fail without `seen <value>`); the
+verifier fixes the file before reporting. Its `CHECKS:` and `LAYOUT_DEFECTS:` lines are the counts
+the final report quotes.
 
 ## Fix, then a second round
 
@@ -75,16 +83,14 @@ and name it in the report as a choice the request did not make.
 
 Then start **another new** verifier for round 2, in the foreground again. It is not optional, and
 your own render of the fixed state does not replace it. **A fail is fixed only when a verifier saw it
-pass.** Round 2 runs, from the same spec:
+pass.** Round 2 runs, from the same spec, the checks the script lists after round 1: `ROUND2_FAILED:` (every
+check that failed) and `ROUND2_LAYOUT:` (one check per layout defect, the render that showed it). Add
+the one thing it cannot see: every check whose *Steps* or *Expect* names a control or a value that a
+failed check names — a fix to the Quantity handler can break another check that types into Quantity.
+A new defect any round 2 render shows is added as a new `L`.
 
-- every check that failed in round 1;
-- every check whose *Steps* or *Expect* names a control or a value that one of those failed checks
-  names — a fix to the Quantity handler can break another check that types into Quantity;
-- for each layout defect, one check from its *seen in* list — the render that showed it — not all of
-  them; a new defect any round 2 render shows is added as a new `L`.
-
-Give it the round 1 result file so it can pick those checks; it appends a round 2 section to the
-result file. Two rounds at most: whatever still fails goes into the final report as an open defect,
+Give the verifier the round 1 result file and that list; it appends a `## Round 2` section to the
+result file and runs the script again. Two rounds at most: whatever still fails goes into the final report as an open defect,
 with what you tried. When round 1 has no fail, there is no round 2. **Make every change before the
 last round**; an edit after it is one no verifier saw, so list each such edit in the report as
 *unverified*.
@@ -97,5 +103,5 @@ independent.
 
 ## Report
 
-Quote the result counts of the last round (pass / fail / cannot check, layout defects open), list
+Quote the script's `CHECKS:` and `LAYOUT_DEFECTS:` lines for the last round, list
 every assumption from the spec, and every fail and layout defect still open.

@@ -23,9 +23,9 @@ itself (ZK version, edition, theme, density, the project's and the page's patter
 `inspect-project.py`, which you can still run for the full fact list) and prints JSON:
 
 - `answered` — settled, with where each answer came from. Do not ask these.
-- `ask` — the questions still open, each with 2–4 options and a short header, ready to hand to your
-  question tool as they stand (Claude Code: AskUserQuestion, at most 4 per call — split a longer list).
-  Do not reword the options or add "(Recommended)": MVC and MVVM are offered with equal weight on purpose.
+- `ask` — the questions still open, ready for your question tool as they stand (Claude Code:
+  AskUserQuestion); `batches` groups their ids into calls.
+- `instructions` — rules for handling this output; follow them.
 - `notes` — follow-ups to act on now, e.g. fetching ZK 11's utility-class list
   ([references/marble-utility-classes.md](../references/marble-utility-classes.md), *Fetching the list*)
   or reading [references/charts-guidelines.md](../references/charts-guidelines.md) before chart code.
@@ -46,10 +46,10 @@ What the answers mean for the page:
 ## When there is no one to ask
 
 A scripted run, a batch job or a user who has gone quiet is not a reason to stop, and not a licence
-to invent answers: run `clarify.py` with `--unattended`. It asks nothing; every open question takes
-its default and is listed under `defaults_used`, and purpose and layout, which have no default, are
-listed under `unresolved` for you to settle from the request. [references/unattended-defaults.md](../references/unattended-defaults.md)
-says why each default is what it is. **Name every default you used, in the final report.**
+to invent answers: run `clarify.py` with `--unattended`. It asks nothing and prints each default it
+used with its reason (`defaults_used`); for `unresolved` items, settle them from the request and say
+how. The pattern follows a unanimous project, unattended or not (D16, D50 in the repository's
+`doc/decisions.md`).
 
 ## Before any markup: the acceptance spec
 

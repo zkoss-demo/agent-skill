@@ -6,7 +6,7 @@ clarify.py turns Step 1's question list into a decision the script makes: what t
 already answers is not asked, what the agent read out of the request is passed in, and only
 the rest is printed as questions shaped for a question tool (2-4 options, header <= 12 chars).
 These checks pin which questions survive for each kind of project, and that --unattended
-applies the defaults in references/unattended-defaults.md instead of asking.
+applies the defaults instead of asking.
 
 No browser, no network, no build. Run with:
     python3 test/run-clarify-tests.py
@@ -154,16 +154,29 @@ def check_unattended_follows_a_unanimous_project():
     assert out["defaults_used"] == [], out
 
 
-def check_the_defaults_doc_matches_the_script():
-    """unattended-defaults.md explains the defaults; the script applies them. Keep them in step."""
-    doc = (REPO_ROOT / "skills/zul-writer/references/unattended-defaults.md").read_text(encoding="utf-8")
-    rows = {line.split("|")[1].strip(): line.split("|")[2] for line in doc.splitlines()
-            if line.startswith("| ") and line[2].isdigit()}
-    assert "**10.x**" in rows["1. ZK version"], rows
-    assert "**MVC**" in rows["3. MVC or MVVM"], rows
-    assert "**Static" in rows["4. Static or model-driven"], rows
-    assert "No default" in rows["2. Page purpose"] and "No default" in rows["5. Layout"], rows
-    assert "**Keep the project's theme and density**" in rows["7. Theme and density"], rows
+def check_questions_are_batched_for_a_question_tool():
+    out = run({"page.zul": MVC_PAGE}, "--charts", "--dense")
+    assert [i for batch in out["batches"] for i in batch] == asked(out), out
+    assert all(1 <= len(batch) <= 4 for batch in out["batches"]), out["batches"]
+    assert len(out["batches"]) == 2, out["batches"]
+
+
+def check_instructions_forbid_rewording_and_name_the_report_duty():
+    out = run({"page.zul": MVC_PAGE}, *REQUEST)
+    text = " ".join(out["instructions"])
+    assert "do not reword" in text and "(Recommended)" in text, out["instructions"]
+    assert "final report" not in text, out["instructions"]
+    out = run({"page.zul": MVC_PAGE}, "--unattended")
+    assert out["instructions"] == ["Nobody is asked. Name every entry of `defaults_used` "
+                                   "in the final report."], out["instructions"]
+    assert run({"pom.xml": pom(), "src/main/webapp/a.zul": MVVM_PAGE}, *REQUEST)["instructions"] == []
+
+
+def check_the_edition_is_answered_from_the_build_file():
+    zkex = POM.format(zk="10.3.0", extra="").replace("zkmax", "zkex")
+    assert run({"pom.xml": pom()}, *REQUEST)["answered"]["edition"] == {"value": "ee", "source": "build file"}
+    assert run({"pom.xml": zkex}, *REQUEST)["answered"]["edition"]["value"] == "pe"
+    assert run({"page.zul": MVC_PAGE}, *REQUEST)["answered"]["edition"]["value"] == "unknown"
 
 
 CHECKS = [
@@ -180,7 +193,9 @@ CHECKS = [
     ("density only when dense     ", check_density_is_asked_only_for_a_dense_page_not_yet_compact),
     ("unattended -> defaults      ", check_unattended_applies_the_documented_defaults),
     ("unattended follows project  ", check_unattended_follows_a_unanimous_project),
-    ("defaults doc matches script ", check_the_defaults_doc_matches_the_script),
+    ("questions are batched       ", check_questions_are_batched_for_a_question_tool),
+    ("instructions printed        ", check_instructions_forbid_rewording_and_name_the_report_duty),
+    ("edition answered            ", check_the_edition_is_answered_from_the_build_file),
 ]
 
 

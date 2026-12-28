@@ -145,7 +145,7 @@ fact got re-asked depended on the run. Chosen: `scripts/clarify.py` reads the pr
 `inspect-project.py`), takes what the agent read out of the request as flags, and prints only the
 questions still open, as JSON shaped for a question tool (2–4 options, header ≤ 12 characters).
 Detection always comes before asking: anything the project or the request settles is not asked.
-`--unattended` applies the `references/unattended-defaults.md` defaults instead of asking.
+`--unattended` applies the defaults in `clarify.py` (`WHY_DEFAULT`, printed as `defaults_used`) instead of asking; the former `references/unattended-defaults.md` was removed on 2026-12-28 because it restated them.
 
 - **Rejected (B): an interactive script with `input()`.** An agent runs scripts with no terminal on
   stdin, so the user has nowhere to type; only Claude Code's `!` prefix would reach it, and Gemini CLI

@@ -13,15 +13,16 @@ each question has 2-4 options and a header of at most 12 characters, so it can b
 Claude Code's AskUserQuestion as it stands. The script never prompts: an agent runs it with no
 terminal on stdin, so asking is the agent's job.
 
-With --unattended nothing is asked: each open question takes the default from
-references/unattended-defaults.md and is listed under defaults_used, except purpose and
-layout, which have no default and are listed under unresolved for the agent to settle from
-the request.
+With --unattended nothing is asked: each open question takes its default (QUESTIONS, with the
+reason in WHY_DEFAULT) and is listed under defaults_used, except purpose and layout, which
+have no default and are listed under unresolved for the agent to settle from the request.
 
 Output is one JSON object on stdout:
 
     {"answered":      {"<id>": {"value": ..., "source": ...}},
      "ask":           [{"id", "header", "question", "options": [{"label", "description"}], "default"}],
+     "batches":       [["<id>", ...]],
+     "instructions":  ["..."],
      "unresolved":    [{"id", "instruction"}],
      "defaults_used": [{"id", "value", "why"}],
      "notes":         ["..."]}
@@ -43,6 +44,8 @@ import json
 import re
 import sys
 from pathlib import Path
+
+MAX_QUESTIONS_PER_CALL = 4  # AskUserQuestion's limit
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 FACT_LINE = re.compile(r'^([A-Z_]+): (.*)$')
@@ -133,6 +136,23 @@ UNRESOLVED = {
 }
 
 
+def batches_of(question_ids: list) -> list:
+    return [question_ids[i:i + MAX_QUESTIONS_PER_CALL]
+            for i in range(0, len(question_ids), MAX_QUESTIONS_PER_CALL)]
+
+
+def instructions_for(result: dict, unattended: bool) -> list:
+    rules = []
+    if result["ask"]:
+        rules.append("Ask the questions in `ask` with your question tool, one call per list in "
+                     "`batches` (at most 4 questions each).")
+        rules.append("Hand the options over as they stand: do not reword them and do not add "
+                     "\"(Recommended)\" -- the choices are offered with equal weight on purpose.")
+    if unattended:
+        rules.append("Nobody is asked. Name every entry of `defaults_used` in the final report.")
+    return rules
+
+
 def project_facts(target: str) -> dict:
     """Run inspect-project.py in-process and keep its top-level `KEY: value` lines."""
     spec = importlib.util.spec_from_file_location("inspect_project", SCRIPTS_DIR / "inspect-project.py")
@@ -210,13 +230,19 @@ def plan(facts: dict, args) -> dict:
 
     theme = facts.get("THEME", "default")
     density = facts.get("DENSITY", "not set")
+    edition = facts.get("ZK_EDITION", "")
+    if edition:
+        answered["edition"] = {"value": first_word(edition),
+                               "source": "default" if edition.startswith("unknown") else "build file"}
+
     answered["theme"] = {"value": f"{first_word(theme)}, density {first_word(density) if density != 'not set' else 'not set'}",
                          "source": "zk.xml" if "(from" in theme + density else "default"}
     already_compact = density.startswith("compact") or first_word(theme).endswith("_c")
     if args.dense and not already_compact:
         open_ids.append("density")
 
-    result = {"answered": answered, "ask": [], "unresolved": [], "defaults_used": [], "notes": notes}
+    result = {"answered": answered, "ask": [], "batches": [], "instructions": [],
+              "unresolved": [], "defaults_used": [], "notes": notes}
     for qid in open_ids:
         spec = QUESTIONS[qid]
         if not args.unattended:
@@ -231,6 +257,8 @@ def plan(facts: dict, args) -> dict:
             result["defaults_used"].append({"id": qid, "value": spec["default"], "why": WHY_DEFAULT[qid]})
     if args.unattended and "density" in open_ids:
         notes.append("Compact density exists: Marble's compact for ZK 11+, iceblue_c for ZK 10 and earlier.")
+    result["batches"] = batches_of([question["id"] for question in result["ask"]])
+    result["instructions"] = instructions_for(result, args.unattended)
     return result
 
 

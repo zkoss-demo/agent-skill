@@ -26,7 +26,7 @@ built. Only on a platform with no subagents, write the spec yourself now, before
 after you have started the markup except to answer a question the user answered.
 
 **Where.** `<page-name>.acceptance.md` in the current working directory, beside where the preview
-image goes (`order.zul` → `./order.acceptance.md`). Not under `src/`: it is not part of the app.
+image goes (`order.zul` → `./order.acceptance.md`).
 
 **Format.**
 
@@ -61,6 +61,10 @@ image goes (`order.zul` → `./order.acceptance.md`). Not under `src/`: it is no
   it blank, Complete → Completed" turns a request that is silent about blank lines into a rule that
   blank lines are fine, and the page that sensibly refuses them then fails.
 
+Then run `uv run <skill-base-dir>/scripts/check-acceptance.py <page-name>.acceptance.md` and fix what
+it lists (columns, repeated ids, more than 40 checks, no *Assumptions*, a path under `src/`).
+**Step 1 is not finished until it prints `ACCEPTANCE_SPEC: ok`.**
+
 ## 2. The checks every spec contains
 
 List what the page will have, from the request, then add **every** check below that applies. These
@@ -82,7 +86,7 @@ review misses.
 Then add the checks the request itself states ("the Save button is disabled until…"), and one
 first-paint check of what must be visible without any step.
 
-**At most 40 checks.** Step 6 renders the page once per check, so the cost of verification grows
+**At most 40 checks** (the script enforces it). Step 6 renders the page once per check, so the cost of verification grows
 with the count. Fill the 40 in this order:
 
 1. One check for each row of the table above that applies, using the case most likely to break (for
