@@ -24,7 +24,18 @@ VALUE_EVENTS = {"selectedItem": "onSelect", "selectedIndex": "onSelect", "select
                 "value": "onChange", "checked": "onCheck", "open": "onOpen"}
 
 
-def find_inline_styles(file_path: Path) -> list[str]:
+def declares_only_class_inputs(style: str, class_tokens: list[str],
+                               utility_inputs: dict[str, set[str]]) -> bool:
+    """True when every declaration in `style` sets a custom property that one of the
+    element's utility classes lists in its manifest `inputs` -- the one inline style a
+    class cannot replace, because the value is the page's own (style="--zk-cols: 3")."""
+    accepted = set().union(*(utility_inputs.get(token, set()) for token in class_tokens))
+    properties = [declaration.split(":", 1)[0].strip()
+                  for declaration in style.split(";") if declaration.strip()]
+    return bool(properties) and all(name in accepted for name in properties)
+
+
+def find_inline_styles(file_path: Path, utility_inputs: dict[str, set[str]] | None = None) -> list[str]:
     """
     Layer 5 (advisory): report static style="..." attributes.
 
@@ -37,7 +48,11 @@ def find_inline_styles(file_path: Path) -> list[str]:
 
     This is a convention rather than a correctness question, and a page may have a
     defensible one-off, so this layer reports and never fails the run.
+
+    `utility_inputs` (ZK 11+, see load_utility_inputs) exempts a style that only sets the
+    custom properties a utility class on the same element takes as input.
     """
+    utility_inputs = utility_inputs or {}
     notes = []
     try:
         try:
@@ -56,6 +71,9 @@ def find_inline_styles(file_path: Path) -> list[str]:
             for attr_name, attr_value in elem.attrib.items():
                 local = attr_name.split('}')[-1] if '}' in attr_name else attr_name
                 if local != "style" or DYNAMIC_STYLE_VALUE.search(attr_value or ""):
+                    continue
+                class_tokens = (elem.get("sclass") or elem.get("class") or "").split()
+                if declares_only_class_inputs(attr_value or "", class_tokens, utility_inputs):
                     continue
                 line_str = f"Line {elem.sourceline}: " if use_lxml and hasattr(elem, 'sourceline') else ""
                 value = " ".join((attr_value or "").split())

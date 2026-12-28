@@ -20,10 +20,9 @@ settled the layout — no `setModel()`, no getter backing a bound `model` yet �
 **Read *MVVM binding pitfalls* and *A tree model's root is not a row* in
 [references/controller-guidelines.md](../references/controller-guidelines.md) before writing a
 ViewModel** — each broke a running page that every check passed: take a typed value from the
-component (`v=self.value` or a bound property), never from the event; every extra `@command` argument
-has a key other than `value`; notify the property the expression reads, and a computed getter with
-its source; a dropdown repeated per row gets its own model; a tree's visible top item is a child of
-the model's root.
+component (`v=self.value` or a bound property), never from the event; notify the property the
+expression reads, and a computed getter with its source; a dropdown repeated per row gets its own
+model; a tree's visible top item is a child of the model's root.
 
 **Cross-check the wiring against the ZUL before you finish** — Layer 7:
 
@@ -31,11 +30,7 @@ the model's root.
 uv run <skill-base-dir>/scripts/validate-zul.py <path-to-zul> --controller <path-to-controller>
 ```
 
-It reports what nothing else in this workflow can see: a `@Wire` field typed as a different
-component than the id it names, or naming an id no component declares (both leave the field null:
-`NullPointerException` on first use), an `@command('x')` the ViewModel has no command for, a
-`doAfterCompose` that never calls `super`, and a controller with no handler at all. **A silent
-Layer 7 is not a guarantee of correct wiring.**
+It reports what nothing else in this workflow can see; its `✓ PASS` line says what it does not check.
 
 **Then confirm it on the rendered page**: add `--listeners` in Step 5 to list what every component's
 events reach, with the ones that can never run first. See *Event listeners* in

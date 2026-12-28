@@ -32,7 +32,8 @@ When writing a ViewModel for the MVVM pattern:
 
 ### MVVM binding pitfalls
 
-Each of these passed Step 3, Layer 7 and `BINDINGS:`, and broke the running page.
+Each of these passed Step 3, Layer 7 and `BINDINGS:`, and broke the running page — except the
+`@command` key rule, which Layer 9 now fails.
 
 - **Do not read `event.value` of an input's `onChange`.** `onChange="@command('x', v=event.value)"` on
   a number input delivered the value as a String (`"4"`), so a Java `v instanceof Number` check
@@ -42,12 +43,7 @@ Each of these passed Step 3, Layer 7 and `BINDINGS:`, and broke the running page
   so an `instanceof BigDecimal` check turned every typed amount into null and the field was blanked.
   Take the component's converted value (`amount=self.value`, or the box's `getValue()`), never the
   event's.
-- **Every extra `@command` argument needs a `key=`, and the key is never `value`.** The command name
-  is the annotation's unnamed argument, stored under the default key `value`, and ZK keeps only the last
-  unnamed argument: `@command('save', item)` loads without error but loses `'save'` — the command
-  name becomes the value of `item`. A key named `value` collides with the command name instead:
-  `@command('x', value=self.value)` is rejected at load (`only allow one string of @command`).
-  Write `@command('x', picked=self.value)`.
+- **Every extra `@command` argument needs a `key=`, and the key is never `value`.**
 - **Notify the property the bound expression reads.** Notifying a name only refreshes expressions that
   read that name. `@load(vm.rowTotal(row))` did not refresh when the code notified the row's
   `total`. Bind a row property (`@load(row.total)`) and notify it on the row

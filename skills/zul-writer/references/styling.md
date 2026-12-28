@@ -59,7 +59,7 @@ others `z-button-outlined` or `z-button-text`, and a destructive one `z-button-o
 Cancel, Add line and week navigation written with it were read as competing with the main action.
 ZK 10 and earlier have none of these classes; write your own `sclass` there.
 
-## Theme and density (Step 1, question 7)
+## Theme and density (Step 1, the `density` question)
 
 Read the project's `THEME:` and `DENSITY:` lines from `inspect-project.py`. For a data-dense page
 not already `compact`, suggest:

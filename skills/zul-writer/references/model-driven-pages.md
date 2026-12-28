@@ -1,6 +1,6 @@
 # Model-Driven Pages: Write the Data In, Then Take It Out
 
-Read this when Step 1 question 4 was answered *model-driven*, when moving a page's data into its
+Read this when Step 1's `data` question was answered *model-driven*, when moving a page's data into its
 controller, or when the page has a `<charts>`. Step numbers refer to the files in [steps/](../steps/).
 
 A page whose values come from a controller cannot show you itself until that controller runs. Until
@@ -60,21 +60,10 @@ order:
    the Composer wires the component by its `id` and calls `setModel(...)`, so the ZUL keeps the
    `id` and gains nothing else.
 
-   **A `<template name="model">` is the exception, and the two patterns read it differently.** A
-   template repeats markup per item, so it needs an expression whichever pattern the page is:
+   A `<template name="model">` is the exception, and the two patterns read it differently
+   (`@load(node.data.name)` or `${each.data.name}`): *Reading the model inside a `<template
+   name="model">`* in [controller-guidelines.md](controller-guidelines.md).
 
-   | Page | Inside the template | The template variable |
-   |---|---|---|
-   | MVVM | `@load(node.data.name)` | the binder honours `var="node"` |
-   | MVC | `${each.data.name}` — plain EL | always `each`; a custom `var` is **silently ignored** |
-
-   Get that the wrong way round and it costs a round, because an unresolvable variable renders as
-   **empty text rather than an error**: `${node.data.name}` on an MVC tree produced a tree with
-   correct structure, indentation, open state and selection, and every label blank. Only a probe
-   with `${each.name}` gave a real message — `Property 'name' not found on type DefaultTreeNode` —
-   which is also what names the second half of the rule: for a **grid or listbox** template `each`
-   is the item itself (`${each.action}`), but for a **tree** it is the `TreeNode`, so the data is
-   one hop further in (`${each.data.action}`).
 3. **Delete the literal rows.** They are not harmless leftovers. Setting a model — bound or through
    `setModel()`, full or empty — **discards the rows written in the markup**, silently and with no
    warning, so the page renders correctly while the markup keeps rows that display nothing. Nobody
@@ -92,12 +81,7 @@ order:
    (MVC sets it by id) or literal rows replaced by a model and a template. Anything else is listed
    with its path and exits 1: undo it, or make it as a separate edit after the extraction render.
 
-**Layer 2 may fail here with `Missing child element(s)`** on a `<tree>`, `<listbox>` or `<grid>`
-that now holds only a `<template>`. The bundled XSD is stricter than ZK; the failure carries a
-`Hint:` naming the one element that satisfies it (an empty `<treechildren/>`, `<listhead/>` or
-`<columns/>`, which render no header). An empty element is not a literal row, and the model still fills the component.
-
-Then re-render once with `--run-controllers` to confirm it did not. That render checks the
+Then re-render once with `--run-controllers` to confirm the page did not shift. That render checks the
 extraction, not the layout, so it is not a fix round — and anything it does find is fixed on Pass
 2's own budget, not on what is left of Pass 1's. See *How many rounds* in [steps/5-preview-review.md](../steps/5-preview-review.md).
 

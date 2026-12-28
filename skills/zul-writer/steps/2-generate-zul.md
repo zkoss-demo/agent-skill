@@ -13,7 +13,8 @@ instead of the request.
    Prefer ZK components over native HTML; use `<borderlayout>`, `<vlayout>`, `<hlayout>` for layout.
 2. **Style through classes, not `style` attributes.** Order of preference, top first: the
    component's own `hflex`/`vflex`/`width`/`spacing` → on ZK 11+ a Marble utility class (names only
-   from the Step 1 manifest, the ZK 11 note in [1-clarify.md](1-clarify.md)) → a prefixed page class in **one** `<style>` element (not `<?style ?>`),
+   from the manifest Step 1's `notes` line points to, [marble-utility-classes.md](../references/marble-utility-classes.md))
+   → a prefixed page class in **one** `<style>` element (not `<?style ?>`),
    attached with `sclass` → an inline `style` only for a value that exists at runtime
    (`style="@load(...)"`). A `style` attribute outranks every stylesheet rule, so the page can no
    longer be themed and no `:hover`/`@media` rule reaches it. When a class seems not to work, the
@@ -23,15 +24,13 @@ instead of the request.
    or attribute you have not used before:
 
    ```bash
-   uv run <skill-base-dir>/scripts/validate-zul.py --describe <component> [--attr <name>] --zk-version <detected-version>
+   uv run <skill-base-dir>/scripts/validate-zul.py --describe <component> [--attr <name>]
    # Does <charts> take sclass?  -> no: className or zclass
    # Does <togglebutton> exist in ZK 10?  -> no such component
    ```
 
-   The usual failure is not ignorance of how to build a grid but picking the wrong one of three
-   half-remembered spellings; validation catches that a whole round later. An attribute absent from
-   the printed list is not accepted. `--zk-version` picks `zul-11.xsd` for 11+, `zul-10.xsd`
-   otherwise; there is no ZK 9 schema, so for ZK 9 its absences are suggestive, not conclusive.
+   The usual failure is picking the wrong one of three half-remembered spellings; validation catches
+   that a whole round later. An attribute absent from the printed list is not accepted.
 4. **ZK documentation**: the `zk-doc` MCP server (`search_zk_docs`) if available, and the
    [ZK Javadoc](https://www.zkoss.org/javadoc/latest/zk/) for properties and events.
 5. **Best practices**:
@@ -44,8 +43,7 @@ instead of the request.
      (*Button variants* in [references/styling.md](../references/styling.md)). Not
      `z-button-secondary`, a dark fill that competes with the main action. A row of navigation
      buttons with no main action is outlined too.
-   - **Never put `--` inside an XML comment** — it is a hard parse error. Write separators with `=`:
-     `<!-- ===== Left column ===== -->`.
+   - **No `--` inside an XML comment**: a parse error, and Layer 1 names the fix.
 6. **MVVM binding expressions** — ZK reads `@load(...)` as `value=<EL>, key=<EL>, …` (no `${}`;
    extra `key=` pairs are command or converter arguments), so a bare `=` inside the expression
    splits it: the annotation silently gets no value (`loadExpr is null` once the binder runs) or
@@ -55,17 +53,15 @@ instead of the request.
    - Concatenate with `+=` only inside its own parentheses: `@load((vm.count += ' items'))`,
      `@load(inv.overdue ? (inv.days += ' days') : 'Not due')`. For formatting, prefer a getter.
    - Quote strings with `'…'` inside the `"…"` attribute, never `\'` (a parse error).
-   - `@command('save', item=each)` goes on an `onXxx` event attribute only; value attributes take
-     `@load`/`@bind`/`@save`.
-   Anything else: `search_zk_docs` "EL expression data binding". Step 5's `BINDINGS:` checks
-   every annotation with ZK's own parser. Rules that check cannot see (command arguments, notifying a
-   bound expression): *MVVM binding pitfalls* in
-   [references/controller-guidelines.md](../references/controller-guidelines.md).
+   - `@command` goes on an `onXxx` event attribute only; Layer 9 judges that and its argument keys.
+   Anything else: `search_zk_docs` "EL expression data binding". Step 5's `BINDINGS:` checks every annotation
+   with ZK's own parser. What no check sees (notifying a bound expression): *MVVM binding pitfalls*
+   in [references/controller-guidelines.md](../references/controller-guidelines.md).
 
 ## Model-driven pages: write the data in, then take it out
 
-Read [references/model-driven-pages.md](../references/model-driven-pages.md) when question 4 was
-answered *model-driven*, when moving a page's data into its controller, or when the page has a
+Read [references/model-driven-pages.md](../references/model-driven-pages.md) when Step 1's `data`
+question was answered *model-driven*, when moving a page's data into its controller, or when the page has a
 `<charts>`. In short: literal data first, settle the layout in Step 5, then move the data into the
 controller and re-render with `--run-controllers` — except a chart, whose data is in the controller
 from the first render, and an existing page whose controller already compiles, which has nothing to

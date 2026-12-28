@@ -32,6 +32,15 @@ def find_utility_manifest(zk_version: str) -> Path | None:
     return max(same_line, key=lambda m: m.stat().st_mtime) if same_line else None
 
 
+def load_utility_inputs(manifest: Path | None) -> dict[str, set[str]]:
+    """Class name -> the custom properties it reads (its manifest `inputs`), for the few
+    classes that take any, e.g. z-grid-cols-auto reads --zk-cols."""
+    if manifest is None:
+        return {}
+    classes = json.loads(manifest.read_text(encoding="utf-8")).get("classes", [])
+    return {entry["name"]: set(entry["inputs"]) for entry in classes if entry.get("inputs")}
+
+
 VSTACK_CLASS = re.compile(r'^z-vstack(?:-\w+)?$')
 HIDING_CLASSES = {"z-d-none", "z-invisible"}
 
@@ -101,6 +110,12 @@ def extract_utility_manifest(zul_path: Path, zk_version: str) -> tuple[Path | No
     return None, reason.removeprefix("error: ")
 
 
+# ZK's own vertical-alignment classes for <hlayout>, not Marble utilities. Rendered on
+# ZK 11.0.0-Beta-Eval: <hlayout sclass="z-valign-middle"> centres a 20px label beside a
+# 60px sibling (label at y=20 of the row), without it at y=0; top and bottom are the same family.
+ZK_VALIGN_CLASSES = {"z-valign-top", "z-valign-middle", "z-valign-bottom"}
+
+
 def find_unknown_utility_classes(file_path: Path, manifest: Path,
                                  element_names: set[str]) -> list[str]:
     """
@@ -108,9 +123,9 @@ def find_unknown_utility_classes(file_path: Path, manifest: Path,
 
     A misspelt utility class fails silently -- the browser ignores a class nothing
     defines, so the page renders, just without the spacing or layout the author meant.
-    Two families also start with z- and are not utilities, so they are never reported:
-    icon classes (z-icon-*) and a component's own zclass and its parts
-    (z-button, z-grid-body, ...), recognised by a schema element name after z-.
+    Three families also start with z- and are not utilities, so they are never reported:
+    icon classes (z-icon-*), a component's own zclass and its parts (z-button,
+    z-grid-body, ...), recognised by a schema element name after z-, and ZK_VALIGN_CLASSES.
     Reports and never fails: the manifest is a snapshot, and a theme of the
     project's own may add z- classes of its own.
     """
@@ -132,7 +147,8 @@ def find_unknown_utility_classes(file_path: Path, manifest: Path,
                 if local not in ("sclass", "class") or DYNAMIC_CLASS_VALUE.search(value or ""):
                     continue
                 for token in (value or "").split():
-                    if not token.startswith("z-") or token in known or token.startswith("z-icon-"):
+                    if not token.startswith("z-") or token in known or token.startswith("z-icon-") \
+                            or token in ZK_VALIGN_CLASSES:
                         continue
                     if any(token == f"z-{name}" or token.startswith(f"z-{name}-")
                            for name in element_names):

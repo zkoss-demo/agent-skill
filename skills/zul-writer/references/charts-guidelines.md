@@ -42,6 +42,6 @@ release as `ZKCHARTS_LATEST:`.
 
 **A chart is the one exception to "Step 4 holds behaviour, not data".** `<charts>` has no literal
 form, so its data belongs in the controller from the first render while the rest of the page still
-goes through the literal pass. See *A chart has no Pass 1* in Step 2.
+goes through the literal pass. See *A chart has no Pass 1* in [model-driven-pages.md](model-driven-pages.md).
 
 * Don't specify `width`: a chart is `100%` wide by default and fills its parent. Layer 9 flags it.

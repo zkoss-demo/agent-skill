@@ -3,6 +3,9 @@
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from .common import xsd_for_major
+from .xml_layers import collect_element_names
+
 
 REMOVED_ATTRIBUTES = {
     "autostart": (["audio"], "Deprecated since 7.0.0, use \"autoplay\" attribute instead."),
@@ -39,6 +42,33 @@ REMOVED_COMPONENTS = {
     "fragment": (10, "Removed since 10.2.0, use the new Client MVVM (client-bind.jar) library instead")
 }
 
+# What to write instead of a ZK 11 component on an older target (the table in
+# references/ui-to-component-mapping.md). A component absent here has no fallback to name.
+ZK11_COMPONENT_FALLBACKS = {
+    "chip": '<label sclass="..."> plus CSS',
+    "badge": '<label sclass="..."> plus CSS',
+    "breadcrumb": "<hlayout> of <a> links and separators",
+    "breadcrumbitem": "<hlayout> of <a> links and separators",
+    "daterangebox": "two <datebox> components",
+}
+
+
+def components_added_in_zk11() -> set[str]:
+    """Lower-cased names the bundled ZK 11 schema declares and the ZK 10 one does not;
+    empty when lxml is unavailable."""
+    newer, older = collect_element_names(xsd_for_major(11)), collect_element_names(xsd_for_major(10))
+    if newer is None or older is None:
+        return set()
+    return {name.lower() for name in newer - older}
+
+
+def added_in_zk11_message(component: str, major: int) -> str:
+    """Why `component` is unusable on a ZK `major` target, plus the fallback when one is known."""
+    message = f"<{component}> was added in ZK 11 and is not available in ZK {major}."
+    fallback = ZK11_COMPONENT_FALLBACKS.get(component.lower())
+    return f"{message} Use {fallback} instead." if fallback else message
+
+
 # Attributes introduced in ZK 10.x that do NOT exist in ZK 9. Flagged only
 # when validating against a pre-10 target so ZK 9 pages don't silently use
 # ZK-10-only API against the bundled 10.x schema. Verified against the ZK
@@ -69,6 +99,7 @@ def validate_version_compatibility(file_path: Path, major: int) -> tuple[bool, l
         (False, [error_messages]) if issues found
     """
     errors = []
+    new_in_zk11 = components_added_in_zk11() if major < 11 else set()
     try:
         # Try to use lxml for line numbers if available
         try:
@@ -97,6 +128,9 @@ def validate_version_compatibility(file_path: Path, major: int) -> tuple[bool, l
                 removed_in, hint = REMOVED_COMPONENTS[tag_lower]
                 if major >= removed_in:
                     errors.append(f"{line_str}Component <{tag}> is removed. {hint}")
+
+            if tag_lower in new_in_zk11:
+                errors.append(f"{line_str}Component {added_in_zk11_message(tag, major)}")
 
             # Check attributes
             for attr_name, attr_value in elem.attrib.items():

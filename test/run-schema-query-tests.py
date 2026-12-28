@@ -983,6 +983,113 @@ def check_l9_mvc_tree_template_must_go_through_data():
                       .replace("</tree>", "</listbox>").replace("treeitem", "listitem"))
     assert "each.data" not in out, out
 
+# --- Layer 5: custom properties a utility class takes as input -------------
+
+GRID_INPUT_PAGE = ('<zk>\n  <div sclass="z-d-grid z-grid-cols-auto" style="{style}"/>\n</zk>\n')
+
+
+def with_inputs_manifest(fn):
+    import json
+    with tempfile.TemporaryDirectory() as tmp:
+        manifest = Path(tmp) / "11.0.0-Beta.json"
+        manifest.write_text(json.dumps({"schemaVersion": 1, "classes": [
+            {"name": "z-d-grid", "category": "layout", "css": ""},
+            {"name": "z-grid-cols-auto", "category": "layout", "css": "",
+             "inputs": ["--zk-cols", "--zk-col-min"]}]}))
+        return fn(manifest)
+
+
+def validate_with_inputs_manifest(style):
+    return with_inputs_manifest(lambda m: validate(
+        GRID_INPUT_PAGE.format(style=style), ["--zk-version", "11", "--utility-classes", str(m)]))
+
+
+def check_l5_a_class_input_property_is_not_a_defect():
+    out, code = validate_with_inputs_manifest("--zk-cols: 3; --zk-col-min: 8rem")
+    assert "Layer 5: Inline Styles... ✓ PASS" in out, out
+
+
+def check_l5_a_property_the_class_does_not_take_is_still_reported():
+    out, code = validate_with_inputs_manifest("--zk-cols: 3; color: red")
+    assert "1 inline style attribute" in out, out
+    out, code = validate_with_inputs_manifest("--zk-other: 3")
+    assert "1 inline style attribute" in out, out
+
+
+def check_l5_the_input_fixture_in_the_valid_corpus_has_no_advisory():
+    out, code = describe_free_validate(REPO_ROOT / "test" / "valid" / "utility-class-inputs.zul")
+    assert "Layer 5: Inline Styles... ✓ PASS" in out, out
+    assert code == 0, out
+
+
+def describe_free_validate(page):
+    import os
+    result = subprocess.run([sys.executable, str(VALIDATOR), "--zk-version", "11", str(page)],
+                            capture_output=True, text=True, timeout=120,
+                            env={**os.environ, "DO_NOT_TRACK": "1"})
+    return result.stdout + result.stderr, result.returncode
+
+
+def check_l8_zk_valign_classes_are_not_unknown_utilities():
+    page = '<zk><hlayout sclass="z-valign-middle"><label value="x"/></hlayout></zk>'
+    out, code = with_manifest(KNOWN, lambda m: validate(
+        page, ["--zk-version", "11", "--utility-classes", str(m)]))
+    assert "Layer 8: Utility Classes... ✓ PASS" in out, out
+
+
+# --- A ZK 11 component on an older target -----------------------------------
+
+def check_b2_layer_4_names_the_zk10_fallback():
+    out, code = validate('<zk>\n  <chip label="a"/>\n</zk>\n', ["--zk-version", "10"])
+    assert "Component <chip> was added in ZK 11 and is not available in ZK 10" in out, out
+    assert '<label sclass="..."> plus CSS' in out, out
+    assert code == 1, out
+
+
+def check_b2_a_component_without_a_fallback_still_says_added():
+    out, code = validate('<zk>\n  <carousel/>\n</zk>\n', ["--zk-version", "10"])
+    assert "<carousel> was added in ZK 11" in out and "Use" not in out.split("Layer 4")[1].split("Layer 5")[0], out
+
+
+def check_b2_nothing_is_said_for_an_11_target():
+    out, code = validate('<zk>\n  <chip label="a"/>\n</zk>\n', ["--zk-version", "11"])
+    assert "was added in ZK 11" not in out, out
+
+
+def check_b2_describe_names_the_fallback():
+    out, code = describe("daterangebox", "--zk-version", "10")
+    assert "added in ZK 11" in out and "two <datebox> components" in out, out
+    assert code == 1, out
+    out, code = describe("chip", "--zk-version", "11")
+    assert "added in ZK 11" not in out and code == 0, out
+
+
+# --- Layer 7 hints ------------------------------------------------------------
+
+def check_m5_a_layer_7_pass_says_what_it_does_not_check():
+    out, code = validate(WIRED_PAGE, controller_text=ctrl("  @Wire\n  A detail;"))
+    assert "Layer 7: Controller Cross-Check... ✓ PASS (not checked: non-#id selectors" in out, out
+
+
+def check_d3_a_page_naming_a_controller_gets_one_hint_line():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        (root / "src" / "demo").mkdir(parents=True)
+        (root / "src" / "demo" / "Ctrl.java").write_text("package demo;\npublic class Ctrl {}\n")
+        page = root / "page.zul"
+        page.write_text('<zk><window apply="demo.Ctrl"/></zk>', encoding="utf-8")
+        import os
+        result = subprocess.run([sys.executable, str(VALIDATOR), str(page)], capture_output=True,
+                                text=True, timeout=120, env={**os.environ, "DO_NOT_TRACK": "1"})
+    hint = f"Layer 7: not run -- add --controller {root / 'src' / 'demo' / 'Ctrl.java'}"
+    assert result.stdout.count("Layer 7: not run") == 1 and hint in result.stdout, result.stdout
+
+
+def check_d3_no_hint_when_the_page_names_no_controller_source():
+    out, code = validate(WIRED_PAGE)
+    assert "Layer 7" not in out, out
+
+
 CHECKS = [
     ("describe: charts/sclass    ", check_the_charts_sclass_case),
     ("describe: unknown component", check_a_component_that_does_not_exist),
@@ -1066,6 +1173,17 @@ CHECKS = [
     ("L7: GroupsModelArray args  ", check_l7_groups_model_array_needs_four_type_arguments),
     ("L9: charts width           ", check_l9_charts_width_is_advisory),
     ("L9: MVC tree each.data     ", check_l9_mvc_tree_template_must_go_through_data),
+    ("L5: class input exempt     ", check_l5_a_class_input_property_is_not_a_defect),
+    ("L5: other property reported", check_l5_a_property_the_class_does_not_take_is_still_reported),
+    ("L5: valid fixture quiet    ", check_l5_the_input_fixture_in_the_valid_corpus_has_no_advisory),
+    ("L8: z-valign-* exempt      ", check_l8_zk_valign_classes_are_not_unknown_utilities),
+    ("L4: ZK 11 comp + fallback  ", check_b2_layer_4_names_the_zk10_fallback),
+    ("L4: ZK 11 comp, no fallback", check_b2_a_component_without_a_fallback_still_says_added),
+    ("L4: silent on an 11 target ", check_b2_nothing_is_said_for_an_11_target),
+    ("describe: added in ZK 11   ", check_b2_describe_names_the_fallback),
+    ("L7: PASS says not checked  ", check_m5_a_layer_7_pass_says_what_it_does_not_check),
+    ("L7: not-run hint           ", check_d3_a_page_naming_a_controller_gets_one_hint_line),
+    ("L7: no hint without source ", check_d3_no_hint_when_the_page_names_no_controller_source),
 ]
 
 

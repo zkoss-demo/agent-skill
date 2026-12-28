@@ -5,7 +5,8 @@ import textwrap
 from pathlib import Path
 
 from .attributes import PASS_THROUGH_ATTRIBUTE_ELEMENTS, build_attribute_map
-from .version import NEW_IN_ZK10_ATTRIBUTES, REMOVED_ATTRIBUTES, REMOVED_COMPONENTS
+from .version import (NEW_IN_ZK10_ATTRIBUTES, REMOVED_ATTRIBUTES, REMOVED_COMPONENTS,
+                      added_in_zk11_message, components_added_in_zk11)
 from .xml_layers import collect_element_names
 
 
@@ -55,6 +56,10 @@ def describe_component(component: str, attrs_asked: list[str], xsd_path: Path, m
         print(f"  The bundled schema is 10.x and no longer declares it, so this tool cannot list "
               f"its attributes. Verify those against the ZK {major} component reference.")
         return True
+
+    if actual is None and major < 11 and asked.lower() in components_added_in_zk11():
+        print(f"Component {added_in_zk11_message(asked, major)}")
+        return False
 
     if actual is None:
         print(f"Component <{asked}>: NOT FOUND in the bundled schema.")

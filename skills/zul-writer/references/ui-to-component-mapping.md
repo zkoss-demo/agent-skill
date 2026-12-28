@@ -21,7 +21,7 @@ findings feed Step 1 and Step 2.
 
 | UI Pattern | ZK Component | Notes |
 |---|---|---|
-| Vertical stack | `<vlayout>` | **Priority.** Use first for most layouts. For alignment, use CSS `text-align` in `style`. |
+| Vertical stack | `<vlayout>` | **Priority.** Use first for most layouts. For alignment, use CSS `text-align` in a page class attached with `sclass`. |
 | Horizontal row | `<hlayout>` | **Priority.** Use first for most layouts. For vertical alignment, use `z-valign-top`, `z-valign-middle`, or `z-valign-bottom`. |
 | Card grid / flex row (ZK 11+) | `<div>` with Marble utility classes | e.g. `z-d-grid z-grid-cols-3 z-gap-4`; names only from the extracted manifest (see Step 2, [steps/2-generate-zul.md](../steps/2-generate-zul.md)) |
 | Header / sidebar / content regions | `<borderlayout>` with `<north>`, `<west>`, `<center>` | Use for full-page or complex structural layouts |
@@ -104,21 +104,7 @@ Before using any component marked ZK 11+, confirm it with `validate-zul.py --des
 Put a `z-icon-*` class on `iconSclass`, or on a plain container (`<div>`, `<span>`). **Never on
 `<label>`** — validator Layer 9 fails it.
 
-| Written as | Renders |
-|---|---|
-| `<label sclass="z-icon-bell"/>` | **empty box** — `.z-label` sets a `font-family` of its own that outranks the icon rule, so `::before` asks for the glyph in a text font |
-| `<span sclass="z-icon-bell"/>` | correct |
-| `<div sclass="z-icon-bell"/>` | correct |
-| `<button iconSclass="z-icon-bell"/>` | correct |
-
-All four ask for the same glyph; only the label lacks the font to draw it. The failure looks exactly
-like a missing webfont, and it is not — the font loaded fine for every other icon on the page. If
-you see empty boxes, `--probe '[class*="z-icon-"]'`: a `::before content` that is set beside a
-`font-family` that is not the icon font means the class is on the wrong carrier, not that the
-resource 404'd. Pinned by `preview-fixtures/icon-carrier.zul`.
-
-**A right font-family does not clear the page.** There is a second cause, and the probe looks
-innocent for it: ZK's base rule is `[class*="z-icon"]{font: normal normal normal 14px/1
+**Some icons draw blank on a correct carrier.** ZK's base rule is `[class*="z-icon"]{font: normal normal normal 14px/1
 FontAwesome}`, a shorthand that also resets `font-weight` to **400**, and ZK declares family
 FontAwesome at both 900 (`fa-solid`) and 400 (`fa-regular`). Font Awesome 6 keeps most glyphs in
 the solid face only, so a modern name like `z-icon-money-bill-wave` resolves the right family, is

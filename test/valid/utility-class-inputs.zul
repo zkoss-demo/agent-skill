@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ZK 11. z-grid-cols-auto reads the zk-cols and zk-col-min custom properties, so setting them inline is the
+     one style a class cannot replace. Layer 5 must not report it (it is an advisory, so the
+     file belongs in the PASS corpus; test/run-schema-query-tests.py pins the silence). -->
+<zk>
+    <div sclass="z-d-grid z-grid-cols-auto z-gap-4" style="--zk-cols: 3; --zk-col-min: 8rem">
+        <label value="One"/>
+        <label value="Two"/>
+    </div>
+</zk>

@@ -2,14 +2,22 @@
 
 from pathlib import Path
 
+from _project import controller_files, nearest_build_file, page_controllers
 from .attributes import validate_attribute_placement
 from .authoring import check_authoring_rules, find_inline_styles
 from .common import parse_major_version, xsd_for_major
 from .controller import check_controller_contract, validate_controller_wiring
 from .runtime import validate_runtime_semantics
-from .utility import extract_utility_manifest, find_unknown_utility_classes, find_utility_manifest, find_vstack_hidden_siblings
+from .utility import (extract_utility_manifest, find_unknown_utility_classes, find_utility_manifest,
+                      find_vstack_hidden_siblings, load_utility_inputs)
 from .version import validate_version_compatibility
 from .xml_layers import collect_element_names, inject_default_namespace, validate_xml_wellformedness, validate_xsd_schema, wrap_fragment_in_zk
+
+
+# Layer 7 stays silent wherever it cannot be certain, so its PASS says what that covers.
+CONTROLLER_PASS_CAVEAT = ("not checked: non-#id selectors, base-class and collection fields, "
+                          "component families that inherit one another, pages with <include>, "
+                          "@global-command")
 
 
 def _run_layer(label: str, check, *args) -> bool:
@@ -24,6 +32,27 @@ def _run_layer(label: str, check, *args) -> bool:
     for error in errors:
         print(f"  {error}")
     return False
+
+
+def _resolve_utility_manifest(zul: Path, zk_version: str,
+                              explicit: Path | None) -> tuple[Path | None, str]:
+    """The Marble utility manifest Layers 5 and 8 read: (path, "") or (None, why missing)."""
+    manifest = explicit or find_utility_manifest(zk_version)
+    if manifest is not None:
+        return manifest, ""
+    return extract_utility_manifest(zul, zk_version)
+
+
+def _suggest_controller_flag(zul: Path) -> None:
+    """Layer 7 did not run: name the controller source the page points at, so the
+    cross-check is not skipped for want of a path."""
+    build = nearest_build_file(zul.resolve().parent)
+    root = build.parent if build else zul.resolve().parent
+    for class_name in page_controllers(zul):
+        source, _ = controller_files(root, class_name)
+        if source:
+            print(f"Layer 7: not run -- add --controller {source}")
+            return
 
 
 def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None = None,
@@ -102,9 +131,13 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None
     all_valid &= _run_layer(f"Layer 4: ZK {major} Compatibility{parsed_from}",
                             validate_version_compatibility, active_path, major)
 
+    # Layer 5 and Layer 8 read the same manifest, so it is resolved once, up front.
+    manifest, why_missing = (_resolve_utility_manifest(file_path, zk_version, utility_manifest)
+                             if major >= 11 else (None, ""))
+
     # Layer 5: Inline Styles (advisory -- reports, never fails; see find_inline_styles)
     print("Layer 5: Inline Styles... ", end="")
-    inline_styles = find_inline_styles(active_path)
+    inline_styles = find_inline_styles(active_path, load_utility_inputs(manifest))
     if not inline_styles:
         print("✓ PASS")
     else:
@@ -118,9 +151,11 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None
     # Layer 6: Runtime Semantics
     all_valid &= _run_layer("Layer 6: Runtime Semantics", validate_runtime_semantics, active_path)
 
-    # Layer 7: Controller Cross-Check -- only when a controller is named, so the
-    # default output shape stays exactly what it has always been.
-    if controller is not None:
+    # Layer 7: Controller Cross-Check -- only when a controller is named; without one the
+    # default output gains a single line, and only when the page names a controller source.
+    if controller is None:
+        _suggest_controller_flag(file_path)
+    else:
         print("Layer 7: Controller Cross-Check... ", end="")
         if not controller.exists():
             print("✗ FAIL")
@@ -137,7 +172,7 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None
                 contract_errors, contract_advisories = check_controller_contract(active_path, controller)
                 errors = errors + contract_errors
                 if not errors and not contract_advisories:
-                    print("✓ PASS")
+                    print(f"✓ PASS ({CONTROLLER_PASS_CAVEAT})")
                 elif not errors:
                     print(f"⚠ {len(contract_advisories)} advisory")
                 else:
@@ -150,12 +185,8 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None
 
     # Layer 8: Marble utility classes -- ZK 11+ only, so the output shape for
     # every earlier target stays what it has always been. Advisory, never fails.
-    if parse_major_version(zk_version) >= 11:
+    if major >= 11:
         print("Layer 8: Utility Classes... ", end="")
-        manifest = utility_manifest or find_utility_manifest(zk_version)
-        why_missing = ""
-        if manifest is None:
-            manifest, why_missing = extract_utility_manifest(file_path, zk_version)
         element_names = collect_element_names(default_xsd)
         notes, footer = find_vstack_hidden_siblings(active_path), []
         if manifest is None:

@@ -79,7 +79,7 @@ to read from the renders.
   marked too (a `constraint` turns its border red; a message in a label needs an error `sclass` on
   the input), and a required field is marked before the first submit.
 - **Figures in a column line up**: amounts and times use `font-variant-numeric: tabular-nums`,
-  amounts align right in the cell and in their input (`style="text-align:right"`) under a
+  amounts align right in the cell and in their input (a page class with `text-align: right`, or `z-text-end` on ZK 11+) under a
   right-aligned header, and a time from more than one place names its time zone.
 - **Clickable items** (rows, links, cards, empty slots) look clickable before the pointer reaches
   them — a chevron on a row that opens details, a "+" or "Book" hint in a free slot, link styling;
