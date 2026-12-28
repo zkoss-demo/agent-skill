@@ -52,7 +52,8 @@ def zk_xml_status(docroot: Path, jar, warnings=(), shown_root: Path = None):
     `shown_root` is the docroot to name instead, when a --replace run serves a temporary copy."""
     if not (docroot / "WEB-INF" / "zk.xml").is_file():
         return {"path": None, "applied": False,
-                "note": "none  (no WEB-INF/zk.xml under the docroot: ZK's defaults)"}
+                "note": "none  (no WEB-INF/zk.xml under the docroot: ZK's defaults; a theme the "
+                        "real app sets is missing here, so do not fix it in the .zul)"}
     path = (shown_root or docroot) / "WEB-INF" / "zk.xml"
     since = ".".join(map(str, ZK_XML_SINCE))
     if any(w.startswith(UNREADABLE_ZK_XML) for w in warnings):

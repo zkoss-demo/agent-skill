@@ -290,7 +290,8 @@ def capture(url, out_path: Path, args, warnings, controllers, layout, state, pro
                 debug("controllers", f"{controllers['mode']} ({failure or 'no failure'})")
                 if failure:
                     controllers["failure"] = failure
-                    warnings.append(f"controller failure: {failure}")
+                    warnings.append(f"controller failure: {failure} -- fix the controller; never hard-code "
+                                    f"values into the ZUL to work around it")
                 live_au = response.header_value(LIVE_AU_HEADER) == LIVE_AU_VALUE
                 controllers["live_au"] = live_au
                 debug("server events", "live" if live_au else "not run (no live AU on this render)")
@@ -320,7 +321,8 @@ def capture(url, out_path: Path, args, warnings, controllers, layout, state, pro
                     debug("zk client engine", "mounted")
                 except PWTimeout:
                     warnings.append(f"ZK's client engine did not finish mounting within "
-                                    f"{args.timeout}s — captured the page as-is")
+                                    f"{args.timeout}s — captured the page as-is; raise --timeout if the page is "
+                                    f"merely slow")
             else:
                 # The launcher's error page lands here, and so does any plain HTML: measured 200
                 # with /zkau/ for both ZK fixtures, 500 without it for the error page. Capture it
@@ -420,7 +422,9 @@ def capture(url, out_path: Path, args, warnings, controllers, layout, state, pro
 
             # ZK client errors first: a complaint from the client engine outranks a page log
             # line, because it names something that did not render at all.
-            _append_capped(lambda msg: f"ZK client error: {msg}",
+            _append_capped(lambda msg: f"ZK client error: {msg} -- the page may not have come up despite STATUS: ok; "
+                        f"look for a red error panel in the image, and check 404s and the classpath "
+                        f"for a missing add-on script before rewriting working markup",
                            list(dict.fromkeys(client_errors)),
                            "in ZK's on-page error box")
             _append_capped(lambda entry: f"console {entry[0]}: {entry[1]}",

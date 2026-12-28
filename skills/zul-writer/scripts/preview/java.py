@@ -96,7 +96,7 @@ def find_java(explicit):
 
     detail = "\n".join(rejected[:5]) if rejected else "    (none found)"
     raise Skipped(
-        f"no JDK {MIN_JDK}+ found — the ZK renderer needs one.\n  Java installations checked:\n{detail}",
+        f"no JDK {MIN_JDK}+ found — the ZK renderer needs one (JAVA_HOME pointing at an older JDK is the usual cause).\n  Java installations checked:\n{detail}",
         "install a JDK 17+ (macOS: brew install --cask temurin@21; "
         "Linux: apt install openjdk-21-jdk), or pass --java /path/to/jdk-17/bin/java",
     )

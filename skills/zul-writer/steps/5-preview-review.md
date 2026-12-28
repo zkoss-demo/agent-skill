@@ -40,8 +40,8 @@ block, and the full report is also saved as `<png name>.report.txt` beside the P
 ## When there is no preview
 
 Exit **2** with a `PREVIEW_SKIPPED:` line **is not a defect in the ZUL**. Report it in one line and
-finish normally; never describe a screenshot you did not see. For the one allowed retry and each
-reason's remedy, read *`PREVIEW_SKIPPED:` reasons* in
+finish normally; never describe a screenshot you did not see. The remedy is on the `NEXT:` line; for the one
+allowed retry, read *`PREVIEW_SKIPPED:` — what to do with a skip* in
 [references/preview-guidelines.md](../references/preview-guidelines.md).
 
 ## Read the `CONTROLLERS:` line first — the judging rules invert on it
@@ -54,23 +54,13 @@ reason's remedy, read *`PREVIEW_SKIPPED:` reasons* in
 
 ## The other output blocks
 
-Each is omitted when it has nothing to report. Read them **before** the PNG: a browser measured
-them, so they are facts. Locators use the ZUL id (`label#total`) or a distinguishing attribute
-(`a[label="Settings"]`) or style class — never a generated id.
-
-| Block | What it says | How to act |
-|---|---|---|
-| `BINDINGS:` | ZK's own check of every binding annotation on the page, templates included, one `!` line per problem with its line; printed on every rendered page (a count, `nothing to check`, or why it was skipped) | each `!` is a defect the image cannot show — fix it first; see *Binding check* in [references/preview-guidelines.md](../references/preview-guidelines.md) |
-| `LAYOUT:` | measured defects, one per line `rule \| locator \| measurement`; covers the whole document, also below the fold; never changes the exit code | fix these first — see the paragraph below the table |
-| `STATE:` | each `groupbox`/`nav`/`detail`/`treeitem` with children, `open` or `closed` | compare against the design line by line; a mismatch is fixed with `open` only; if nothing says which state is wanted, leave it and say so |
-| `WARNINGS:` | missing assets, `console error/warning:`, **`ZK client error:`** | a client error means the page did not come up even with `STATUS: ok` — often a pale red `N Errors` panel in the PNG. First paint only, so empty is not proof |
-| `HIDDEN:` | components hidden at first paint, with their `visible` expression | a state this image never reached — see *Other states* |
-| `DISABLED:` / `EMPTY:` | disabled actions; grids/listboxes/trees with no rows and their `emptyMessage` | not a defect by itself — read *Disabled and empty* in [references/preview-guidelines.md](../references/preview-guidelines.md) |
-| `NEXT:` | after a `--run-controllers` render with something hidden or empty: the states this image never reached | render them before you judge the page — see *Other states* |
-
-**When `LAYOUT:` has findings**, look each rule up in the table under *Layout findings* in
-[references/preview-guidelines.md](../references/preview-guidelines.md) for what it means and its fix.
-Trust `icon-not-rendered` over a theory about webfonts.
+Read them **before** the PNG: a browser measured them, so they are facts. Locators use the ZUL id
+(`label#total`) or a distinguishing attribute (`a[label="Settings"]`) or style class — never a
+generated id. Every block except `BINDINGS:` is omitted when it has nothing to report; `BINDINGS:`
+always prints. Each block states how to read it, and each `LAYOUT:` and `BINDINGS:` line carries its
+own `fix:`, so act on what the line says. `LAYOUT:` never changes the exit code unless you pass
+`--fail-on-layout`; a `[prompt]` tag marks a measurement to weigh, not a defect. `WARNINGS:` covers
+first paint only, so empty is not proof. Trust `icon-not-rendered` over a theory about webfonts.
 
 Under `CONTROLLERS: skipped (isolated)`, check a `clipped-text` on placeholder text against a
 `--run-controllers` render before widening a column. Per-rule details, `STATE:` and `WARNINGS:`
@@ -86,17 +76,16 @@ Judge **structure**, not pixels and not data. Fix only these:
   outside its `<tabpanel>`), **wrong component choice** (a table rendered as a stack of labels).
 - **Broken layout** — clipping, overflow, a collapsed region, overlap, a flex that did not take.
   Fix the `LAYOUT:` findings first, before anything judged by eye. A defect rule is not yours to
-  waive with a reason; fix it, or list it as an open defect in your final report. Only `below-fold`
-  (not a main action "cut by the fold"), `flat-buttons` and `empty-fill` (only for a meant empty
-  area, such as a drop zone) are prompts you may keep with a stated reason.
+  waive with a reason; fix it, or list it as an open defect in your final report. Only a finding
+  tagged `[prompt]` may be kept with a stated reason (an `empty-fill` only for a meant empty area,
+  such as a drop zone).
 - **Raw unstyled HTML** where a ZK component was intended.
 - **A missing asset in `WARNINGS`** — check the path, then the `DOCROOT:` line; a `~./` URL means a
   jar is missing, so ask about the dependency.
 - **A `ZK client error:` naming an unknown widget or failed mount** — an add-on's client JS is
   missing; check the 404s and classpath and ask. Never rewrite working markup for it.
 - **A `STATE:` line that disagrees with the design**, fixed with `open` only.
-- **`CONTROLLERS: failed → isolated`** — `WARNINGS` names the failing class and cause. The defect is
-  in the **controller** or the build: fix it there or report it, never hard-code values into the ZUL.
+- **`CONTROLLERS: failed → isolated`** — `WARNINGS` names the failing class and cause; fix it there or report it.
 - **An unexplained `DISABLED:`/`EMPTY:` line**, and anything in *What no measurement covers*.
 
 ## When the image shows a defect but not its cause

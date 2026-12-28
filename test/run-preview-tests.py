@@ -101,8 +101,8 @@ def size_line(stdout):
 
 
 def layout_entries(stdout):
-    """The LAYOUT findings, as raw `rule | locator | detail` strings."""
-    return [l.strip()[2:] for l in stdout.splitlines()
+    """The LAYOUT findings, as raw `rule | locator | detail` strings, without the `[prompt]` tag."""
+    return [l.strip()[2:].removesuffix("  [prompt]") for l in stdout.splitlines()
             if l.startswith("  - ") and l.count("|") >= 2]
 
 
@@ -1262,7 +1262,7 @@ def check_a26_collapsible_state_is_enumerated():
         fails.append(f"collapsible-state: expected exactly {len(expected)} items, "
                      f"got {len(found)}:\n{found}")
     header = value(out, "STATE")
-    if header != f"{len(expected)} collapsible (4 open, 4 closed)":
+    if not (header or "").startswith(f"{len(expected)} collapsible (4 open, 4 closed)"):
         fails.append(f"collapsible-state: the header must count what the list shows, got {header!r}")
     return fails
 
@@ -1407,6 +1407,8 @@ def check_a36b_next_names_a_few_distinct_actionable_targets():
         fails.append(f"two tabpanels are one kind and are named once: {named}")
     if "more hidden or empty component(s) are not named" not in line:
         fails.append(f"NEXT does not say how many it left out: {line}")
+    if "--replace <project file>=<edited copy> --run-controllers" not in line or "put it back" in line:
+        fails.append(f"a non-live NEXT must render a --replace variant, never edit the project (D45): {line}")
     return fails
 
 
@@ -1451,6 +1453,8 @@ def check_a37_bindings_reports_each_problem():
         if not any(l.startswith(prefix) and where in l and text in l for l in lines):
             fails.append(f"bindings-broken: no line starting {prefix!r} with {where!r} and "
                          f"{text!r}; lines: {lines}")
+    if not all(" — fix: " in l for l in lines):
+        fails.append(f"bindings-broken: every problem line must end with its fix: {lines}")
     if sum("[in template]" in l for l in lines) != 1:
         fails.append(f"bindings-broken: exactly one problem is inside the template: {lines}")
     printed = blocks(out)
@@ -2265,6 +2269,12 @@ def check_a51_same_looking_filled_buttons_in_one_group_are_an_informational_find
                 '"Back", "Next", "Activate line"']
     if code != 0 or got != expected:
         fails.append(f"layout-flat-buttons: expected exit 0 and exactly {expected}, got {code}:\n{got}")
+    printed = out.splitlines()
+    finding = next((i for i, l in enumerate(printed) if l.startswith("  - flat-buttons")), None)
+    if finding is None or not printed[finding].endswith("  [prompt]"):
+        fails.append(f"layout-flat-buttons: an informational finding must end with [prompt]:\n{out}")
+    elif not printed[finding + 1].startswith("    fix: "):
+        fails.append(f"layout-flat-buttons: the finding must be followed by a `    fix:` line:\n{out}")
     code, _, _, _ = render_own("layout-flat-buttons.zul", "--fail-on-layout")
     if code != 0:
         fails.append(f"layout-flat-buttons: an informational rule must not fail --fail-on-layout, got {code}")

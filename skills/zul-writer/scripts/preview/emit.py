@@ -2,8 +2,45 @@
 
 import re
 
+from .common import is_informational
+
 
 LAYOUT_PRINT_CAP = 25       # spec P1-3: cap the printed list, never truncate silently
+
+
+# What to do about a LAYOUT finding, printed under it. Rules absent here (cell-ellipsis,
+# empty-fill, literal-rows-discarded) already end their own detail with the remedy.
+LAYOUT_FIXES = {
+    "clipped-text": "widen the box, allow wrapping, or shorten the text; in a grid or listbox cell "
+                    "use <grid sclass=\"wrap-cells\"> with .wrap-cells .z-row-content, "
+                    ".wrap-cells .z-listcell-content { white-space: normal; text-overflow: clip; }",
+    "zero-size": "give it a height/vflex, or remove the width: 0 rule",
+    "escapes-parent": "give the parent room, or stop the child overflowing",
+    "viewport-overflow": "drop the fixed width on the named element",
+    "rows-out-of-view": "give the component room for its rows (rows, vflex, a taller height), or "
+                        "make the list long enough that it plainly scrolls",
+    "icon-not-rendered": "move the icon class to a carrier that keeps the icon font (iconSclass, or "
+                         "a plain container), or raise the icon rule's specificity",
+    "low-contrast": "darken the text or lighten the background until the pair reaches the ratio",
+    "covered-content": "give the content room (padding or margin equal to the bar's height, or put "
+                       "the bar in a region of its own), or move the bar",
+    "popup-covers": "open the popup where nothing is, e.g. Clients.showNotification(msg, \"info\", "
+                    "ref, \"start_center\", 3000); or write the message into a label of the form",
+    "click-blocked": "move the control clear of its neighbour, or lift it (position: relative; "
+                     "z-index: 1); a decorative layer that stays on top gets pointer-events: none",
+    "feedback-far": "put the answer where the user acted: an inline label beside the control, or "
+                    "Clients.showNotification anchored to it; keep page-level messages in a "
+                    "region that stays in view",
+    "below-fold": "if key, move it up or give its scroll container more height; a main action "
+                  "belongs on the first screen (or pin it in a south region); if secondary, leave it",
+    "cut-rows": "give the container room for its rows, end the visible area on a row boundary, or "
+                "add a cue (a count, or paging)",
+    "small-target": "enlarge the hit area to 24px (padding, min-width/min-height); for a "
+                    "label-less checkbox add a label",
+    "flat-buttons": "keep one primary action filled; give the rest sclass=\"z-button-outlined\" or "
+                    "\"z-button-text\" (a destructive one z-button-outlined-error)",
+}
+PROMPT_TAG = "[prompt]"   # a finding to weigh, not a defect (common.is_informational)
 
 
 # --- Output --------------------------------------------------------------
@@ -113,8 +150,11 @@ def emit_layout(layout):
     shown = findings[:LAYOUT_PRINT_CAP]
     rule_width = max(len(f["rule"]) for f in shown)
     for finding in shown:
+        tag = f"  {PROMPT_TAG}" if is_informational(finding) else ""
         print(f"  - {finding['rule'].ljust(rule_width)} | {finding['locator']} | "
-              f"{finding['detail']}")
+              f"{finding['detail']}{tag}")
+        if finding["rule"] in LAYOUT_FIXES:
+            print(f"    fix: {LAYOUT_FIXES[finding['rule']]}")
     # Never a silent truncation: the header counts every finding, so the difference
     # has to be accounted for on its own line.
     if total > len(shown):

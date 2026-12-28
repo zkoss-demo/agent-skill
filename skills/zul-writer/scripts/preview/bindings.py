@@ -69,11 +69,21 @@ def check_bindings(port, request_path, jar, timeout):
     return {"mvvm": bool(answer.get("mvvm")), "problems": answer.get("problems") or []}
 
 
+# Keyed by the launcher's problem kind; the text is what to change.
+PROBLEM_FIXES = {
+    "expressionSyntax": "correct the expression; a \\' left by a scripted edit is the usual cause",
+    "missingValue": "wrap a += concatenation in its own parentheses, write comparisons with ne, ge, "
+                    "le, eq, or compute the value in the ViewModel",
+    "misplacedAnnotation": "move it to an event attribute (onSelect, onChange)",
+}
+
+
 def _problem_text(problem):
     line = f"line {problem['line']} " if problem.get("line") else ""
     where = f"<{problem.get('tag')}> {problem.get('attribute')}=@{problem.get('annotation')}"
     mark = "  [in template]" if problem.get("inTemplate") else ""
-    return f"{line}{where}: {problem.get('message')}{mark}"
+    fix = PROBLEM_FIXES.get(problem.get("kind"))
+    return f"{line}{where}: {problem.get('message')}{mark}" + (f" — fix: {fix}" if fix else "")
 
 
 def emit_bindings(bindings):

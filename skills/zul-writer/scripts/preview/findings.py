@@ -194,7 +194,9 @@ def emit_state(state):
         return
     total = state.get("total", len(items))
     opened = state.get("open", sum(1 for i in items if i["state"] == "open"))
-    emit("STATE", f"{total} collapsible ({opened} open, {total - opened} closed)")
+    emit("STATE", f"{total} collapsible ({opened} open, {total - opened} closed) -- compare each line "
+                  f"with the design; fix a difference with `open` only, and if nothing says which "
+                  f"state is wanted, leave it and say so")
     shown = items[:STATE_PRINT_CAP]
     for item in shown:
         print(f"  - {item['state'].ljust(6)} | {item['locator']}")
@@ -295,7 +297,8 @@ def emit_disabled(state, clicked=False):
     if not items:
         return
     total = disabled.get("total", len(items))
-    emit("DISABLED", f"{total} control(s) disabled {_when(clicked)}")
+    emit("DISABLED", f"{total} control(s) disabled {_when(clicked)} -- not a defect by itself; ask "
+                     f"whether the user can see what will enable each one")
     shown = items[:DISABLED_PRINT_CAP]
     for item in shown:
         label = f' | label="{item["label"]}"' if item["label"] and "[label=" not in item["locator"] else ""
@@ -311,7 +314,8 @@ def emit_empty(state, clicked=False):
     if not items:
         return
     total = empty.get("total", len(items))
-    emit("EMPTY", f"{total} grid/listbox/tree with no rows {_when(clicked)}")
+    emit("EMPTY", f"{total} grid/listbox/tree with no rows {_when(clicked)} -- not a defect by itself; "
+                  f"ask whether its message says what to do next")
     shown = items[:EMPTY_PRINT_CAP]
     for item in shown:
         locator = f"{item['tag']}#{item['id']}" if item["id"] else item["tag"]
@@ -369,7 +373,7 @@ def has_next_state(state, controllers_value, zul: Path) -> bool:
 def emit_next_state(state, controllers_value, zul: Path, live_au=False):
     """Omitted unless controllers executed and at least one hidden or empty component is worth
     naming. On a live render (the launcher answers server events) a click or typing reaches the
-    states a handler produces; otherwise those are reached by preselecting them in the init."""
+    states a handler produces; otherwise those are reached by rendering a variant that preselects them (--replace)."""
     if not has_next_state(state, controllers_value, zul):
         return
     targets, omitted = _next_targets(state, zul)
@@ -378,9 +382,9 @@ def emit_next_state(state, controllers_value, zul: Path, live_au=False):
            f"dropdown item, a card dropped on a column, one value the page must reject) -- this "
            f"render is live, so their handlers run"
            if live_au else
-           f"--click for a client-side opener; otherwise preselect the record with the most data in "
-           f"the controller's init, render with --run-controllers, then put it back -- and once "
-           f"more with one input the page must reject")
+           f"--click for a client-side opener; otherwise render a variant that preselects the record "
+           f"with the most data: --replace <project file>=<edited copy> --run-controllers (the "
+           f"project itself stays untouched) -- and once more with one input the page must reject")
     emit("NEXT", f"this image shows the page before anything is chosen. Not shown yet: "
                  f"{'; '.join(targets)}.{left_out} Render the state that fills them: {how}. "
                  f"See *Rendering the other states* in references/preview-guidelines.md.")
