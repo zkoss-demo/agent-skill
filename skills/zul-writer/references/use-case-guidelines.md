@@ -7,10 +7,10 @@ This document provides patterns for complex UI scenarios in ZK. Use these as a r
 A Kanban board typically uses a horizontal layout of columns, where each column contains a list of tasks.
 
 ### Recommended Components
-*   **Container**: [`<portallayout>`](https://www.zkoss.org/javadoc/latest/zk/org/zkoss/zkmax/zul/Portallayout.html) (requires ZK PE/EE — `org.zkoss.zkmax.zul`) or `<hlayout>` with `hflex="1"`.
-*   **Columns**: [`<portalchildren>`](https://www.zkoss.org/javadoc/latest/zk/org/zkoss/zkmax/zul/Portalchildren.html) (ZK PE/EE) or `<vlayout>`.
+*   **Container**: [`<portallayout>`](https://www.zkoss.org/javadoc/latest/zk/org/zkoss/zkmax/zul/Portallayout.html) (requires ZK EE — `org.zkoss.zkmax.zul`) or `<hlayout>` with `hflex="1"`.
+*   **Columns**: [`<portalchildren>`](https://www.zkoss.org/javadoc/latest/zk/org/zkoss/zkmax/zul/Portalchildren.html) (ZK EE) or `<vlayout>`.
 *   **Task Cards**: `<panel>` or `<groupbox>` with custom styling.
-`<panel>` is draggable in a `<portallayout>`. `clarify.py`'s `answered.edition` says whether the project has PE/EE.
+`<panel>` is draggable in a `<portallayout>`. `clarify.py`'s `answered.edition` says whether the project has EE.
 
 ### Examples
 *   [Kanban Board ZUL](../assets/kanban-board.zul)

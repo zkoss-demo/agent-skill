@@ -20,6 +20,12 @@ COMMAND_BINDING = re.compile(r'@\s*command\s*\(')
 COMMAND_ANNOTATION = re.compile(r'@\s*(command|global-command)\s*\(')
 KEYED_ARGUMENT = re.compile(r'\s*([\w$.-]+)\s*=(?!=)')
 OPENERS, CLOSERS = "([{", ")]}"
+# Inputs whose value is not text; onChange hands their InputEvent the raw text the user typed.
+# A textbox or combobox is absent: its value is that text.
+TYPED_INPUTS = {"intbox", "longbox", "doublebox", "decimalbox", "spinner", "doublespinner",
+                "datebox", "timebox"}
+INPUT_EVENTS = {"onChange", "onChanging"}
+EVENT_VALUE = re.compile(r'\bevent\.value\b')
 VALUE_EVENTS = {"selectedItem": "onSelect", "selectedIndex": "onSelect", "selectedItems": "onSelect",
                 "value": "onChange", "checked": "onCheck", "open": "onOpen"}
 
@@ -385,6 +391,20 @@ def _check_command_arguments(findings: _Findings, elem, tag: str, attrs: dict) -
                     f'command name and the binder rejects the page at load. Rename the key.')
 
 
+def _check_raw_event_value_on_typed_input(findings: _Findings, elem, tag: str, attrs: dict) -> None:
+    if tag not in TYPED_INPUTS:
+        return
+    for name in INPUT_EVENTS & attrs.keys():
+        value = attrs[name] or ""
+        for annotation in COMMAND_ANNOTATION.finditer(value):
+            arguments = _annotation_arguments(value, annotation.end())
+            if any(EVENT_VALUE.search(argument) for argument in arguments[1:]):
+                findings.advisories.append(
+                    f'{_where(elem)}<{tag} {name}="{value.strip()}">: event.value arrives as the '
+                    f'raw text (e.g. "4"), not the converted value. Pass self.value, or bind the '
+                    f'property with value="@bind(...)".')
+
+
 def _collect_unbound_bindings(findings: _Findings, elem, tag: str, attrs: dict,
                               scope: _Scope) -> None:
     # Inside a <template> the scope is wherever the template is applied, which the file
@@ -435,6 +455,8 @@ def _walk(elem, findings: _Findings, scope: _Scope) -> None:
         _check_mvc_tree_template_each(findings, elem, tag, scope)
     _check_command_on_value_attribute(findings, elem, tag, attrs)
     _check_command_arguments(findings, elem, tag, attrs)
+    if not native:
+        _check_raw_event_value_on_typed_input(findings, elem, tag, attrs)
     _collect_unbound_bindings(findings, elem, tag, attrs, scope)
     _check_duplicate_id(findings, elem, attrs, scope)
 
@@ -474,6 +496,8 @@ def check_authoring_rules(file_path: Path) -> tuple[list[str], list[str]]:
       - a component with a model and templates, none named `model` (or model:*) and no
         @template(...) choosing one: the default renderer prints toString (debug eval C4).
         Java may set a renderer of its own, so this stays advisory
+      - event.value in the @command/@global-command arguments of onChange/onChanging on a
+        typed input (intbox, datebox, ...): it is the raw text, not the converted value
       - hflex="<n>" on a child of hflex="min": the parent sizes to its children's own
         widths, so the child gets no room to grow (debug eval C8, measured 633px of 834px)
     """

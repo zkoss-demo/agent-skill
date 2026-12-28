@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .attributes import PASS_THROUGH_ATTRIBUTE_ELEMENTS, build_attribute_map
 from .version import (NEW_IN_ZK10_ATTRIBUTES, REMOVED_ATTRIBUTES, REMOVED_COMPONENTS,
-                      added_in_zk11_message, components_added_in_zk11)
+                      added_in_zk11_message, components_added_in_zk11, required_edition)
 from .xml_layers import collect_element_names
 
 
@@ -78,6 +78,9 @@ def describe_component(component: str, attrs_asked: list[str], xsd_path: Path, m
     if removed_in is not None:
         status += f" (but removed in ZK {removed_in} -- avoid if the project may upgrade)"
     print(f"Component <{actual}>: {status}")
+    edition = required_edition(actual)
+    if edition:
+        print(f"  Edition: requires ZK {edition.upper()}; the CE does not ship it.")
 
     valid = element_attrs.get(actual)
     if valid is None:

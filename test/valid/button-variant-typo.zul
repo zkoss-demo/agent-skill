@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Layer 8 advisory on ZK 11, never a failure, so this belongs in the PASS corpus:
+     z-button-outline is not a ZK 11 button variant (z-button-outlined is). The other three
+     buttons are the near-misses and stay silent: a real variant, a part of the button
+     (z-button-icon), and a variant mixed with a utility class. On ZK 10 and earlier, Layer 4
+     reports the real variants instead. -->
+<zk>
+    <hlayout>
+        <button label="Typo" sclass="z-button-outline"/>
+        <button label="Real variant" sclass="z-button-outlined-error"/>
+        <button label="Part of a button" sclass="z-button-icon"/>
+        <button label="Mixed" sclass="z-button-text z-p-2"/>
+    </hlayout>
+</zk>

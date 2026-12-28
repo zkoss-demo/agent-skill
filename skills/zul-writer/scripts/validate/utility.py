@@ -1,5 +1,6 @@
 """Layer 8: Marble utility classes."""
 
+import difflib
 import json
 import re
 import subprocess
@@ -160,3 +161,66 @@ def find_unknown_utility_classes(file_path: Path, manifest: Path,
     except Exception:
         return []
     return notes
+
+
+# The button variants ZK 11's theme defines, read from ZK 11 master
+# zul/src/main/resources/web/js/zul/wgt/css/button.css (commit of 2026-12-24).
+# z-button-icon and z-button-image in that file are parts of a button, not variants.
+BUTTON_VARIANTS = frozenset(
+    {f"z-button-{name}" for name in
+     ("primary", "secondary", "success", "error", "warning", "info", "dark", "light",
+      "sm", "lg", "outlined", "text")}
+    | {f"z-button-{style}-{color}" for style in ("outlined", "text")
+       for color in ("error", "info", "secondary", "success", "warning")})
+BUTTON_PARTS = {"z-button-icon", "z-button-image"}
+
+
+def _button_class_tokens(file_path: Path) -> list[tuple[str, str]]:
+    """(location prefix, z-button-* token) for each such token in a <button>'s sclass, so a
+    part of the button (z-button-icon) is already left out. A computed sclass is skipped."""
+    try:
+        try:
+            from lxml import etree
+            root = etree.parse(str(file_path)).getroot()
+        except ImportError:
+            root = ET.parse(file_path).getroot()
+    except Exception:
+        return []
+    found = []
+    for elem in root.iter():
+        if not isinstance(elem.tag, str) or elem.tag.split('}')[-1] != "button":
+            continue
+        sclass = next((v for k, v in elem.attrib.items() if k.split('}')[-1] == "sclass"), "")
+        if DYNAMIC_CLASS_VALUE.search(sclass):
+            continue
+        line = getattr(elem, "sourceline", None)
+        where = f"Line {line}: " if line else ""
+        found += [(where, token) for token in sclass.split()
+                  if token.startswith("z-button-") and token not in BUTTON_PARTS]
+    return found
+
+
+def find_unknown_button_variants(file_path: Path) -> list[str]:
+    """
+    Layer 8 (advisory, ZK 11+): a z-button-* class on a <button> that is not a variant.
+
+    The generic check in find_unknown_utility_classes leaves every z-button-* alone, because
+    a component's own parts share that prefix, so a typo such as z-button-outline passes it,
+    and the button silently renders as the plain primary one.
+    """
+    notes = []
+    for where, token in _button_class_tokens(file_path):
+        if token in BUTTON_VARIANTS:
+            continue
+        close = difflib.get_close_matches(token, sorted(BUTTON_VARIANTS), n=1, cutoff=0.6)
+        hint = f" Did you mean {close[0]}?" if close else ""
+        notes.append(f'{where}<button sclass="...{token}...">: {token} is not a ZK 11 button '
+                     f'variant.{hint}')
+    return notes
+
+
+def find_button_variants_before_zk11(file_path: Path, major: int) -> list[str]:
+    """Layer 4 (advisory, ZK 10 and earlier): a ZK 11 button variant on a <button>."""
+    return [f'{where}<button sclass="...{token}...">: {token} is a ZK 11 button variant; ZK '
+            f'{major} ships no such class, so the button renders plain. Write your own sclass.'
+            for where, token in _button_class_tokens(file_path) if token in BUTTON_VARIANTS]

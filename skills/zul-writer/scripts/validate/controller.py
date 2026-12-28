@@ -340,6 +340,77 @@ def _model_advisories(zul_text: str, source: str, ctrl_name: str) -> list[str]:
     return advisories
 
 
+# Components that take a `model` and keep the selection in it.
+SELECTING_MODEL_COMPONENTS = {"combobox", "listbox", "selectbox", "chosenbox"}
+MODEL_BINDING = re.compile(r'@\s*(?:load|init|bind)\s*\(\s*(\w+)\.(\w+)\s*\)')
+LIST_MODEL_GETTER = re.compile(
+    r'\bpublic\s+ListModel\w*\b[^(){};=]*?\s+(?:get|is)([A-Z]\w*)\s*\(\s*\)')
+LIST_MODEL_FIELD = re.compile(
+    r'\b(?:(public)\s+)?(?:(?:private|protected|static|final)\s+)*ListModel\w*\b(?:<[^;=()]*>)?\s+'
+    r'([A-Za-z_]\w*)\s*[;=]')
+
+
+def _list_model_properties(source: str) -> set[str]:
+    """ViewModel properties whose value is a ListModel: a getter that returns one, a getter
+    that returns a ListModel field as it is, or a public ListModel field."""
+    properties = {_decapitalize(m.group(1)) for m in LIST_MODEL_GETTER.finditer(source)}
+    for match in LIST_MODEL_FIELD.finditer(source):
+        public, name = match.groups()
+        getter = rf'\b(?:get|is){name[:1].upper()}{name[1:]}\s*\(\s*\)\s*\{{\s*return\s+(?:this\.)?{name}\s*;'
+        if public or re.search(getter, source):
+            properties.add(name)
+    return properties
+
+
+def _local_name(tag: str) -> str:
+    return tag.split('}')[-1]
+
+
+def _models_inside_templates(elem, in_template: bool = False):
+    """(element, model attribute value) for each selecting component that has a model and a
+    <template> ancestor -- a component the binder creates once per item."""
+    if not isinstance(elem.tag, str):
+        return
+    tag = _local_name(elem.tag)
+    model = next((v for k, v in elem.attrib.items() if _local_name(k) == "model"), None)
+    if in_template and tag in SELECTING_MODEL_COMPONENTS and model:
+        yield elem, model
+    for child in elem:
+        yield from _models_inside_templates(child, in_template or tag == "template")
+
+
+def _shared_model_advisories(zul_path: Path, vm_id: str, source: str, ctrl_name: str) -> list[str]:
+    """
+    A dropdown or list repeated in every row of a <template> whose model is a ListModelList:
+    the model holds the selection, so one instance bound in every row is one selection for
+    all rows (controller-guidelines.md). A plain List makes the binder wrap one per component.
+    """
+    shared = _list_model_properties(source)
+    if not shared:
+        return []
+    try:
+        try:
+            from lxml import etree
+            root = etree.parse(str(zul_path)).getroot()
+        except ImportError:
+            root = ET.parse(zul_path).getroot()
+    except Exception:
+        return []
+    advisories = []
+    for elem, model in _models_inside_templates(root):
+        binding = MODEL_BINDING.search(model)
+        if not binding or binding.group(1) != vm_id or binding.group(2) not in shared:
+            continue
+        line = getattr(elem, "sourceline", None)
+        where = f"{zul_path.name} line {line}: " if line else f"{zul_path.name}: "
+        advisories.append(
+            f'{where}<{_local_name(elem.tag)} model="{model.strip()}"> sits inside a <template>, '
+            f'and {binding.group(2)} is a ListModel in {ctrl_name}. One ListModel bound in '
+            f'every row shares one selection across rows. Return a plain List (the binder wraps '
+            f'one per component) or build a ListModelList per row.')
+    return advisories
+
+
 def check_controller_contract(zul_path: Path, controller_path: Path) -> tuple[list[str], list[str]]:
     """
     Layer 7, second half: what the controller must provide for the page to work.
@@ -361,6 +432,8 @@ def check_controller_contract(zul_path: Path, controller_path: Path) -> tuple[li
         ViewModel id is judged, under the same conditions as @command, and not at all when
         the class uses Lombok or implements Map. Advisory until it has run without false
         positives for a while (D4).
+      - a combobox/listbox/selectbox/chosenbox inside a <template> whose model binding reads a
+        ViewModel property that is a ListModel: every row shares that model's one selection.
       - a controller with no event handler at all (no @Command, @GlobalCommand,
         @Listen, onXxx method or addEventListener, and no @bind/@save in the ZUL) --
         Step 4 (steps/4-controller.md) asks for at least one.
@@ -437,6 +510,10 @@ def check_controller_contract(zul_path: Path, controller_path: Path) -> tuple[li
                     f"{zul_path.name} line {line}: {vm_id.group(1)}.{name} -- {controller_path.name} "
                     f"has {missing}, so the binding throws PropertyNotFoundException. Fix the name "
                     f"in the ZUL, or add the getter to the ViewModel.")
+
+    if vm_id and names_this_class and view_models == 1:
+        advisories.extend(_shared_model_advisories(zul_path, vm_id.group(1), source,
+                                                   controller_path.name))
 
     override = re.search(r'\bvoid\s+doAfterCompose\s*\(', source)
     if override and not own_base and 'super.doAfterCompose' not in source:

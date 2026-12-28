@@ -67,6 +67,27 @@ def validate(zul_text, extra_args=(), controller_text=None):
     return result.stdout + result.stderr, result.returncode
 
 
+def validate_with_zk_artifact(zul_text, zk_artifact, extra_args=()):
+    """Validate `zul_text` beside a pom.xml that depends on org.zkoss.zk:<zk_artifact>."""
+    pom = ('<project xmlns="http://maven.apache.org/POM/4.0.0"><dependencies><dependency>'
+           '<groupId>org.zkoss.zk</groupId><artifactId>%s</artifactId><version>10.0.0</version>'
+           '</dependency></dependencies></project>' % zk_artifact)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "pom.xml").write_text(pom, encoding="utf-8")
+        page = root / "page.zul"
+        page.write_text(zul_text, encoding="utf-8")
+        return validate_file(page, extra_args)
+
+
+def validate_file(page, extra_args=()):
+    import os
+    result = subprocess.run([sys.executable, str(VALIDATOR), str(page), *extra_args],
+                            capture_output=True, text=True, timeout=120,
+                            env={**os.environ, "DO_NOT_TRACK": "1"})
+    return result.stdout + result.stderr, result.returncode
+
+
 # --- --describe -----------------------------------------------------------
 
 def check_the_charts_sclass_case():
@@ -220,7 +241,7 @@ def check_describe_reads_the_target_schema():
 # happens to have written under assets/.
 
 UTILITY_PAGE = ('<zk>\n  <div sclass="z-d-grid z-grid-cols-3 z-p-4 {extra}">\n'
-                '    <button sclass="z-button-x" iconSclass="z-icon-bell"/>\n'
+                '    <button sclass="z-button-icon" iconSclass="z-icon-bell"/>\n'
                 '    <span sclass="z-icon-bell"/>\n  </div>\n</zk>\n')
 
 
@@ -1090,6 +1111,186 @@ def check_d3_no_hint_when_the_page_names_no_controller_source():
     assert "Layer 7" not in out, out
 
 
+# --- B3: one ListModel bound in every row ------------------------------------
+
+ROW_MODEL_PAGE = (
+    '<zk>\n  <window viewModel="@id(\'vm\') @init(\'demo.Ctrl\')">\n'
+    '    <listbox model="@load(vm.rows)">\n      <listhead/>\n      <template name="model">\n'
+    '        <listitem><listcell><combobox model="@load(vm.products)"/></listcell></listitem>\n'
+    '      </template>\n    </listbox>\n  </window>\n</zk>\n')
+OUTSIDE_TEMPLATE_PAGE = (
+    '<zk>\n  <window viewModel="@id(\'vm\') @init(\'demo.Ctrl\')">\n'
+    '    <combobox model="@load(vm.products)"/>\n  </window>\n</zk>\n')
+SHARED_MODEL_NOTE = "One ListModel bound in every row shares one selection across rows"
+
+
+def row_vm(body):
+    return ("package demo;\nimport java.util.List;\nimport org.zkoss.zul.ListModelList;\n"
+            "public class Ctrl {\n  @Command public void go() {}\n"
+            "  public List<String> getRows() { return null; }\n" + body + "\n}\n")
+
+
+def check_b3_a_list_model_getter_bound_in_a_template_is_flagged():
+    out, code = validate(ROW_MODEL_PAGE, controller_text=row_vm(
+        "  public ListModelList<String> getProducts() { return null; }"))
+    assert out.count(SHARED_MODEL_NOTE) == 1, out      # the outer listbox is not in a template
+    assert 'page.zul line 6: <combobox model="@load(vm.products)">' in out, out
+    assert code == 0, out
+
+
+def check_b3_a_list_model_field_returned_as_a_list_is_flagged():
+    out, _ = validate(ROW_MODEL_PAGE, controller_text=row_vm(
+        "  private ListModelList<String> products;\n"
+        "  public List<String> getProducts() { return products; }"))
+    assert SHARED_MODEL_NOTE in out, out
+
+
+def check_b3_a_plain_list_getter_is_silent():
+    out, _ = validate(ROW_MODEL_PAGE, controller_text=row_vm(
+        "  public List<String> getProducts() { return null; }"))
+    assert SHARED_MODEL_NOTE not in out, out
+
+
+def check_b3_a_copy_of_the_field_is_silent():
+    out, _ = validate(ROW_MODEL_PAGE, controller_text=row_vm(
+        "  private ListModelList<String> products;\n"
+        "  public List<String> getProducts() { return new java.util.ArrayList<>(products); }"))
+    assert SHARED_MODEL_NOTE not in out, out
+
+
+def check_b3_a_list_model_outside_a_template_is_silent():
+    out, _ = validate(OUTSIDE_TEMPLATE_PAGE, controller_text=row_vm(
+        "  public ListModelList<String> getProducts() { return null; }"))
+    assert SHARED_MODEL_NOTE not in out, out
+
+
+# --- B4: event.value on a typed input ----------------------------------------
+
+EVENT_VALUE_FIXTURE = REPO_ROOT / "test" / "valid" / "event-value-on-typed-input.zul"
+RAW_TEXT_NOTE = "event.value arrives as the raw text"
+
+
+def check_b4_event_value_on_a_typed_input_is_advisory():
+    out, code = validate(EVENT_VALUE_FIXTURE.read_text(encoding="utf-8"))
+    assert out.count(RAW_TEXT_NOTE) == 1, out      # not the self.value intbox, not the textbox
+    assert '<intbox onChange="@command(\'setQuantity\', qty=event.value)">' in out, out
+    assert code == 0, out
+
+
+def check_b4_every_typed_input_and_both_events_are_judged():
+    boxes = "".join(f'<{tag} {event}="@global-command(\'c\', v=event.value)"/>'
+                    for tag in ("intbox", "datebox", "doublespinner")
+                    for event in ("onChange", "onChanging"))
+    out, _ = validate(f"<zk>{boxes}</zk>")
+    assert out.count(RAW_TEXT_NOTE) == 6, out
+
+
+def check_b4_a_text_input_and_other_events_are_silent():
+    out, _ = validate('<zk><combobox onChange="@command(\'c\', v=event.value)"/>'
+                      '<intbox onBlur="@command(\'c\', v=event.value)"/>'
+                      '<intbox onChange="@command(\'event.value\')"/></zk>')
+    assert RAW_TEXT_NOTE not in out, out
+
+
+# --- B5: button variants -----------------------------------------------------
+
+BUTTON_FIXTURE = REPO_ROOT / "test" / "valid" / "button-variant-typo.zul"
+BUTTON_VARIANTS_ONLY = ('<zk><button sclass="z-button-outlined-error"/>'
+                        '<button sclass="z-button-icon"/><button sclass="z-button-text z-p-2"/>'
+                        '<button sclass="@load(vm.cls)"/>'
+                        '<toolbarbutton sclass="z-button-bogus"/></zk>')
+
+
+def check_b5_a_button_variant_typo_gets_a_did_you_mean_on_zk11():
+    out, code = with_manifest(KNOWN, lambda m: validate(
+        BUTTON_FIXTURE.read_text(encoding="utf-8"),
+        ["--zk-version", "11", "--utility-classes", str(m)]))
+    assert out.count("is not a ZK 11 button variant") == 1, out
+    assert "z-button-outline is not a ZK 11 button variant. Did you mean z-button-outlined?" in out, out
+    assert code == 0, out
+
+
+def check_b5_real_variants_and_button_parts_are_silent_on_zk11():
+    out, _ = with_manifest(KNOWN, lambda m: validate(
+        BUTTON_VARIANTS_ONLY, ["--zk-version", "11", "--utility-classes", str(m)]))
+    assert "button variant" not in out, out
+
+
+def check_b5_a_variant_on_zk10_says_variants_are_zk11():
+    out, code = validate(BUTTON_FIXTURE.read_text(encoding="utf-8"), ["--zk-version", "10"])
+    layer_4 = out.split("Layer 5")[0]
+    assert layer_4.count("is a ZK 11 button variant") == 2, out      # outlined-error and text, not the typo
+    assert "z-button-outlined-error is a ZK 11 button variant" in layer_4, out
+    assert "Write your own sclass" in layer_4 and code == 0, out
+
+
+def check_b5_zk10_stays_silent_on_a_typo_and_on_zk11_names_elsewhere():
+    out, _ = validate('<zk><button sclass="z-button-outline"/><label sclass="z-button-text"/>'
+                      '<button sclass="z-button-icon"/></zk>', ["--zk-version", "10"])
+    assert "button variant" not in out, out
+
+
+# --- B6: component edition against the project's build file ------------------
+
+EDITION_PAGE = '<zk><splitlayout/><colorbox/><grid><columns/></grid></zk>'
+
+
+def check_b6_a_ce_project_is_told_what_needs_pe_or_ee():
+    out, code = validate_with_zk_artifact(EDITION_PAGE, "zul")
+    assert "<splitlayout> requires ZK EE; the project has CE (from pom.xml)." in out, out
+    assert "<colorbox> requires ZK PE; the project has CE (from pom.xml)." in out, out
+    assert out.count("requires ZK") == 2, out      # <grid> is CE
+    assert code == 0, out
+
+
+def check_b6_a_pe_project_is_told_only_about_ee():
+    out, _ = validate_with_zk_artifact(EDITION_PAGE, "zkex")
+    assert "<splitlayout> requires ZK EE; the project has PE" in out, out
+    assert "<colorbox>" not in out, out
+
+
+def check_b6_an_ee_project_is_told_nothing():
+    out, _ = validate_with_zk_artifact(EDITION_PAGE, "zkmax")
+    assert "requires ZK" not in out, out
+
+
+def check_b6_no_build_file_or_no_zk_dependency_is_unknown():
+    out, _ = validate(EDITION_PAGE)
+    assert "requires ZK" not in out, out
+    out, _ = validate_with_zk_artifact(EDITION_PAGE, "zkbind")
+    assert "requires ZK" in out, out                 # zkbind IS an org.zkoss.zk artifact: CE
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "pom.xml").write_text('<project><dependencies/></project>')
+        page = root / "page.zul"
+        page.write_text(EDITION_PAGE, encoding="utf-8")
+        out, _ = validate_file(page)
+    assert "requires ZK" not in out, out
+
+
+def check_b6_a_page_defined_or_native_element_is_not_accused():
+    page = ('<?component name="splitlayout" macro-uri="/my.zul"?>'
+            '<zk xmlns:n="native"><splitlayout/><n:video/><n:nav/></zk>')
+    out, _ = validate_with_zk_artifact(page, "zul")
+    assert "requires ZK" not in out, out
+
+
+def check_b6_a_component_zk10_lacks_gets_one_line_not_two():
+    out, code = validate_with_zk_artifact('<zk><daterangebox/></zk>', "zul", ["--zk-version", "10"])
+    assert "<daterangebox> was added in ZK 11" in out and "requires ZK" not in out, out
+    out, _ = validate_with_zk_artifact('<zk><daterangebox/></zk>', "zul", ["--zk-version", "11"])
+    assert "<daterangebox> requires ZK EE; the project has CE" in out, out
+
+
+def check_b6_describe_names_the_required_edition():
+    out, code = describe("splitlayout", "--zk-version", "11")
+    assert "Edition: requires ZK EE" in out and code == 0, out
+    out, _ = describe("colorbox", "--zk-version", "11")
+    assert "Edition: requires ZK PE" in out, out
+    out, _ = describe("grid", "--zk-version", "11")
+    assert "Edition" not in out, out
+
+
 CHECKS = [
     ("describe: charts/sclass    ", check_the_charts_sclass_case),
     ("describe: unknown component", check_a_component_that_does_not_exist),
@@ -1182,6 +1383,25 @@ CHECKS = [
     ("L4: silent on an 11 target ", check_b2_nothing_is_said_for_an_11_target),
     ("describe: added in ZK 11   ", check_b2_describe_names_the_fallback),
     ("L7: PASS says not checked  ", check_m5_a_layer_7_pass_says_what_it_does_not_check),
+    ("L7: ListModel in a template", check_b3_a_list_model_getter_bound_in_a_template_is_flagged),
+    ("L7: ListModel field as List", check_b3_a_list_model_field_returned_as_a_list_is_flagged),
+    ("L7: plain List getter quiet", check_b3_a_plain_list_getter_is_silent),
+    ("L7: copied field quiet     ", check_b3_a_copy_of_the_field_is_silent),
+    ("L7: model outside template ", check_b3_a_list_model_outside_a_template_is_silent),
+    ("L9: event.value, typed box ", check_b4_event_value_on_a_typed_input_is_advisory),
+    ("L9: all typed boxes, events", check_b4_every_typed_input_and_both_events_are_judged),
+    ("L9: textbox/other quiet    ", check_b4_a_text_input_and_other_events_are_silent),
+    ("L8: button variant typo    ", check_b5_a_button_variant_typo_gets_a_did_you_mean_on_zk11),
+    ("L8: real variants quiet    ", check_b5_real_variants_and_button_parts_are_silent_on_zk11),
+    ("L4: ZK 11 variant on ZK 10 ", check_b5_a_variant_on_zk10_says_variants_are_zk11),
+    ("L4: ZK 10 typo/other quiet ", check_b5_zk10_stays_silent_on_a_typo_and_on_zk11_names_elsewhere),
+    ("L4: CE project, PE/EE comp ", check_b6_a_ce_project_is_told_what_needs_pe_or_ee),
+    ("L4: PE project, EE only    ", check_b6_a_pe_project_is_told_only_about_ee),
+    ("L4: EE project quiet       ", check_b6_an_ee_project_is_told_nothing),
+    ("L4: unknown edition quiet  ", check_b6_no_build_file_or_no_zk_dependency_is_unknown),
+    ("L4: own/native comp quiet  ", check_b6_a_page_defined_or_native_element_is_not_accused),
+    ("L4: B2 and B6 not doubled  ", check_b6_a_component_zk10_lacks_gets_one_line_not_two),
+    ("describe: edition          ", check_b6_describe_names_the_required_edition),
     ("L7: not-run hint           ", check_d3_a_page_naming_a_controller_gets_one_hint_line),
     ("L7: no hint without source ", check_d3_no_hint_when_the_page_names_no_controller_source),
 ]

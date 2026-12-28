@@ -8,9 +8,10 @@ from .authoring import check_authoring_rules, find_inline_styles
 from .common import parse_major_version, xsd_for_major
 from .controller import check_controller_contract, validate_controller_wiring
 from .runtime import validate_runtime_semantics
-from .utility import (extract_utility_manifest, find_unknown_utility_classes, find_utility_manifest,
+from .utility import (extract_utility_manifest, find_unknown_button_variants,
+                      find_unknown_utility_classes, find_utility_manifest,
                       find_vstack_hidden_siblings, load_utility_inputs)
-from .version import validate_version_compatibility
+from .version import find_version_advisories, project_edition, validate_version_compatibility
 from .xml_layers import collect_element_names, inject_default_namespace, validate_xml_wellformedness, validate_xsd_schema, wrap_fragment_in_zk
 
 
@@ -128,8 +129,20 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None
     # side by side answer that where it is actually being asked; a sentence in the workflow
     # would only be read by whoever went looking for it.
     parsed_from = "" if zk_version.strip() == str(major) else f' (major version from "{zk_version}")'
-    all_valid &= _run_layer(f"Layer 4: ZK {major} Compatibility{parsed_from}",
-                            validate_version_compatibility, active_path, major)
+    print(f"Layer 4: ZK {major} Compatibility{parsed_from}... ", end="")
+    version_ok, version_errors = validate_version_compatibility(active_path, major)
+    version_notes = find_version_advisories(active_path, major, project_edition(file_path))
+    if not version_ok:
+        print("✗ FAIL")
+    elif version_notes:
+        print(f"⚠ {len(version_notes)} advisory")
+    else:
+        print("✓ PASS")
+    all_valid &= version_ok
+    for error in version_errors if not version_ok else ():
+        print(f"  {error}")
+    for note in version_notes:
+        print(f"  (advisory) {note}")
 
     # Layer 5 and Layer 8 read the same manifest, so it is resolved once, up front.
     manifest, why_missing = (_resolve_utility_manifest(file_path, zk_version, utility_manifest)
@@ -188,7 +201,8 @@ def validate_zul(file_path: Path, skip_xsd: bool = False, xsd_source: str | None
     if major >= 11:
         print("Layer 8: Utility Classes... ", end="")
         element_names = collect_element_names(default_xsd)
-        notes, footer = find_vstack_hidden_siblings(active_path), []
+        notes, footer = (find_unknown_button_variants(active_path)
+                         + find_vstack_hidden_siblings(active_path)), []
         if manifest is None:
             status = f"SKIPPED name check ({why_missing})"
         elif element_names is None:

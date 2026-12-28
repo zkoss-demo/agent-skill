@@ -35,26 +35,18 @@ When writing a ViewModel for the MVVM pattern:
 Each of these passed Step 3, Layer 7 and `BINDINGS:`, and broke the running page — except the
 `@command` key rule, which Layer 9 now fails.
 
-- **Do not read `event.value` of an input's `onChange`.** `onChange="@command('x', v=event.value)"` on
-  a number input delivered the value as a String (`"4"`), so a Java `v instanceof Number` check
-  rejected every valid edit. Bind the property instead — `value="@bind(vm.qty)"` — and validate with a
-  `validator` or a `constraint`; or pass `v=self.value`. The same raw text arrives in Java:
-  `((InputEvent) event).getValue()` from `@ContextParam(ContextType.TRIGGER_EVENT)` returned `"100"`,
-  so an `instanceof BigDecimal` check turned every typed amount into null and the field was blanked.
-  Take the component's converted value (`amount=self.value`, or the box's `getValue()`), never the
-  event's.
+- **Do not read `event.value` of an input's `onChange`**: it is the raw text (`"4"`), not the converted
+  value. Bind the property (`value="@bind(vm.qty)"`) or pass `self.value`; in Java take the box's
+  `getValue()`, never the `InputEvent`'s. Layer 9 reports the ZUL form.
 - **Every extra `@command` argument needs a `key=`, and the key is never `value`.**
 - **Notify the property the bound expression reads.** Notifying a name only refreshes expressions that
   read that name. `@load(vm.rowTotal(row))` did not refresh when the code notified the row's
   `total`. Bind a row property (`@load(row.total)`) and notify it on the row
   (`BindUtils.postNotifyChange(row, "total")`), or notify the property the expression reads
   (`vm`, `"items"`).
-- **A dropdown repeated in every row gets a model of its own.** A `ListModelList` holds the
-  selection, so one instance bound to each row's combobox (`model="@load(vm.products)"` inside a
-  row template) is one selection for all rows: rendered with two rows, picking "Steel Nut" in row 2
-  turned row 1 to "Steel Nut" too, while row 1's price and UOM stayed. Return a plain `List`
-  (`getProducts()` returning `List<Product>`), which the binder wraps per combobox — rendered the
-  same way, each row kept its own product — or build a `ListModelList` per row.
+- **A dropdown repeated in every row gets a model of its own**: one `ListModelList` bound in every row
+  is one selection for all rows. Return a plain `List` (the binder wraps one per component) or build a
+  `ListModelList` per row. Layer 7 reports the `ListModelList` form.
 - **A getter computed from another property is notified with it.** `sclass="@load(vm.statusSclass)"`,
   where `getStatusSclass()` reads `status`, kept the Open colour after the user picked Closed: the
   setter notified only `"status"`. Notify both (`@NotifyChange({"status", "statusSclass"})`) or mark

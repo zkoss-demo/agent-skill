@@ -51,7 +51,7 @@ from pathlib import Path
 SCRIPTS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 from _project import (build_dependencies, controller_files, is_stale,  # noqa: E402
-                      nearest_build_file, page_controllers)
+                      nearest_build_file, page_controllers, zk_edition)
 from preview.common import ZK_EVAL_REPO  # noqa: E402
 
 ZKCHARTS_METADATA = f"{ZK_EVAL_REPO}/org/zkoss/chart/zkcharts/maven-metadata.xml"
@@ -99,12 +99,11 @@ def find_webapp(root: Path) -> Path | None:
 
 
 def edition(deps) -> str:
-    artifacts = {artifact for group, artifact, _ in deps if group == "org.zkoss.zk"}
-    if "zkmax" in artifacts:
-        return "ee (zkmax)"
-    if "zkex" in artifacts:
-        return "pe (zkex)"
-    return "ce" if artifacts else "unknown (no org.zkoss.zk dependency in the build file)"
+    found = zk_edition(deps)
+    if found is None:
+        return "unknown (no org.zkoss.zk dependency in the build file)"
+    code, artifact = found
+    return f"{code} ({artifact})" if artifact else code
 
 
 def rel(path: Path, root: Path) -> str:

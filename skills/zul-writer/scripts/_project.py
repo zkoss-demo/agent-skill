@@ -80,6 +80,17 @@ def build_dependencies(build: Path) -> list[tuple[str, str, str | None]]:
     return _pom_dependencies(build) if build.name == "pom.xml" else _gradle_dependencies(build)
 
 
+def zk_edition(deps: list[tuple[str, str, str | None]]) -> tuple[str, str | None] | None:
+    """(edition, the artifact that decides it) from the org.zkoss.zk dependencies: zkmax is
+    "ee", zkex "pe", anything else "ce" (no deciding artifact). None when the build file
+    declares no org.zkoss.zk dependency, so the edition is unknown."""
+    artifacts = {artifact for group, artifact, _ in deps if group == "org.zkoss.zk"}
+    for artifact, edition in (("zkmax", "ee"), ("zkex", "pe")):
+        if artifact in artifacts:
+            return edition, artifact
+    return ("ce", None) if artifacts else None
+
+
 # --- A controller class's source and compiled output ------------------------------------
 
 SKIP_DIRS = {"node_modules"}

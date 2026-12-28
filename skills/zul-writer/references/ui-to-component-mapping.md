@@ -27,7 +27,7 @@ findings feed Step 1 and Step 2.
 | Header / sidebar / content regions | `<borderlayout>` with `<north>`, `<west>`, `<center>` | Use for full-page or complex structural layouts |
 | Navigation tabs (tabs that switch visible content) | `<tabbox>` with `<tabs>` + `<tabpanels>` | All content below the tab strip belongs INSIDE `<tabpanel>` — never place it as siblings outside `<tabbox>` |
 | Accordion | `<tabbox mold="accordion">` | |
-| Splitter panels | `<splitlayout>`  | Requires ZK PE/EE (`org.zkoss.zkmax.zul`) |
+| Splitter panels | `<splitlayout>`  | Requires ZK EE (`org.zkoss.zkmax.zul`) |
 | Card / panel | `<groupbox>` or `<panel>` | `<groupbox>` for titled sections |
 | Column-based alignment | `<hbox>` or `<vbox>` | **Avoid.** Planned for deprecation. Use `<hlayout>`/`<vlayout>` with CSS instead. |
 | Grid-aligned form | `<grid>` with `<columns>` + `<rows>` | Label + input pairs requiring strict tabular alignment |
@@ -60,7 +60,7 @@ findings feed Step 1 and Step 2.
 | Slider | `<slider>` | |
 | File upload | `<button upload="true">` | |
 | Toggle switch | `<checkbox mold="switch">` or `<checkbox mold="toggle">` | `switch` and `toggle` are checkbox molds — there is no standalone switch component |
-| Rich text editor | `<ckeditor>` (requires ZK PE/EE) | |
+| Rich text editor | `<ckeditor>` (separate `ckez` add-on) | |
 | Code editor | `<codeeditor>` (ZK 11+) | `language`, `lineNumbers`, `readonly` |
 
 ## Actions & Navigation

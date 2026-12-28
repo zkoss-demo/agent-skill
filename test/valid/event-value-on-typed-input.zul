@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Layer 9 advisory, never a failure, so this belongs in the PASS corpus: event.value of a
+     typed input's onChange is the raw text the user typed ("4"), not the converted number.
+     The textbox and the intbox that passes self.value are the near-misses and stay silent. -->
+<zk>
+    <div viewModel="@id('vm') @init('demo.QuantityVM')">
+        <intbox onChange="@command('setQuantity', qty=event.value)"/>
+        <intbox onChange="@command('setQuantity', qty=self.value)"/>
+        <textbox onChange="@command('setNote', note=event.value)"/>
+    </div>
+</zk>
