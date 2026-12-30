@@ -1631,18 +1631,35 @@ def check_a33_browser_is_killed_not_closed():
     page, three quarters of a render. The kill path falls back to close() silently on any error,
     so a render can be correct and slow again; the debug line is the only thing that tells them
     apart. Also asserted: the kill leaves no browser behind on Playwright's temporary profile.
+
+    Other tools on the machine run Playwright too (2026-12-30: a theme indexer in another
+    session failed this check twice). Every process of one browser carries its profile path;
+    the main process is the one without --type=. A profile whose main process is alive under
+    another pid is someone else's running browser and is left out. Ours lost its main process
+    to the kill, so whatever of it remains is a helper that outlived the render.
     """
     fails = []
     code, _, err, blob = render(GOLDEN, "--debug")
     if code != 0 or not blob:
         fails.append(f"golden page: expected exit 0 and a PNG, got {code}")
-    if "browser: killed pid" not in err:
+    killed = re.search(r"browser: killed pid (\d+)", err)
+    if not killed:
         skipped = [l for l in err.splitlines() if "browser kill skipped" in l]
         fails.append("the browser was closed the slow way, not killed: "
                      + (skipped[0] if skipped else "no kill line in --debug output"))
     if os.name != "nt":
-        ps = subprocess.run(["ps", "-axo", "command"], capture_output=True, text=True).stdout
-        left = [l for l in ps.splitlines() if "playwright_chromiumdev_profile" in l]
+        ps = subprocess.run(["ps", "-axww", "-o", "pid=,command="],
+                            capture_output=True, text=True).stdout
+        profiles = {}
+        for line in ps.splitlines():
+            profile = re.search(r"--user-data-dir=(\S*playwright_chromiumdev_profile\S*)", line)
+            if profile:
+                pid, command = line.split(None, 1)
+                profiles.setdefault(profile.group(1), []).append((pid, command))
+        killed_pid = killed.group(1) if killed else None
+        left = [command for procs in profiles.values()
+                if not any("--type=" not in c and p != killed_pid for p, c in procs)
+                for _, command in procs]
         if left:
             fails.append(f"{len(left)} browser process(es) outlived the render: {left[0][:120]}")
     return fails
