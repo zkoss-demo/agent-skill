@@ -461,6 +461,20 @@
   // name (measured: label[value="GovPortal"] at clientWidth 0, rect 90x23). CSS
   // overflow does not apply to inline non-replaced boxes either, so the clipping box
   // always has real scrollWidth/clientWidth numbers — both are carried in `measured`.
+  //
+  // An isolated render shows a binding's expression where its value would be (launcher 2.2.0+
+  // marks the component's root with data-zkpreview-placeholder, one `<property>=<expression>`
+  // line each). Cut placeholder text says little about the real value, so such a line is
+  // flagged. A marked container also holds static text, so the marker alone is not enough:
+  // the cut text must contain one of the marker's expressions.
+  const bindingPlaceholder = (el, text) => {
+    const host = el.closest('[data-zkpreview-placeholder]');
+    if (!host) return false;
+    return host.getAttribute('data-zkpreview-placeholder').split('\n').some((line) => {
+      const expression = line.slice(line.indexOf('=') + 1).trim();
+      return line.indexOf('=') > 0 && expression !== '' && text.indexOf(expression) >= 0;
+    });
+  };
   for (let i = 0; i < all.length; i++) {
     const el = all[i];
     if (claimed.has(el)) continue;
@@ -490,11 +504,13 @@
     const vertical = (side === 'top' || side === 'bottom');
     const need = vertical ? t.height : t.width;
     const boxSize = vertical ? boxH : boxW;
+    const placeholder = bindingPlaceholder(el, nodes.map((n) => n.data).join(''));
     record('clipped-text', el,
-           need > boxSize + 1
+           (need > boxSize + 1
              ? 'text needs ' + px(need) + 'px, box is ' + px(boxSize) + 'px'
              : 'text is ' + px(cut) + 'px past the ' + side + ' edge of the ' +
-               px(boxSize) + 'px box',
+               px(boxSize) + 'px box') +
+             (placeholder ? ' (placeholder text — confirm with --run-controllers)' : ''),
            {axis: vertical ? 'y' : 'x', side: side, cut: cut,
             textWidth: t.width, textHeight: t.height,
             // null, not Infinity, on an axis nobody clips: `measured` is serialised into the
@@ -502,7 +518,8 @@
             boxWidth: isFinite(boxW) ? boxW : null, boxHeight: isFinite(boxH) ? boxH : null,
             clippers: clip.count,
             clipperScrollWidth: clip.nearest.el.scrollWidth,
-            clipperClientWidth: clip.nearest.el.clientWidth});
+            clipperClientWidth: clip.nearest.el.clientWidth,
+            bindingPlaceholder: placeholder});
   }
 
   // --- rule 2b: a cut placeholder -----------------------------------------
@@ -984,6 +1001,10 @@
     if (NOT_TEXT_TAGS[el.tagName] || hiddenSomewhere(el) || el.closest(STOCK_MESSAGE_CHROME)) continue;
     const box = textBox(el);
     if (!box || !inViewport(box) || isInactive(el)) continue;
+    // A binding placeholder is drawn in the launcher's own grey, not the page's colour.
+    const drawn = (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')
+        ? el.value : ownTextNodes(el).map((n) => n.data).join('');
+    if (bindingPlaceholder(el, drawn)) continue;
     const cs = style(el);
     const ink = cs && parseColor(cs.color);
     const back = backdropOf(el);

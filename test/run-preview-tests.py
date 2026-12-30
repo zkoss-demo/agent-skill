@@ -686,6 +686,31 @@ def check_a65_a_cut_placeholder_is_clipped_text():
     return fails
 
 
+def check_a68_cut_binding_placeholder_is_marked_and_not_judged_for_contrast():
+    """A68: in an isolated render a cut bound label says "placeholder text"; static text is not.
+
+    An isolated render shows a binding's expression where its value would be, in the launcher's
+    grey. A cut expression says little about the real value, and the grey is not the page's
+    colour, yet both used to be reported as defects. Launcher 2.2.0 marks each placeholder's
+    component with data-zkpreview-placeholder. The static label sits in a container whose title is
+    bound, so it is inside a marker too: it must stay a plain clipped-text line.
+    """
+    code, out, _, _ = render(FIXTURES / "layout-binding-placeholder.zul")
+    fails = []
+    if code != 0:
+        fails.append(f"layout-binding-placeholder: expected exit 0, got {code}\n{out}")
+    entries = layout_entries(out)
+    cut = [e for e in entries if e.startswith("clipped-text")]
+    noted = [e for e in cut if "placeholder text" in e]
+    if len(cut) != 2 or len(noted) != 1 or "customerDisplayName" not in noted[0]:
+        fails.append(f"layout-binding-placeholder: expected two clipped-text lines, only the bound "
+                     f"label's marked as placeholder text, got:\n{entries}")
+    if any(e.startswith("low-contrast") for e in entries):
+        fails.append(f"layout-binding-placeholder: the launcher's placeholder grey was judged for "
+                     f"contrast:\n{entries}")
+    return fails
+
+
 def _docroot_listing():
     return sorted((p.relative_to(WEBAPP).as_posix(), p.stat().st_mtime_ns)
                   for p in WEBAPP.rglob("*") if p.is_file())
@@ -2772,6 +2797,7 @@ CHECKS = [
     ("A65 cut placeholder  ", check_a65_a_cut_placeholder_is_clipped_text),
     ("A66 replace web file ", check_a66_replace_swaps_a_docroot_file_without_touching_the_project),
     ("A67 replace java     ", check_a67_replace_compiles_a_java_copy_ahead_of_the_project_class),
+    ("A68 bound text cut   ", check_a68_cut_binding_placeholder_is_marked_and_not_judged_for_contrast),
 ]
 
 # A12, the exit-code map, has no check of its own on purpose: 0, 1, 2, 3 and 4 are each already

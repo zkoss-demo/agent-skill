@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<zk xmlns="http://www.zkoss.org/2005/zul">
+    <!--
+        Regression sample: in an isolated render a bound label shows its expression in place of
+        the value, and a narrow box cuts it. The cut says little about the real value, so the
+        clipped-text line says "placeholder text" (launcher 2.2.0+ marks the component with
+        data-zkpreview-placeholder).
+
+        Case A (bound, cut) must carry the note. Case B is static text cut inside a container
+        whose own title is bound, so the container is marked: it is cut too and must NOT carry
+        the note, because its text contains none of the marker's expressions.
+    -->
+    <vlayout viewModel="@id('vm') @init('zwriter.previewfixtures.ListenersViewModel')">
+        <div width="60px" style="overflow: hidden; white-space: nowrap">
+            <label value="@load(vm.customerDisplayName)"/>
+        </div>
+        <window title="@load(vm.sectionTitle)" border="normal" width="200px">
+            <div width="60px" style="overflow: hidden; white-space: nowrap">
+                <label value="Static text that is far too long"/>
+            </div>
+        </window>
+    </vlayout>
+</zk>

@@ -62,8 +62,8 @@ own `fix:`, so act on what the line says. `LAYOUT:` never changes the exit code 
 `--fail-on-layout`; a `[prompt]` tag marks a measurement to weigh, not a defect. `WARNINGS:` covers
 first paint only, so empty is not proof. Trust `icon-not-rendered` over a theory about webfonts.
 
-Under `CONTROLLERS: skipped (isolated)`, check a `clipped-text` on placeholder text against a
-`--run-controllers` render before widening a column. Per-rule details, `STATE:` and `WARNINGS:`
+A `clipped-text` line marked `(placeholder text — confirm with --run-controllers)` measured a binding's
+expression, not its value: confirm it with that render before widening a column. Per-rule details, `STATE:` and `WARNINGS:`
 internals, and `--report json` for CI jobs are in [references/preview-guidelines.md](../references/preview-guidelines.md).
 
 ## What to fix
